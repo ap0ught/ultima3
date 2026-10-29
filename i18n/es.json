@@ -232,7 +232,7 @@
   "Cleric spell": "Plegaria",
   "Try again from last save": "Volver a lo guardado",
   "Flee to Lord British, lose gear": "Huir a Lord British, sin equipo",
-  "CALM WINDS": "SIN VIENTO",
+  "CALM WINDS": "V. EN CALMA",
   "NORTH WIND": "V. NORTE",
   "EAST  WIND": "V. ESTE",
   "SOUTH WIND": "V. SUR",
@@ -1572,5 +1572,117 @@
   "Castillo de Lord British": "Lord British",
   "Castillo de Exodus": "Exodus",
   "La Eternidad": "Eternidad"
+ },
+ "signs": {
+  "Lord British Castle": {
+   "BRITISH": "BRITISH",
+   "FOODS": "COMIDA",
+   "STORE": "ALMAC",
+   "ROOMS": "ENES",
+   "HEALING": "SALUD",
+   "MESS HALL": "COMEDOR",
+   "ORACLE": "SABIO",
+   "TORTURE": "TORTURA",
+   "LCB": "LCB"
+  },
+  "Exodus Castle": {
+   "DEATH": "TUMBA"
+  },
+  "LCB Towne": {
+   "THE PUB": "TABERNA",
+   "WEAPONS": "ARMAS",
+   "ARMOURY": "ARMERIA",
+   "DE GROCER": "DESPENSA",
+   "LCB": "LCB"
+  },
+  "Moon": {
+   "THE": "BAR",
+   "BLUE BOAR": "ASURCERDO",
+   "WELCOME": "ENTRADA",
+   "TO MOON": "A MOON",
+   "CAPESSII": "CAPESSII",
+   "CANTOM": "CANTOM",
+   "LE HOLY": "EL BUEN",
+   "HEALING": "SANADOR"
+  },
+  "Yew": {
+   "SANESCERE": "SANESCERE",
+   "ALIMENT": "COMIDA",
+   "WELCOME": "ENTRADA",
+   "TO YEW": "A YEW",
+   "ROGATION": "ROGATION",
+   "WORSHIPS": "WORSHIPS"
+  },
+  "East Montor": {
+   "ACME": "ACME",
+   "WEAPONRY": "ARMERIA",
+   "ACE": "AS",
+   "ARMOURY": "ARMERIA",
+   "MONTOR": "MONTOR",
+   "EAST": "ESTE",
+   "THE": "EL",
+   "BROWN ORC": "ORCO GRIS"
+  },
+  "West Montor": {
+   "MONTOR": "MONTOR",
+   "WEST": "OESTE",
+   "PRISON": "CARCEL",
+   "ARMOUR": "ARMADURA",
+   "WEAPON": "ARMAS",
+   "BAR": "BAR",
+   "AMBROSIAN": "AMBROSIA",
+   "DELIGHT": "DELICIA"
+  },
+  "Grey": {
+   "GUILD": "CLAN",
+   "TAPHOUSE": "TABERNA",
+   "RATIONS": "RACIONES",
+   "WELCOME": "ENTRADA",
+   "TO GREY": "A GREY",
+   "WEAPONS": "ARMAS",
+   "ARMOUR": "MALLAS"
+  },
+  "Dawn": {
+   "WEAPONS": "ARMAS",
+   "THE": "EL",
+   "GUILD": "CLAN",
+   "ARMOUR": "MALLAS",
+   "STABLES": "ESTABLO",
+   "GROCERY": "MERCADO",
+   "HEALING": "SANADOR",
+   "ORACLE": "SABIO",
+   "BALLYHOO": "BAROROTO",
+   "DAWN": "DAWN"
+  },
+  "Devil Guard": {
+   "THE": "EL",
+   "STABLES": "ESTABLO",
+   "LE": "GROG",
+   "GROGSHOP": "Y LICOR",
+   "DEUIL": "GUARDA",
+   "GUARD": "DIABLO",
+   "FOOD AND": "COMIDA Y",
+   "HEALTH": "SALUD",
+   "THIEUES": "CLAN",
+   "GUILD": "LADRON"
+  },
+  "Fawn": {
+   "TOOLS OF": "HERRAMI",
+   "TRADE": "ENTAS",
+   "CANTEEN": "CANTINA",
+   "WELCOME": "ENTRADA",
+   "TO FAWN": "A FAWN",
+   "HEALERS": "LASTRES",
+   "THREE": "CURAS",
+   "PROUISIONS": "ALIMENTOS"
+  },
+  "Death Gulch": {
+   "WEAPONS": "ARMAS",
+   "DEATH": "FOSO",
+   "GULCH": "MUERTE",
+   "DRAUGHT": "BEBIDA",
+   "OR SPOT": "O TRAGO",
+   "ARMOURS": "MALLAS"
+  }
  }
 }

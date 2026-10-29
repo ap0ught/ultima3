@@ -33,6 +33,7 @@ import { LEVELS, SoundPlayer, SOUND_SETS, validLevel, type SoundSet } from '../.
 import { MusicPlayer, SONG_FILES } from '../../../ultima3/web/src/ui/music.ts';
 import { TextScreen, MENU_KEY } from './nativeIO.ts';
 import { Script } from './script.ts';
+import * as signs from './signs.ts';
 
 const PREFS_KEY = 'ultima3.settings';
 
@@ -100,8 +101,10 @@ function option(name: string): string | null {
 function start(): void {
   const prefs = loadPrefs();
   const seed = option('--seed');
-  const resources = resourcesFromBundle(JSON.parse(N.readData('data/resources.json')));
+  const bundle = JSON.parse(N.readData('data/resources.json'));
+  const resources = resourcesFromBundle(bundle);
   const world = new World(resources, seed !== null ? Number(seed) : undefined);
+  signs.install(world, Object.fromEntries(Object.entries(bundle.maps as Record<string, { name: string }>).map(([id, m]) => [Number(id), m.name])));
   world.setDiagonalMoves(false);
   world.autoCombat = prefs.autoCombat;
   world.poisonKills = prefs.poisonKills;

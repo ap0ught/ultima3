@@ -21,6 +21,8 @@
  *             form there ("Profundidades de Perinia" -> "Perinia", as upstream's journal says "Morinia")
  *   keep      strings that reach the screen and stay as they are (proper names: Sosaria, the copyright line), so the
  *             harvest does not list them
+ *   signs     the towns' floor-tile signs, by town (as resources.json names it) and line as it shows: the 20 letters
+ *             of the sign tiles only, within the line's room (signs.ts)
  *
  * Proper names (people, places, towns) are never in the tables, so they pass through. Spanish opening marks (¡ ¿)
  * are not used, by design (the RAE brought them in in 1754), and are dropped from any entry.
@@ -47,6 +49,7 @@ interface Tables {
   words: Record<string, string>;
   keep: string[];
   short: Record<string, string>;
+  signs: Record<string, Record<string, string>>;
 }
 
 const clean = (s: string) => s.replace(/[¡¿]/g, '');
@@ -59,6 +62,7 @@ const NAMES = table(raw.names);
 const SHORT = table(raw.short);
 const WORDS = table(raw.words);
 const KEEP = new Set(raw.keep ?? []);
+const SIGNS = new Map(Object.entries(raw.signs ?? {}).map(([town, lines]) => [town, table(lines)]));
 const UNWORDS = new Map([...WORDS].map(([en, s]) => [s.toUpperCase(), en]));
 const PATTERNS = (raw.patterns ?? []).map(([re, to]) => [new RegExp(re), clean(to)] as const);
 
@@ -69,9 +73,19 @@ const missing = new Set<string>();
 export function language(): Language {
   return lang;
 }
+const listeners: (() => void)[] = [];
 export function setLanguage(l: Language): void {
   lang = l;
   localStorage.setItem(KEY, l);
+  for (const f of listeners) f();
+}
+/** Call f after each switch (what is not asked for as it is laid out: the towns' signs). */
+export function onLanguage(f: () => void): void {
+  listeners.push(f);
+}
+/** A town's sign line in the language (signs.ts), or null to leave it as it is. */
+export function sign(town: string, line: string): string | null {
+  return translating() ? (SIGNS.get(town)?.get(line) ?? null) : null;
 }
 /** Whether anything is translated (English: every call below gives its text back as it came). */
 export function translating(): boolean {

@@ -7,7 +7,8 @@ the other eleven tile sets are dropped for now.
 *castellano antiguo*:
 - menus, messages, combat, shops, the townsfolk, the pubs and Radrion's rhyme;
 - Ztats, the journal, tips, help, cards;
-- the dungeons' baked wall writing.
+- the dungeons' baked wall writing;
+- the towns' floor-tile signs (ARMAS, TABERNA, ENTRADA / A MOON).
 
 The game, its data and the saves stay English (a presentation layer only), so a save moves freely between the two.
 The user's decisions are in `translation_review.md` and `translation_review_2.md` (applied; place names now
@@ -25,6 +26,7 @@ user's own jokes, pub rumours and Radrion's rhyme; La Eternidad, Montor Este/Oes
 | Hooks | `js/u3/nativeIO.ts` | message lines are buffered and translated whole, then wrapped at 16 from the cursor; a print of several lines is tried as one paragraph; menus, hints, cards, pages, the panel, the border, the map page and the dials each ask for their text |
 | Wall writing | `js/tools/prebake.ts` | `Standard-Secrets.png` bakes 24 more bands in Castilian (the font shrinks to fit 600 pixels) |
 | Border label | `nativeIO.ts showWind` | upstream's 10 columns in both languages (the user's rule: keep the original UI limits): "V. NORTE", "SIN VIENTO", "AL NORTE" |
+| Town signs | `js/u3/signs.ts`, es.json `signs` | the sign lines are found in the twelve town and castle maps; in Castilian each is rewritten within its run of letter and Wall2 tiles, centred, Wall2 around and between the words. Both kinds block, both are a shop counter, neither blocks sight, so nothing else about the town changes. Only the sheet's 20 sign letters exist (A-T with J/K/Q drawn as U/Y/W; V written with the U). Towns are read afresh on entry and never saved; a switch rewrites the town the party stands in too |
 | Short forms | es.json `short` | a Spanish name too long for its room (a journal row, a card's 15-column title, a page title) uses its short form there: "Profundidades de Perinia" → "Perinia", as upstream's journal says "Morinia" |
 
 **Pattern syntax** (es.json `patterns`, tried in order after an exact miss):
@@ -40,6 +42,7 @@ user's own jokes, pub rumours and Radrion's rhyme; La Eternidad, Montor Este/Oes
 | `./build.sh catalogue` | `i18n/catalogue.json`: every English string the screen can show (static scan plus the last harvest). Statuses: translate, review, keep, skip (junk bytes), piece (a message that only prints inside a line) |
 | `./build.sh i18ncheck` | `js/tools/i18ncheck.ts` runs the real i18n.ts under Node. It asks for every catalogue string as its kind reaches the screen, makes 314 composed lines the way upstream does, checks rooms, help-page rows and the words' round trip, and reports to `build/i18n/check.md` (exit 1 on anything missing or too long) |
 | `testkit/harvest.sh` | every test script played in Castilian with `--i18n-harvest`; it lists any English that still reaches the screen. `U3LANG=en` runs the same suite in English (the regression), plus `spanish.txt` |
+| `testkit/scripts/signs.txt` | upstream's start in Britain (`--at place:lcb`): round the moat to the weapon shop (ARMAS), Language to English (WEAPONS) and back; shots for the eye |
 | `testkit/scripts/castellano.txt` | a tour on a new game: Ztats, the journal with its cards and a hint, Tips, Help, Cheats, Gameplay, Look, spells, Ready weapon with its cards, Other's words, the map page |
 | `script.ts` | `expect`, `cursor`, `until` and `roam` also accept the Castilian of their English text, so the English scripts run in either language |
 | `testkit/phase1.sh es NAME` | a script on the device, in Castilian |
@@ -48,9 +51,9 @@ user's own jokes, pub rumours and Radrion's rhyme; La Eternidad, Montor Este/Oes
 
 | Check | Result |
 |---|---|
-| i18ncheck | 1,008 catalogue strings and 420 composed lines: 0 missing, 0 too long |
+| i18ncheck | 1,008 catalogue strings, 420 composed lines and 89 sign lines: 0 missing, 0 too long; every door drawn as in English, no new sideways door |
 | Harvest, all scripts in Castilian | 0 missing (`buttons.txt` needs presses from outside, as in English) |
 | English regression (x86) | all scripts pass; play, dungeon and worldmap shots byte-identical to the step-1 run |
 | Device, 1.2 GHz, `-O3` release | Castilian tour, play, resume, spanish, menukey, buttons, dungeon, audio: all exit 0, 0 kernel hits; the tour's text dumps match x86 (apart from creatures that move in real time) |
 | The user's save (set to Castellano) | loads in the new build, not written |
-| Installed (after review 3, 2026-10-29) | `u3.qbc` aeaddbfb…; `README.md` 6f68ff66…, `data/graphics/Standard-Secrets.png` c3176530… and `u3` 8f7394ce… unchanged; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6c/` |
+| Installed (town signs, 2026-10-29) | `u3.qbc` 05d5c3d3…, `README.md` af0f37d7…; `data/graphics/Standard-Secrets.png` c3176530… and `u3` 8f7394ce… unchanged; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6d/` |

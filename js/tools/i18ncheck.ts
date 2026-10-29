@@ -6,6 +6,8 @@
  *              help/tip/journal paragraph, a card's sentence); what has no Spanish is listed
  *   composed   lines the game builds from pieces (combat, Ztats, shops, the roster, creation, the journal's rows and
  *              sentences, cards), made here the way upstream makes them, through the patterns
+ *   signs      the towns' floor-tile signs: Spanish for each line, in the sheet's 20 letters and the line's room, the
+ *              doors as they were
  *   room       each Spanish string against the columns it has: a label its room, a message line 16 (only a word
  *              longer than that cannot be wrapped), a line an entry breaks itself 16 in the message area or 20 on a
  *              page; the menu-titled ones (18) and the panel's (15)
@@ -203,13 +205,45 @@ for (const w of ['SEARCH', 'BRIBE', 'PRAY', 'INSERT', 'DIG', 'SCREAM', 'EVOCARE'
     over.push(`| word | ${w} | ${shown} | ${shown.length} | 8 |`);
 }
 
+// --- the towns' floor-tile signs (signs.ts): each line has Spanish the sheet's 20 letters can write, in its room; every
+// I is drawn as it is in English (a door stays a door, a letter a letter), and no new one can be walked into from the
+// side (commands.ts move: an I so reached is a door)
+const signs = await import('../u3/signs.ts');
+const maps: Record<string, { name: string; data: string }> = JSON.parse(readFileSync('../ultima3/web/public/data/resources.json', 'utf8')).maps;
+const signRows: [string, string, string][] = [];
+for (const id of signs.SIGN_MAPS) {
+  const { name, data } = maps[id];
+  const raw = Buffer.from(data, 'base64');
+  const size = raw[0];
+  const en = Uint8Array.from(raw.subarray(1));
+  const es = en.slice();
+  for (const l of signs.signLines(en, size)) {
+    const t = i18n.sign(name, l.text);
+    const cells = t === null ? null : signs.signTiles(t, l.room);
+    signRows.push([name, l.text, t ?? '']);
+    if (t === null) over.push(`| sign | ${name}: ${l.text} | (none) | | ${l.room} |`);
+    else if (!cells) over.push(`| sign | ${name}: ${l.text} | ${t} | ${t.length} | ${l.room}, letters ${signs.GLYPHS} |`);
+    else es.set(cells, l.y * size + l.x);
+  }
+  const sideways = (tiles: Uint8Array, x: number, y: number) =>
+    tiles[y * size + x] === 0xb8 && [-1, 1].some((dx) => { const v = tiles[y * size + x + dx]; return v !== 0x8c && v !== 0x94 && !(v >= 0x98 && v <= 0xe4); });
+  for (let y = 1; y < size - 1; y++)
+    for (let x = 1; x < size - 1; x++) {
+      if (signs.drawnAsDoor(en, size, x, y) !== signs.drawnAsDoor(es, size, x, y))
+        over.push(`| sign | ${name}: the I at ${x},${y} | drawn as ${signs.drawnAsDoor(es, size, x, y) ? 'a door' : 'a letter'} | | |`);
+      if (sideways(es, x, y) && !sideways(en, x, y)) over.push(`| sign | ${name}: the I at ${x},${y} | a door from the side | | |`);
+    }
+}
+
 // --- report ---------------------------------------------------------------------------------------------------------
 const missing = [...new Set(logged.filter((l) => l.startsWith('i18n-missing')).map((l) => l.split('\t').slice(1).join('\t')))];
-console.log(`Asked for ${asked} catalogue strings and ${composed.length} composed lines.\n`);
+console.log(`Asked for ${asked} catalogue strings, ${composed.length} composed lines and ${signRows.length} sign lines.\n`);
 console.log(`### No Spanish (${missing.length})\n`);
 for (const m of missing) console.log(`- ${m}`);
 console.log(`\n### Too long for their room (${over.length})\n`);
 if (over.length) console.log('| Where | English | Spanish | Length | Room |\n|---|---|---|---|---|\n' + over.join('\n'));
 console.log('\n### Composed lines\n\n| Where | English | Spanish |\n|---|---|---|');
 for (const [where, en, t] of composed) console.log(`| ${where} | ${en} | ${t.replace(/\n/g, ' / ')} |`);
+console.log('\n### Sign lines\n\n| Town | English | Spanish |\n|---|---|---|');
+for (const [town, en, t] of signRows) console.log(`| ${town} | ${en} | ${t} |`);
 process.exit(missing.length || over.length ? 1 : 0);

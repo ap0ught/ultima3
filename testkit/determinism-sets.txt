@@ -1,0 +1,5 @@
+fights=300 travels=60 seed=1
+fights=100 travels=20 seed=1000
+fights=100 travels=20 seed=2000
+fights=100 travels=20 keys=3000 seed=3000
+fights=100 travels=20 keys=3000 seed=4000

@@ -1,0 +1,6 @@
+# Graceful exit, 3: on the title MENU goes to Quit, and a second MENU quits (exit 0).
+expect OPTIONS:
+cursor Journey onward
+press MENU
+cursor Quit
+press MENU

@@ -1,0 +1,18 @@
+# Graceful exit, 4: where the game cannot save (in a castle), MENU opens the Pause menu on Quit (no save), which
+# asks again; yes leaves with the last save (the castle door's autosave), exit 0.
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+press RIGHT 3
+press UP 2
+press A
+press A
+expect Enter castle!
+press MENU
+cursor Quit (no save)
+press A
+expect Last save stays
+cursor Quit
+press A

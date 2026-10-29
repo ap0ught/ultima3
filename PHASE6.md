@@ -1,0 +1,56 @@
+# Ultima III Route B, Phase 6 results: castellano antiguo
+
+Date: 2026-10-28. Upstream: v1.0.71 (48883a0), unmodified. The user re-scoped Phase 6 to a Castilian localization;
+the other eleven tile sets are dropped for now.
+
+**Result: first full draft done, installed.** Pause → `Language` switches the whole screen between English and
+*castellano antiguo*:
+- menus, messages, combat, shops, the townsfolk, the pubs and Radrion's rhyme;
+- Ztats, the journal, tips, help, cards;
+- the dungeons' baked wall writing.
+
+The game, its data and the saves stay English (a presentation layer only), so a save moves freely between the two.
+The user's decisions are in `translation_review.md` and `translation_review_2.md` (applied; place names now
+translated in their descriptive part: Fuegos del Infierno, Cañón de la Muerte...) and `translation_review_3.md` (the
+user's own jokes, pub rumours and Radrion's rhyme; La Eternidad, Montor Este/Oeste, Y halláis, Arenas). Since review 3
+`i18n/es.json` is the master copy, edited by hand.
+
+## How it's built
+
+| Part | Where | What |
+|---|---|---|
+| Font | `host/raster.c` | `Standard-Font-Spa.png` (upstream's 96 glyphs plus ÁÉÍÓÚÑáéíóúñ in slots 96-107), UTF-8 text. With upstream's own font the accented letters fall back to plain ones |
+| Tables | `i18n/es.json` | `ui` labels, `names` (monsters, terrain, classes, races, gear), `msg` lines, `text` paragraphs, `patterns` (composed lines), `words` (what Other takes), `keep` (names that stay) |
+| Lookup | `js/u3/i18n.ts` | the screen asks just before it lays out: `ui`, `msg`, `text`, `page`, `wrap`; `shownWord`/`gameWord` for the words; `forms` for the test scripts; `secretBand` for the wall writing |
+| Hooks | `js/u3/nativeIO.ts` | message lines are buffered and translated whole, then wrapped at 16 from the cursor; a print of several lines is tried as one paragraph; menus, hints, cards, pages, the panel, the border, the map page and the dials each ask for their text |
+| Wall writing | `js/tools/prebake.ts` | `Standard-Secrets.png` bakes 24 more bands in Castilian (the font shrinks to fit 600 pixels) |
+| Border label | `nativeIO.ts showWind` | upstream's 10 columns in both languages (the user's rule: keep the original UI limits): "V. NORTE", "SIN VIENTO", "AL NORTE" |
+| Short forms | es.json `short` | a Spanish name too long for its room (a journal row, a card's 15-column title, a page title) uses its short form there: "Profundidades de Perinia" → "Perinia", as upstream's journal says "Morinia" |
+
+**Pattern syntax** (es.json `patterns`, tried in order after an exact miss):
+- `$1` puts a capture as it is; `%1` puts it translated, recursively: a name, a word, a label, a paragraph, another
+  pattern, or a list ("Ava, Norric", "the Mark of Kings and the Mark of Fire").
+- `<N` and `>N` pad a capture: the roster's 11-column class.
+- A tab fills the line to its room: the shop's price column, a card's right column, a journal row's status.
+
+## Tools
+
+| Tool | What |
+|---|---|
+| `./build.sh catalogue` | `i18n/catalogue.json`: every English string the screen can show (static scan plus the last harvest). Statuses: translate, review, keep, skip (junk bytes), piece (a message that only prints inside a line) |
+| `./build.sh i18ncheck` | `js/tools/i18ncheck.ts` runs the real i18n.ts under Node. It asks for every catalogue string as its kind reaches the screen, makes 314 composed lines the way upstream does, checks rooms, help-page rows and the words' round trip, and reports to `build/i18n/check.md` (exit 1 on anything missing or too long) |
+| `testkit/harvest.sh` | every test script played in Castilian with `--i18n-harvest`; it lists any English that still reaches the screen. `U3LANG=en` runs the same suite in English (the regression), plus `spanish.txt` |
+| `testkit/scripts/castellano.txt` | a tour on a new game: Ztats, the journal with its cards and a hint, Tips, Help, Cheats, Gameplay, Look, spells, Ready weapon with its cards, Other's words, the map page |
+| `script.ts` | `expect`, `cursor`, `until` and `roam` also accept the Castilian of their English text, so the English scripts run in either language |
+| `testkit/phase1.sh es NAME` | a script on the device, in Castilian |
+
+## Results
+
+| Check | Result |
+|---|---|
+| i18ncheck | 1,008 catalogue strings and 420 composed lines: 0 missing, 0 too long |
+| Harvest, all scripts in Castilian | 0 missing (`buttons.txt` needs presses from outside, as in English) |
+| English regression (x86) | all scripts pass; play, dungeon and worldmap shots byte-identical to the step-1 run |
+| Device, 1.2 GHz, `-O3` release | Castilian tour, play, resume, spanish, menukey, buttons, dungeon, audio: all exit 0, 0 kernel hits; the tour's text dumps match x86 (apart from creatures that move in real time) |
+| The user's save (set to Castellano) | loads in the new build, not written |
+| Installed (after review 3, 2026-10-29) | `u3.qbc` aeaddbfb…; `README.md` 6f68ff66…, `data/graphics/Standard-Secrets.png` c3176530… and `u3` 8f7394ce… unchanged; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6c/` |

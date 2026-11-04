@@ -54,12 +54,14 @@ import type { Keyboard } from '../../../ultima3/web/src/ui/input.ts';
 import { LEVELS, levelLabel, type SoundPlayer } from '../../../ultima3/web/src/ui/sound.ts';
 import type { MusicPlayer } from '../../../ultima3/web/src/ui/music.ts';
 import { World, holdCombatMark, STARVATION_MODES, TIMER_MODES, DungeonCell } from '../../../ultima3/web/src/game/world.ts';
-import { type PlayerRecord, levelUpDue } from '../../../ultima3/web/src/game/player.ts';
+import { type PlayerRecord, levelUpDue, statusLetter } from '../../../ultima3/web/src/game/player.ts';
 import { memberShape } from '../../../ultima3/web/src/game/combat.ts';
-import { markerColour } from '../../../ultima3/web/src/ui/display.ts';
+import { markerColour, displayOf } from '../../../ultima3/web/src/ui/display.ts';
+import { fileStem } from '../../../ultima3/web/src/ui/graphics.ts';
+import { DUNGEON_STYLES } from '../../../ultima3/web/src/ui/dungeonArt.ts';
 import { commandMenu } from '../../../ultima3/web/src/game/context.ts';
 import { hasMagic } from '../../../ultima3/web/src/game/whom.ts';
-import { helpPages, PAGE_ROWS, PAGE_WIDTH } from '../../../ultima3/web/src/ui/help.ts';
+import { helpPages, PAGE_ROWS, PAGE_WIDTH, TILE_SETS } from '../../../ultima3/web/src/ui/help.ts';
 import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../../../ultima3/web/src/game/journal.ts';
 import { TIPS, tipPages, type Tip } from '../../../ultima3/web/src/game/tips.ts';
 import { CHEATS } from '../../../ultima3/web/src/game/cheats.ts';
@@ -187,7 +189,7 @@ export class TextScreen implements GameIO {
   private stepTimer: ReturnType<typeof setTimeout> | null = null;
   private stepDue = false;
   private lastFrame = 0;
-  private readonly gfx = new NativeTiles('Standard');
+  private readonly gfx = new NativeTiles();
   private readonly dungeonView = new NativeDungeonView();
   /** Auto-map: the 5x5 overlay is on screen, so text under it is held back. */
   private overlayShown = false;
@@ -369,7 +371,7 @@ export class TextScreen implements GameIO {
     this.piece(Piece.BottomLeft, 0, 23);
     this.piece(Piece.BottomRight, 39, 23);
     // The Exodus logo where upstream draws it: (5.25, 1.25) cells, 29.5 x 8.375 cells.
-    if (!N.picture('graphics/Standard-Exodus.png', 84, 20, 472, 134)) this.drawText('ULTIMA III: EXODUS', 11, 4);
+    if (!this.setPicture('Exodus', 84, 20, 472, 134)) this.drawText('ULTIMA III: EXODUS', 11, 4);
   }
 
   clearBottom(): void {
@@ -429,6 +431,29 @@ export class TextScreen implements GameIO {
     if (line === this.panelLine) return;
     this.panelLine = line;
     this.updateStats(true);
+  }
+
+  /** The tile set in use (help.ts TILE_SETS). */
+  get tileSetName(): string {
+    return this.gfx.name;
+  }
+
+  /** Switch to the named tile set and lay the screen out again in it; false if it cannot load (the one in use stays). */
+  useTiles(name: string): boolean {
+    const t0 = performance.now();
+    if (!TILE_SETS.includes(name) || !this.gfx.load(name)) return false;
+    this.dungeonView.style = name === 'Lairware' ? null : (DUNGEON_STYLES[name] ?? DUNGEON_STYLES.Standard);
+    this.dungeonView.forget();
+    this.statsCache.fill('');
+    this.redrawAll();
+    this.viewDirty = true;
+    N.log(`u3: tiles ${name} (${Math.round(performance.now() - t0)} ms)`);
+    return true;
+  }
+
+  /** One of the set's pictures (graphics/<set>-<name>.png), else Standard's (Lairware has no logo of its own). */
+  private setPicture(name: string, px: number, py: number, w: number, h: number): boolean {
+    return N.picture(`graphics/${fileStem(this.gfx.name)}-${name}.png`, px, py, w, h) || N.picture(`graphics/Standard-${name}.png`, px, py, w, h);
   }
 
   private redrawAll(): void {
@@ -895,7 +920,16 @@ export class TextScreen implements GameIO {
     await this.settingsMenu('Settings');
   }
 
-  /** Upstream's settings list, less what this port has not got yet: Visuals (tile sets, Phase 6). */
+  /** Upstream's Tiles list: pick a set and switch to it, the cursor starting on the one in use. */
+  private async chooseTiles(): Promise<void> {
+    const options = TILE_SETS.map((name) => ({ key: '', label: name }));
+    const current = Math.max(0, TILE_SETS.indexOf(this.gfx.name));
+    const place: MenuPlacement | undefined = this.frameShown ? undefined : { row: 13, title: 'Tiles', cursor: current };
+    const picked = await this.runMenu('Tiles', options, 1, place, current);
+    if (picked >= 0 && this.useTiles(TILE_SETS[picked])) this.onSettingsChange?.();
+  }
+
+  /** Upstream's settings list: Visuals opens the tile sets straight away (upstream's Scanlines is not here). */
   private async settingsMenu(title: 'Settings' | 'Paused', quitFirst = false): Promise<string | null> {
     const w = this.world;
     const place: MenuPlacement | undefined = this.frameShown ? undefined : { row: 13, title };
@@ -911,6 +945,7 @@ export class TextScreen implements GameIO {
       const options: MenuOption[] = [
         ...resume,
         { key: 'A', label: `Auto combat: ${onOff(w.autoCombat)}` },
+        { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
         { key: 'L', label: `Language: ${i18n.LANGUAGE_NAMES[i18n.language()]}` },
@@ -939,6 +974,9 @@ export class TextScreen implements GameIO {
         case 'A':
           w.autoCombat = !w.autoCombat;
           w.onAutoCombatChange?.();
+          break;
+        case 'V':
+          await this.chooseTiles();
           break;
         case 'P':
           await this.gameplayMenu();
@@ -1158,7 +1196,7 @@ export class TextScreen implements GameIO {
   }
 
   private async showHelp(): Promise<void> {
-    const pages = helpPages(this.inputMode, 'Standard');
+    const pages = helpPages(this.inputMode, this.gfx.name);
     const footer = this.inputMode === 'controller' ? ['A next  B close'] : ['Any key next  Esc'];
     const wasCovered = this.openPage();
     try {
@@ -1500,7 +1538,7 @@ export class TextScreen implements GameIO {
 
   /** Upstream's drawMoonMark: the moon (Trammel's `phase`) that opens a gate, in a round frame, centred on (x, y). */
   private drawMoonMark(x: number, y: number, radius: number, phase: number): void {
-    const style = MOON_STYLES.Standard;
+    const style = MOON_STYLES[this.gfx.name] ?? MOON_STYLES.Standard;
     const [lit, dark] = [rgb(style.trammel), rgb(style.dark)];
     const size = radius * 2;
     for (let py = Math.floor(y - radius); py < Math.ceil(y + radius); py++) {
@@ -1893,11 +1931,14 @@ export class TextScreen implements GameIO {
   }
 
   /**
-   * How the party on foot is drawn with the Standard tiles: the 2x2 of members on the overworld, the leader with the
-   * others following in a line in towns and castles.
+   * Upstream's partyStyle: how the party on foot is drawn here. 'grid' is the 2x2 of members (Standard, overworld),
+   * 'line' the leader with the others following in a line (Standard in towns and castles, Nintendo everywhere),
+   * 'symbol' the Apple II's single figure.
    */
-  private get partyStyle(): 'grid' | 'line' {
-    return this.world.inTownOrCastle ? 'line' : 'grid';
+  private get partyStyle(): 'grid' | 'line' | 'symbol' {
+    if (this.gfx.name === 'Nintendo') return 'line';
+    if (this.gfx.name === 'Standard') return this.world.inTownOrCastle ? 'line' : 'grid';
+    return 'symbol';
   }
 
   /** Upstream's paintViewport: the cached viewport in tiles, or the dungeon. */
@@ -1921,8 +1962,14 @@ export class TextScreen implements GameIO {
       const dx = CELL + (i % VIEW_SIZE) * tile;
       const dy = CELL + Math.floor(i / VIEW_SIZE) * tile;
       gfx.drawShape(c.base, dx, dy, tile);
-      if (c.follower !== undefined && this.partyStyle === 'line') this.drawMember(c.follower, dx, dy, tile);
-      if (c.party) this.drawParty(dx, dy, tile, this.partyStyle);
+      const style = this.partyStyle;
+      if (c.follower !== undefined && style === 'line') this.drawMember(c.follower, dx, dy, tile);
+      if (c.hit && this.gfx.name !== 'Standard') {
+        // The Apple II way: the ball's "HIT" frame replaces whatever was hit.
+        gfx.drawShape(c.hit.shape, dx, dy, tile, { masked: true, altFrame: true });
+        continue;
+      }
+      if (c.party && style !== 'symbol') this.drawParty(dx, dy, tile, style);
       else if (c.overlay !== undefined) gfx.drawShape(c.overlay, dx, dy, tile, { masked: true, flip: c.flip, altFrame: c.altFrame });
       if (c.hit) this.drawBurst(dx, dy, tile, c.hit.frame); // Standard's red burst over what was hit
     }
@@ -1980,7 +2027,7 @@ export class TextScreen implements GameIO {
     const width = 2 * gamePixel;
     const now = c.markedFrozenAt || performance.now();
     const elapsed = c.markedFor > 0 ? (now - c.markedAt) / c.markedFor : 0;
-    const [r, g, b] = markerColour({}, elapsed);
+    const [r, g, b] = markerColour(displayOf(this.gfx.name), elapsed);
     // The canvas strokes a rounded rectangle centred on the tile's edge plus half the line: the ring covers the
     // `width` pixels just outside the tile, its corners rounded 3 game pixels on the path, so 4 outside, 2 inside.
     const x = (1 + 2 * me.x) * CELL - width;
@@ -2069,7 +2116,7 @@ export class TextScreen implements GameIO {
   }
 
   async flashSpell(kind: SpellFlash, member: number, sound: string): Promise<void> {
-    const rect = !this.viewCovered ? this.spellFlashRect(kind, member) : null;
+    const rect = this.gfx.name === 'Standard' && !this.viewCovered ? this.spellFlashRect(kind, member) : null;
     if (!rect) {
       await this.flashTiles();
       this.sound(sound);
@@ -2111,7 +2158,7 @@ export class TextScreen implements GameIO {
     this.viewCovered = true;
     this.view = null;
     this.black(1, 1, 22, 22);
-    if (!N.picture(`graphics/Standard-${name}.png`, CELL, CELL, 22 * CELL, 22 * CELL)) this.drawText(`[${name}]`, 2, 11);
+    if (!this.setPicture(name, CELL, CELL, 22 * CELL, 22 * CELL)) this.drawText(`[${name}]`, 2, 11);
   }
 
   async showMiniMap(): Promise<void> {
@@ -2225,25 +2272,29 @@ export class TextScreen implements GameIO {
         }
       }
       if (p) {
-        // The Standard set's way: the state told by colour (upstream's `classic` is false for it).
-        const nameColour = memberColour(p, due);
+        // Upstream's: the Standard set tells a member's state by colour (the name green poisoned, grey dead, dark grey
+        // ashes, blue with a level due; hit points yellow under a quarter, red under a tenth). Every other set does
+        // as the Apple II did (`classic`): the status letter at the end of the name row and no colour at all.
+        const classic = this.gfx.name !== 'Standard';
+        const nameColour = classic ? undefined : memberColour(p, due);
         this.drawText(p.name, 24, top, nameColour);
+        if (classic) this.drawText(statusLetter(p), 38, top);
         const gone = p.status === 'D' || p.status === 'A';
         if (this.panelLine === 'xp') {
           const xp = p.bytes[30] * 100 + p.bytes[31];
           const next = xp >= 9899 ? ` ${i18n.ui('MAX', 4)}` : `/${(p.bytes[30] + 1) * 100}`;
-          this.drawText(`${i18n.ui('XP', 3)} ${xp}${next}`, 24, top + 1, gone ? nameColour : due ? memberColour(p, due) : undefined);
+          this.drawText(`${i18n.ui('XP', 3)} ${xp}${next}`, 24, top + 1, classic ? undefined : gone ? nameColour : due ? memberColour(p, due) : undefined);
         } else if (this.panelLine !== 'hp') {
           const weapon = this.panelLine === 'weapon';
-          this.drawText(i18n.ui(gearName(this.world, weapon, p.bytes[weapon ? 48 : 40]), 15), 24, top + 1, gone ? nameColour : undefined);
+          this.drawText(i18n.ui(gearName(this.world, weapon, p.bytes[weapon ? 48 : 40]), 15), 24, top + 1, gone && !classic ? nameColour : undefined);
         } else {
           const hp = p.hitPoints;
           const max = Math.max(1, p.maxHitPoints);
-          const hpColour = gone ? nameColour : hp < max / 10 ? '#ff4040' : hp < max / 4 ? '#ffe040' : undefined;
+          const hpColour = classic ? undefined : gone ? nameColour : hp < max / 10 ? '#ff4040' : hp < max / 4 ? '#ffe040' : undefined;
           this.drawText(`${hp}/${p.maxHitPoints}`, 24, top + 1, hpColour);
           if (hasMagic(this.world, p)) {
             const mana = `${i18n.ui('M:', 2)}${p.mana}`;
-            this.drawText(mana, 39 - mana.length, top + 1, gone ? nameColour : undefined);
+            this.drawText(mana, 39 - mana.length, top + 1, gone && !classic ? nameColour : undefined);
           }
         }
       }

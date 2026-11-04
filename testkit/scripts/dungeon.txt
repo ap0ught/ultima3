@@ -8,7 +8,7 @@ until HEAD
 shot d01-dark
 # the default party has no torches: upstream's cheat (Pause > Cheats > Get 5 torches), then light one
 press START
-press DOWN 7
+press DOWN 8
 cursor Cheats
 press A
 expect Get 5 torches

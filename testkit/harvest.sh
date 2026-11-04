@@ -9,8 +9,8 @@ cd "$(dirname "$0")/.." || exit 1
 W=$(cd ../.. && pwd); P=/w/ports/ultima3-rg35xx
 L=${U3LANG:-es}
 T=$(date +%s); H=build/i18n/h$T; [ $L = en ] && H=build/i18n/r$T; mkdir -p $H
-ALL="title play resume quit quitcheck noquit dungeon worldmap anim audio buttons sigterm musicpause castellano"
-[ $L = en ] && ALL="title play resume quit quitcheck noquit dungeon worldmap anim audio buttons sigterm musicpause spanish"
+ALL="title play resume quit quitcheck noquit dungeon worldmap anim audio buttons sigterm musicpause castellano signs tilesets tilesets-dungeon"
+[ $L = en ] && ALL="title play resume quit quitcheck noquit dungeon worldmap anim audio buttons sigterm musicpause tilesets tilesets-dungeon spanish"
 H18N="--i18n-harvest"; [ $L = en ] && H18N=""
 for s in ${*:-$ALL}; do
   # fresh save directories (never deleted: the safety check refuses rm -rf next to docker sh -c), in the language;
@@ -21,7 +21,7 @@ for s in ${*:-$ALL}; do
     *) D=build/run/$(basename $H)-$s; mkdir -p $D/shots; [ $L = es ] && printf es > $D/u3.language ;;
   esac
   case $s in
-    play) a="--seed 1" ;; anim|sigterm) a="--seed 3" ;; castellano) a="--seed 2" ;; dungeon) a="--at place:doom --seed 2" ;; musicpause) a="--play" ;;
+    play) a="--seed 1" ;; anim|sigterm) a="--seed 3" ;; castellano) a="--seed 2" ;; signs|tilesets) a="--at place:lcb --seed 2" ;; tilesets-dungeon) a="--at place:doom --seed 2" ;; dungeon) a="--at place:doom --seed 2" ;; musicpause) a="--play" ;;
     *) a="" ;;
   esac
   docker run --rm -u "$(id -u):$(id -g)" -v "$W":/w -w $P u3-js build/u3-x86 --headless --fast --data build/data --save $D \

@@ -1,0 +1,117 @@
+# Phase 6: the twelve tile sets, each in turn from Pause > Visuals (the list opens on the set in use, so DOWN is the
+# next), a shot in each: t00 Standard to t11 Commodore 64, then back to Standard (t12). Run where the sets differ: --at
+# place:lcb --seed 2 (a town: the party in line, or one figure; the panel's status letters) or --at world --seed 2 (the
+# overworld). tilesets-dungeon.txt does the same in a dungeon.
+expect Choose Thine Adventure!
+press A
+wait 1500
+shot t00
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t01
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t02
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t03
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t04
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t05
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t06
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t07
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t08
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t09
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t10
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t11
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot t12
+quit

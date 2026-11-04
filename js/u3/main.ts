@@ -145,6 +145,7 @@ function start(): void {
   const screen = new TextScreen(keyboard, world, sounds, music);
   screen.inputMode = prefs.inputMode;
   screen.batterySaver = prefs.batterySaver;
+  if (prefs.tiles !== 'Standard') screen.useTiles(prefs.tiles); // a name it does not know leaves Standard
 
   // The pad, as upstream's GamepadReader reads a standard-mapping gamepad: buttons[0] accepts (the RG35XX's A,
   // the right face button), [1] goes back (B, the bottom one); START, SELECT and MENU pause.
@@ -177,6 +178,7 @@ function start(): void {
       JSON.stringify({
         ...prefs,
         inputMode: screen.inputMode,
+        tiles: screen.tileSetName,
         autoCombat: world.autoCombat,
         poisonKills: world.poisonKills,
         starvation: world.starvation,

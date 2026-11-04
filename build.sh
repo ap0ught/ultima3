@@ -1,6 +1,6 @@
 #!/bin/sh
 # Ultima III port builds. JS in the u3-js image (esbuild, tsc, gcc + SDL2 for x86), ARM in koriki-soh (/opt/rg35xx).
-#   build.sh u3                  bake the Canvas art, type-check + bundle js/u3, the u3 host for x86 (headless) and ARM, bytecode
+#   build.sh u3                  bake the Canvas art (and build/data/graphics), type-check + bundle js/u3, the u3 host for x86 (headless) and ARM, bytecode
 #   build.sh u3js|u3x86|u3arm|qbc   one step of it        (OPT=-O3 build.sh u3arm for another level; default -O2)
 #   build.sh release             the pak: stripped -O3 host, bytecode, the data it reads, README -> build/pak/Ultima III.pak
 #   build.sh catalogue           Phase 6: every English string the screen can show -> i18n/catalogue.json
@@ -31,7 +31,19 @@ qjs_objs() { # $1 = x86|arm
 
 # the art upstream paints with Canvas at run time, painted here by its own code on Skia (js/tools/prebake.ts)
 bake() {
-  js "$ESB js/tools/prebake.ts --platform=node --outfile=build/prebake.mjs && node build/prebake.mjs ../ultima3/web/public build/baked"
+  rm -rf build/baked
+  js "$ESB js/tools/prebake.ts --platform=node --define:import.meta.env.VITE_BUILD='\"rg35xx\"' --outfile=build/prebake.mjs && node build/prebake.mjs ../ultima3/web/public build/baked"
+  graphics build/data/graphics
+}
+# every graphic the host reads, into $1: upstream's PNGs as they are (not the Apple II minis, which nothing draws, nor
+# the dungeon mask, painted into the baked sheets), the baked art and converted GIF/JPG, the Castilian fonts (Standard's
+# made by hand, the others by tools/spanishfonts.py)
+graphics() {
+  mkdir -p "$1"
+  for f in ../ultima3/web/public/graphics/*.png; do
+    case "$f" in *-Mini.png|*/Standard-DungeonMasks.png) ;; *) cp "$f" "$1/" ;; esac
+  done
+  cp build/baked/*.png fonts/*.png Standard-Font-Spa.png "$1/"
 }
 
 u3js() {
@@ -71,10 +83,7 @@ release() {
   rm -rf build/pak && mkdir -p "$K/data/data" "$K/data/graphics"
   cp build/u3-arm-O3.s "$K/u3"; cp build/u3.qbc "$K/u3.qbc"; cp pak/README.md "$K/README.md"
   cp ../ultima3/web/public/data/resources.json "$K/data/data/"
-  for f in Font UI Tiles Exodus Fountain Rod Shrine TimeLord; do cp "../ultima3/web/public/graphics/Standard-$f.png" "$K/data/graphics/"; done
-  # painted at build time by upstream's code (bake); the full-size dungeon sheet stays in build/baked for reference
-  for f in DungeonHalf DungeonHalfMask Chart Secrets; do cp "build/baked/Standard-$f.png" "$K/data/graphics/"; done
-  cp Standard-Font-Spa.png "$K/data/graphics/"   # upstream's font with the Castilian letters appended (the host prefers it)
+  graphics "$K/data/graphics"   # the twelve tile sets, the baked art, the Castilian fonts
   # sound: the Standard effects, the Lairware (Mac) effects, the QuickTime tunes
   mkdir -p "$K/data/sounds/standard" "$K/data/music"
   cp ../ultima3/web/public/sounds/*.wav "$K/data/sounds/"; cp ../ultima3/web/public/sounds/standard/*.wav "$K/data/sounds/standard/"

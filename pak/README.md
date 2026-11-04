@@ -1,14 +1,18 @@
-# Ultima III: Exodus for the RG35XX (MinUI): Phase 6 build (Castilian, first full draft)
+# Ultima III: Exodus for the RG35XX (MinUI): Phase 6 build (Castilian, twelve tile sets)
 
 The synthwave-pixel remake (v1.0.71). Upstream's game logic runs unmodified under QuickJS inside `u3`, a C/SDL2
-host. It draws the game in upstream's **Standard tile set**:
+host. It draws the game in any of upstream's **twelve tile sets** (Standard by default; Pause or Settings →
+`Visuals`):
 - the map, towns and the combat arena in tiles, animated twelve times a second (water, lava, flags, creatures,
   Exodus' lights);
-- the party as its members' figures, green when poisoned;
-- hits as red bursts, and the member whose turn it is outlined (the outline fades as the turn's time runs out);
-- the painted moons;
-- **dungeons in first person**: brick corridors, doors, chests and ladders, dimmed as the torch burns down. Change
-  view (L) also offers the 5x5 map beside the messages, or the level top down;
+- the party as its members' figures, green when poisoned (Standard, and Nintendo's line of members), or as the
+  Apple II's single figure in the other sets;
+- hits as red bursts (Standard) or the HIT tile, and the member whose turn it is outlined (the outline fades as the
+  turn's time runs out);
+- the painted moons, or the set's own;
+- **dungeons in first person**, in each set's style: brick, wireframe, or Lairware's photographic stone; corridors,
+  doors, chests and ladders, dimmed as the torch burns down. Change view (L) also offers the 5x5 map beside the
+  messages, or the level top down;
 - **the map page** (View map, the last entry of the command menu): Sosaria's chart with what the party has seen,
   the places it knows of, the moongates, and the towns' and castles' own maps once visited;
 - **sound and music**: upstream's effects (its chip-tune Standard set, or the original Mac effects, Lairware) and
@@ -17,13 +21,17 @@ host. It draws the game in upstream's **Standard tile set**:
 
 **Language:** Pause → `Language: English` switches the screen to *castellano antiguo* (`Lengua: Castellano`), and
 back. Only the screen changes: the game and its saves stay English, so a save moves freely between the two. The whole
-game is translated: menus, messages, combat, shops, the townsfolk, the pubs' rumours and Radrion's rhyme, Ztats,
-the journal, tips, help, cards, and the dungeons' wall writing. Names of people and invented places stay as they are
-(Lord British, Britain, Yew, Morinia...), while the descriptive parts of place names are translated (Fuegos del
-Infierno, Cañón de la Muerte); the spells' own names stay too (REPOND, MITTAR...). The words Other takes are shown in Spanish (BUSCAR, SOBORNAR,
-REZAR, INSERTAR, CAVAR) and may be typed either way; the game is given the English word.
+game is translated: menus, messages, combat, shops, the townsfolk, the pubs' rumours and Radrion's rhyme, Ztats, the
+journal, tips, help, cards, the dungeons' wall writing and the towns' signs. Names of people and invented places stay
+as they are (Lord British, Britain, Yew, Morinia...), while the descriptive parts of place names are translated
+(Fuegos del Infierno, Cañón de la Muerte); the spells' own names stay too (REPOND, MITTAR...). The words Other takes
+are shown in Spanish (BUSCAR, SOBORNAR, REZAR, INSERTAR, CAVAR) and may be typed either way; the game is given the
+English word.
 
-Not yet: the other eleven tile sets.
+**Tile sets:** Standard, Lairware, PC VGA, Nintendo, PC Ultima V, PC MCGA, Apple II Color, Apple II Mono,
+Macintosh B&W, PC EGA, PC CGA, Commodore 64, as upstream draws them: each set's tiles, font, frame and pictures, its
+moons and its dungeon. Outside Standard a member's state is the Apple II's letter after the name (G, L, P, D, A)
+rather than a colour. Every font has the Castilian letters. The choice is kept with the other settings.
 
 Everything else is upstream's: the menus, the message area, the party panel, combat, the journal, the Pause menu and the saves.
 
@@ -36,8 +44,9 @@ There is no launch script in this folder: write `launch.sh` yourself. Everything
 | `u3` | the program (ARM, stripped, -O3) |
 | `u3.qbc` | the game: upstream's code with the port's screen, as QuickJS bytecode |
 | `data/data/resources.json` | upstream's game data (maps, talk, monsters) |
-| `data/graphics/Standard-Font-Spa.png` | upstream's font with the Castilian letters (ÁÉÍÓÚÑáéíóúñ) appended; used in both languages |
-| `data/graphics/Standard-*.png` | upstream's Standard tile sheet, font, frame pieces and pictures; and the dungeon sheet, Sosaria's chart and the dungeons' secret writing (in English and in Castilian), which upstream paints at run time and this build paints once, at build time, with upstream's own code |
+| `data/graphics/<Set>-*.png` | each tile set's sheet, font, frame pieces and pictures (upstream's GIF and JPG ones as PNG), and its first-person dungeon sheet, which upstream paints at run time and this build paints once, at build time, with upstream's own code |
+| `data/graphics/<Set>-Font-Spa.png` | the set's font with the Castilian letters (ÁÉÍÓÚÑáéíóúñ) appended; used in both languages |
+| `data/graphics/Standard-Chart.png`, `-Secrets.png`, `-DungeonHalfMask.png` | Sosaria's chart, the dungeons' secret writing (in English and in Castilian) and the dungeon walls' mask, every set's |
 | `data/sounds/standard/*.wav`, `data/sounds/*.wav` | upstream's sound effects: the Standard set, and the Lairware (Mac) set |
 | `data/music/Song_*.mov` | upstream's tunes (QuickTime music: note lists, not audio) |
 | `saves/` | made on the first save: `ultima3.save` (the game) and `ultima3.settings`; `u3.language` once the language is changed |

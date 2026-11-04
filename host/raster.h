@@ -19,6 +19,8 @@ extern int fb_dirty;
 
 /* Load the font and UI sheets (upstream's graphics/<set>-Font.png, -UI.png). 0 on success. */
 int r_init(const char *data_dir, const char *set);
+int r_set(const char *set);   /* load another tile set (its file stem); -1 and the old one stays if it cannot */
+int r_tile_source(void);       /* the sheet's own pixels per tile, what scroll offsets count in */
 
 /* Colours are 0xRRGGBB. */
 void r_fill(int px, int py, int w, int h, uint32_t rgb);
@@ -56,7 +58,7 @@ void r_circle(double cx, double cy, double radius, double width, uint32_t rgb);
 /* the first-person dungeon, composed at upstream's 600x512 (dungeonView.ts) and shown at half size */
 int r_dng_begin(void); /* the empty corridor; 0 if the sheet is missing */
 void r_dng_piece(int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh, int masked);
-void r_dng_quad(int x1, int y1a, int y1b, int x2, int y2a, int y2b, uint32_t rgb);
+void r_dng_quad(int x1, int y1a, int y1b, int x2, int y2a, int y2b, uint32_t rgb, int outline, uint32_t line);
 void r_dng_fill(int x, int y, int w, int h, uint32_t rgb);
 void r_dng_secret(int k);
 void r_dng_dim(int alpha);

@@ -382,6 +382,17 @@ static JSValue n_piecePx(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     r_piece_px(arg_int(c, argv[0]), arg_int(c, argv[1]), arg_int(c, argv[2]), arg_int(c, argv[3]));
     return JS_UNDEFINED;
 }
+/* tileSet(stem): load another tile set; true if it loaded (else the one in use stays) */
+static JSValue n_tileSet(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
+{
+    const char *name = JS_ToCString(c, argv[0]);
+    if (!name)
+        return JS_EXCEPTION;
+    int ok = r_set(name) == 0;
+    JS_FreeCString(c, name);
+    return JS_NewBool(c, ok);
+}
+static JSValue n_tileSource(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { return JS_NewInt32(c, r_tile_source()); }
 static JSValue n_tile(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
 {
     r_tile(arg_int(c, argv[0]), arg_int(c, argv[1]), arg_int(c, argv[2]), arg_int(c, argv[3]), argc > 4 ? arg_int(c, argv[4]) : 0,
@@ -449,8 +460,9 @@ static JSValue n_dngPiece(JSContext *c, JSValueConst t, int argc, JSValueConst *
 }
 static JSValue n_dngQuad(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
 {
+    /* dngQuad(x1, y1a, y1b, x2, y2a, y2b, fill, line?): the outline only when a line colour is given */
     r_dng_quad(arg_int(c, argv[0]), arg_int(c, argv[1]), arg_int(c, argv[2]), arg_int(c, argv[3]), arg_int(c, argv[4]), arg_int(c, argv[5]),
-               arg_colour(c, argc, argv, 6, 0));
+               arg_colour(c, argc, argv, 6, 0), argc > 7 && !JS_IsUndefined(argv[7]), arg_colour(c, argc, argv, 7, 0));
     return JS_UNDEFINED;
 }
 static JSValue n_dngFill(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
@@ -669,12 +681,14 @@ static void add_native(int argc, char **argv)
         JS_CFUNC_DEF("picture", 5, n_picture),
         JS_CFUNC_DEF("piecePx", 4, n_piecePx),
         JS_CFUNC_DEF("tile", 8, n_tile),
+        JS_CFUNC_DEF("tileSet", 1, n_tileSet),
+        JS_CFUNC_DEF("tileSource", 0, n_tileSource),
         JS_CFUNC_DEF("spriteCapture", 5, n_spriteCapture),
         JS_CFUNC_DEF("circle", 5, n_circle),
         JS_CFUNC_DEF("chrome", 0, n_chrome),
         JS_CFUNC_DEF("dngBegin", 0, n_dngBegin),
         JS_CFUNC_DEF("dngPiece", 9, n_dngPiece),
-        JS_CFUNC_DEF("dngQuad", 7, n_dngQuad),
+        JS_CFUNC_DEF("dngQuad", 8, n_dngQuad),
         JS_CFUNC_DEF("dngFill", 5, n_dngFill),
         JS_CFUNC_DEF("dngSecret", 1, n_dngSecret),
         JS_CFUNC_DEF("dngDim", 1, n_dngDim),

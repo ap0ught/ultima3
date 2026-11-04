@@ -5,7 +5,7 @@ expect OPTIONS:
 press DOWN 2
 cursor Settings
 press A
-press DOWN 3
+press DOWN 4
 cursor Language: English
 press A
 cursor Lengua: Castellano
@@ -22,7 +22,7 @@ shot s04-command
 press B
 press START
 expect En pausa
-press DOWN 3
+press DOWN 4
 cursor Sonido
 shot s05-pause
 press A

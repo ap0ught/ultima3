@@ -7,22 +7,25 @@
  * times a second (`ScrollThings`, `TwiddleFlags`, `AnimateTiles` in the original). The sheet is decoded once by the
  * host, at the map's 32 pixels and the party figures' 16.
  *
- * The Standard set only, for now: it has class figures, and its moons are painted (moonArt.ts, the EGA moons).
+ * Any of upstream's twelve sets (`load`): the host reads its sheets; here what upstream decides by the set. Only
+ * Standard has class figures (graphics.ts CLASS_FIGURE_SETS); the moons are painted for the sets moonArt.ts has a
+ * style for, else they are the UI sheet's third row; the scroll counts in the sheet's own pixels per tile.
  */
 import { Shape, CLASS_COUNT, CLASS_FALLBACK_TILE, FIRST_CLASS_TILE, classFallbackTile, isClassTile } from '../../../ultima3/web/src/game/tiles.ts';
-import { TILE_COLUMNS, TILE_ROWS, EXODUS_INDEX, EXODUS_PANEL_COLUMN, twiddleFlags } from '../../../ultima3/web/src/ui/graphics.ts';
+import { TILE_COLUMNS, TILE_ROWS, EXODUS_INDEX, EXODUS_PANEL_COLUMN, twiddleFlags, fileStem } from '../../../ultima3/web/src/ui/graphics.ts';
 import { MOON_STYLES, moonPixel } from '../../../ultima3/web/src/ui/moonArt.ts';
 import { N, CELL, TILE_MASKED, TILE_FLIP, rgb } from './native.ts';
 import { tileText } from './textTiles.ts';
 
 const FLAG_SHAPES = [Shape.Castle, Shape.Town, Shape.Frigate];
-/** The sheet's own tile size, in its pixels: what the scroll counts in (Standard's sheet is 768 wide). */
-const SOURCE_TILE = 64;
 /** Sprite ids for the sixteen moons (Trammel's eight, then Felucca's). */
 const MOON_SPRITE = 0;
 
 export class NativeTiles {
-  readonly hasClassFigures: boolean;
+  name = 'Standard';
+  hasClassFigures = true;
+  /** The sheet's own tile size, in its pixels: what the scroll counts in (Standard's sheet is 768 wide). */
+  private sourceTile = 64;
   private swapped = new Uint8Array(TILE_COLUMNS * TILE_ROWS);
   /** Vertical scroll in the sheet's pixels, by shape (water, lava, force field, moon gate). */
   private scroll = new Uint8Array(256);
@@ -35,9 +38,19 @@ export class NativeTiles {
   private animSkip = 5;
   private moonsMade = false;
 
-  constructor(readonly name = 'Standard') {
-    this.hasClassFigures = name === 'Standard';
+  constructor() {
     this.makeMoons(); // at start-up, not in the frame that first shows the game
+  }
+
+  /** Switch to the named set (help.ts TILE_SETS); false if the host cannot load it, and the one in use stays. */
+  load(name: string): boolean {
+    if (name !== this.name && !N.tileSet(fileStem(name))) return false;
+    this.name = name;
+    this.hasClassFigures = name === 'Standard';
+    this.sourceTile = N.tileSource();
+    this.scroll.fill(0);
+    this.makeMoons();
+    return true;
   }
 
   /** The sheet cell (column * 16 + row) of a tile index, honouring the animation frame. (`GetTileRectForIndex`) */
@@ -63,15 +76,17 @@ export class NativeTiles {
     N.tile(cell, dx, dy, w, 0, 0, 0, h);
   }
 
-  /** A moon's phase (0..7) as the Standard set paints it (moonArt.ts), one cell. */
+  /** A moon's phase (0..7), one cell: painted for the set (moonArt.ts), or the UI sheet's third row. */
   drawMoon(moon: 0 | 1, phase: number, dx: number, dy: number): void {
+    if (!MOON_STYLES[this.name]) return N.piecePx(moon * 8 + (phase & 7), 2, dx, dy);
     if (!this.moonsMade) this.makeMoons();
     N.sprite(MOON_SPRITE + moon * 8 + (phase & 7), dx, dy);
   }
 
   /** The sixteen moons, painted once on the 16-pixel grid moonArt.ts uses, which is the screen's own cell. */
   private makeMoons(): void {
-    const style = MOON_STYLES[this.name] ?? MOON_STYLES.Standard;
+    const style = MOON_STYLES[this.name];
+    if (!style) return;
     const rgba = new Uint8Array(CELL * CELL * 4);
     for (let column = 0; column < 16; column++) {
       const lit = rgb(column < 8 ? style.trammel : style.felucca);
@@ -94,9 +109,9 @@ export class NativeTiles {
 
   /** Upstream's tick(): one idle tick of the tile animations. */
   tick(): void {
-    const step = Math.max(1, Math.round(SOURCE_TILE / 32));
+    const step = Math.max(1, Math.round(this.sourceTile / 32));
     const scrollBy = (shape: number, amount: number) => {
-      this.scroll[shape] = (this.scroll[shape] + amount) % SOURCE_TILE;
+      this.scroll[shape] = (this.scroll[shape] + amount) % this.sourceTile;
     };
     scrollBy(Shape.ForceField, step * 2);
     scrollBy(Shape.MoonGate, step * 2);

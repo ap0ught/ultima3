@@ -86,10 +86,11 @@ for (const e of entries) {
   }
 }
 
-// --- the help pages: 19 rows each, laid out again in Castilian (nativeIO.ts drawPage with i18n.page) ---------------
-const { helpPages, PAGE_ROWS } = await import('../../../ultima3/web/src/ui/help.ts');
+// --- the help pages: 19 rows each, laid out again in Castilian (nativeIO.ts drawPage with i18n.page); Standard's,
+// and every other set's (the status page tells the state by letter there) ------------------------------------------
+const { helpPages, PAGE_ROWS, TILE_SETS } = await import('../../../ultima3/web/src/ui/help.ts');
 for (const mode of ['controller', 'keyboard'] as const)
-  for (const p of helpPages(mode, 'Standard')) {
+  for (const p of [...helpPages(mode, 'Standard'), ...helpPages(mode, 'Lairware')]) {
     const lines = i18n.page(p.lines, PAGE);
     if (lines.length > PAGE_ROWS) over.push(`| help page | ${p.title} | ${lines.length} rows | ${lines.length} | ${PAGE_ROWS} |`);
   }
@@ -203,6 +204,13 @@ for (const w of ['SEARCH', 'BRIBE', 'PRAY', 'INSERT', 'DIG', 'SCREAM', 'EVOCARE'
   const shown = i18n.shownWord(w);
   if (i18n.gameWord(shown) !== w || i18n.gameWord(shown.toLowerCase()) !== w || i18n.gameWord(w) !== w || shown.length > 8)
     over.push(`| word | ${w} | ${shown} | ${shown.length} | 8 |`);
+}
+
+// --- the Tiles list (nativeIO.ts chooseTiles): the menu's title and its twelve names, in a menu over the map
+for (const label of ['Visuals', 'Tiles', ...TILE_SETS]) {
+  const t = i18n.ui(label, 18);
+  composed.push(['menu', label, t, 18]);
+  room('menu', label, t, 18);
 }
 
 // --- the towns' floor-tile signs (signs.ts): each line has Spanish the sheet's 20 letters can write, in its room; every

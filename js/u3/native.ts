@@ -32,6 +32,10 @@ export interface Native {
    * flags TILE_*; scroll in the sheet's pixels; letter: a char code for the test text grid (0 for none).
    */
   tile(cell: number, px: number, py: number, size: number, flags?: number, scroll?: number, letter?: number, height?: number): void;
+  /** Load another tile set, by its file stem ("Macintosh BW"); false if it cannot, and the one in use stays. */
+  tileSet(stem: string): boolean;
+  /** The loaded sheet's own pixels per tile: what scroll offsets count in (64 for Standard, 16 for PC EGA). */
+  tileSource(): number;
   /** A sprite made from the screen's pixels in that rectangle. */
   spriteCapture(id: number, px: number, py: number, w: number, h: number): void;
   /** An antialiased disc (width 0) or ring (line width, centred on the circle). */
@@ -41,7 +45,8 @@ export interface Native {
   /** The first-person dungeon (host/raster.c): composed at 600x512, kept at 300x256, shown anywhere. */
   dngBegin(): boolean;
   dngPiece(sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, masked: number): void;
-  dngQuad(x1: number, y1a: number, y1b: number, x2: number, y2a: number, y2b: number, rgb: number): void;
+  /** A doorway filled with `rgb`, its edges stroked in `line` when given (a painted style's outline). */
+  dngQuad(x1: number, y1a: number, y1b: number, x2: number, y2a: number, y2b: number, rgb: number, line?: number): void;
   dngFill(x: number, y: number, w: number, h: number, rgb: number): void;
   dngSecret(k: number): void;
   dngDim(alpha: number): void;

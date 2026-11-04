@@ -38,7 +38,7 @@ shot c08-equipment
 press B
 # Pause: Tips, Help, Cheats, Gameplay
 press START
-press DOWN 5
+press DOWN 6
 cursor Tips
 press A
 shot c09-tips

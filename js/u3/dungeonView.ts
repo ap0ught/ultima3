@@ -1,7 +1,8 @@
 /**
  * dungeonView.ts: upstream's DungeonRenderer (ui/dungeonView.ts) for the u3 host: the first-person dungeon view,
- * composed by the host at upstream's 600x512 (host/raster.c r_dng_*) from the Standard sheet that upstream paints at
- * run time and the port paints at build time with upstream's own painter (js/tools/prebake.ts).
+ * composed by the host at upstream's 600x512 (host/raster.c r_dng_*) from the tile set's sheet, which upstream paints
+ * at run time and the port paints at build time with upstream's own painter (js/tools/prebake.ts; Lairware's is
+ * the Mac's photographic sheet).
  *
  * The wall pieces' rectangles come from upstream's exported `sheetRegions()`. The door, chest and ladder tables are
  * private to upstream's module, so they are copied here, unchanged. What the renderer does with them is upstream's,
@@ -12,7 +13,8 @@
  */
 import { sheetRegions } from '../../../ultima3/web/src/ui/dungeonView.ts';
 import type { DungeonDrawOp } from '../../../ultima3/web/src/game/dungeon.ts';
-import { N } from './native.ts';
+import { DUNGEON_STYLES, type DungeonStyle } from '../../../ultima3/web/src/ui/dungeonArt.ts';
+import { N, rgb } from './native.ts';
 
 // Chest and ladder placement for locations 0..20 (upstream's CH_*).
 const CH_L = [112, 0, 264, 56, 131, 226, 0, 75, 207, 272, 66, 103, 141, 188, 226, 28, 75, 113, 179, 216, 254];
@@ -54,7 +56,15 @@ const RUNG = piece('ladder rung');
 const RAIL = piece('ladder rail');
 
 export class NativeDungeonView {
+  /** The tile set's painted style (dungeonArt.ts), for its doorways; null for Lairware's photographic sheet. */
+  style: DungeonStyle | null = DUNGEON_STYLES.Standard;
+
   private last = '';
+
+  /** Compose afresh next time (another tile set's sheet). */
+  forget(): void {
+    this.last = '';
+  }
 
   /**
    * Compose the view for the draw list, unless it is what was composed last. `torch` below 3 dims it; `secret` is
@@ -94,9 +104,10 @@ export class NativeDungeonView {
     N.dngPiece(r.sx, r.sy, r.w, r.h, r.dx!, r.dy!, r.w, r.h, r.masked ? 1 : 0);
   }
 
-  /** Mirrors `DrawDoor()`: a black trapezoid in the wall (Standard's style fills it black, with no outline). */
+  /** Mirrors `DrawDoor()`: a black trapezoid in the wall (a painted style may fill and outline it its own way). */
   private door(location: number): void {
-    N.dngQuad(DX1[location] * 2, DY1[location] * 2, DY2[location] * 2, DX2[location] * 2, DY3[location] * 2, DY4[location] * 2, 0);
+    const line = this.style?.doorLine;
+    N.dngQuad(DX1[location] * 2, DY1[location] * 2, DY2[location] * 2, DX2[location] * 2, DY3[location] * 2, DY4[location] * 2, rgb(this.style?.doorFill ?? '#000'), line ? rgb(line) : undefined);
   }
 
   /** Mirrors `DrawChest()`. */

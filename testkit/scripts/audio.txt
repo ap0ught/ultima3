@@ -6,7 +6,7 @@ expect OPTIONS:
 press DOWN 2
 cursor Settings
 press A
-press DOWN 2
+press DOWN 3
 cursor Audio
 press A
 cursor Sound FX: Standard

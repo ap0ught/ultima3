@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <math.h>
 #include <SDL.h>
 #include <SDL_image.h>
@@ -179,28 +180,75 @@ static void halve(const uint8_t *src, int s, uint8_t *dst)
             }
 }
 
+static char set_name[64]; /* the tile set's file stem ("Macintosh BW") */
+static uint16_t *dng_sheet;   /* 1500x256 colour */
+static uint8_t *dng_alpha;    /* 1500x256: the mask (255 where it does not reach) */
+static int dng_ready = -1;    /* -1 not tried, 0 missing, 1 loaded */
+
+/* graphics/<set>-<part>.png; with `fallback`, Standard's when the set has none */
+static SDL_Surface *load_part(const char *part, int fallback)
+{
+    char file[256], path[1024];
+    snprintf(file, sizeof file, "graphics/%s-%s.png", set_name, part);
+    snprintf(path, sizeof path, "%s/%s", data_root, file);
+    if (fallback && access(path, R_OK) != 0)
+        snprintf(file, sizeof file, "graphics/Standard-%s.png", part);
+    return load_rgba(file);
+}
+
 int r_init(const char *data_dir, const char *set)
 {
     snprintf(data_root, sizeof data_root, "%s", data_dir);
     memset(grid, ' ', sizeof grid);
-    char file[256];
-    snprintf(file, sizeof file, "graphics/%s-Font-Spa.png", set);
-    SDL_Surface *font = load_rgba(file);
-    if (!font) {
-        snprintf(file, sizeof file, "graphics/%s-Font.png", set);
-        font = load_rgba(file);
-    }
-    if (!font) {
-        snprintf(file, sizeof file, "graphics/%s-Font.gif", set);
-        font = load_rgba(file);
-    }
-    snprintf(file, sizeof file, "graphics/%s-UI.png", set);
-    SDL_Surface *ui = load_rgba(file);
-    if (!font || !ui)
+    return r_set(set);
+}
+
+/*
+ * Load a tile set (its file stem): the font (its Castilian sheet, else its own, else Standard's), the UI pieces and the
+ * tile sheet, at the screen's sizes; the dungeon sheet is read when a dungeon first asks for it. On failure the set in
+ * use stays.
+ */
+int r_set(const char *set)
+{
+    char was[sizeof set_name];
+    snprintf(was, sizeof was, "%s", set_name);
+    snprintf(set_name, sizeof set_name, "%s", set);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/graphics/%s-Tiles.png", data_root, set);
+    if (access(path, R_OK) != 0) {
+        snprintf(set_name, sizeof set_name, "%s", was);
         return -1;
-    /* square cells when the sheet holds more than upstream's 96 (the port's, padded at its end); else 96 across */
-    int gh = font->h, gw = font->w / gh >= GLYPHS ? gh : font->w / 96;
-    glyphs = font->w / gw >= GLYPHS ? GLYPHS : 96;
+    }
+    snprintf(path, sizeof path, "%s/graphics/%s-Font-Spa.png", data_root, set);
+    int spa = access(path, R_OK) == 0;
+    snprintf(path, sizeof path, "%s/graphics/%s-Font.png", data_root, set);
+    int own = access(path, R_OK) == 0;
+    SDL_Surface *font = spa ? load_part("Font-Spa", 0) : own ? load_part("Font", 0) : NULL;
+    if (!font) {
+        spa = 1;
+        font = load_rgba("graphics/Standard-Font-Spa.png");
+    }
+    if (!font) {
+        spa = 0;
+        font = load_rgba("graphics/Standard-Font.png");
+    }
+    SDL_Surface *ui = load_part("UI", 1);
+    if (!font || !ui) {
+        if (font) SDL_FreeSurface(font);
+        if (ui) SDL_FreeSurface(ui);
+        snprintf(set_name, sizeof set_name, "%s", was);
+        return -1;
+    }
+    /*
+     * The port's Castilian sheets hold 108 glyphs: those made by tools/spanishfonts.py exactly 108 of the font's own
+     * width; Standard's in square cells, padded at its end. Upstream's hold 96.
+     */
+    int gh = font->h, gw;
+    if (spa && font->w % GLYPHS == 0)
+        gw = font->w / GLYPHS;
+    else
+        gw = font->w / gh >= GLYPHS ? gh : font->w / 96;
+    glyphs = spa && font->w / gw >= GLYPHS ? GLYPHS : 96;
     static uint8_t tmp[32 * 32 * 4];
     for (int g = 0; g < glyphs; g++) {
         resample(font, g * gw, 0, gw, gh, tmp, CELL, CELL);
@@ -215,12 +263,7 @@ int r_init(const char *data_dir, const char *set)
     SDL_FreeSurface(font);
     SDL_FreeSurface(ui);
 
-    snprintf(file, sizeof file, "graphics/%s-Tiles.png", set);
-    SDL_Surface *tiles = load_rgba(file);
-    if (!tiles) {
-        snprintf(file, sizeof file, "graphics/%s-Tiles.gif", set);
-        tiles = load_rgba(file);
-    }
+    SDL_Surface *tiles = load_part("Tiles", 0);
     if (!tiles)
         return -1;
     tile_source = tiles->w / TILE_COLS;
@@ -239,8 +282,17 @@ int r_init(const char *data_dir, const char *set)
         }
     SDL_FreeSurface(tiles);
     tiles_loaded = 1;
+    /* the dungeon sheet is the set's: read again when next asked for */
+    free(dng_sheet);
+    free(dng_alpha);
+    dng_sheet = NULL;
+    dng_alpha = NULL;
+    dng_ready = -1;
+    fb_dirty = 1;
     return 0;
 }
+
+int r_tile_source(void) { return tile_source; }
 
 /* --- drawing ------------------------------------------------------------------------------------------------------ */
 
@@ -603,17 +655,15 @@ void r_circle(double cx, double cy, double radius, double width, uint32_t rgb)
 #define DNG_W 300
 #define DNG_H 256
 #define DNG_SHEET_W 1500
-static uint16_t *dng_sheet;   /* 1500x256 colour */
-static uint8_t *dng_alpha;    /* 1500x256: the mask (255 where it does not reach) */
 static uint16_t dng_view[DNG_H][DNG_W];
-static int dng_ready = -1;    /* -1 not tried, 0 missing, 1 loaded */
 
 static int dng_load(void)
 {
     if (dng_ready >= 0)
         return dng_ready;
     dng_ready = 0;
-    SDL_Surface *s = load_rgba("graphics/Standard-DungeonHalf.png");
+    /* the set's own sheet, else Standard's (PC VGA's style is Standard's); the mask is every set's */
+    SDL_Surface *s = load_part("DungeonHalf", 1);
     SDL_Surface *m = load_rgba("graphics/Standard-DungeonHalfMask.png");
     if (!s || !m || s->w != DNG_SHEET_W || s->h != DNG_H || m->w != DNG_SHEET_W || m->h != DNG_H) {
         if (s) SDL_FreeSurface(s);
@@ -701,8 +751,21 @@ static int in_door(double x, double y, int x1, int y1a, int y1b, int x2, int y2a
     return y >= (ya < yb ? ya : yb) && y < (ya < yb ? yb : ya);
 }
 
-/* a doorway: the trapezoid between the column x1 (from y1a to y1b) and the column x2 (from y2a to y2b) */
-void r_dng_quad(int x1, int y1a, int y1b, int x2, int y2a, int y2b, uint32_t rgb)
+/* how far (x, y) is from the segment (ax, ay)-(bx, by) */
+static double seg_dist(double x, double y, double ax, double ay, double bx, double by)
+{
+    double dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+    double t = len > 0 ? ((x - ax) * dx + (y - ay) * dy) / len : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    double ex = ax + t * dx - x, ey = ay + t * dy - y;
+    return sqrt(ex * ex + ey * ey);
+}
+
+/*
+ * A doorway: the trapezoid between the column x1 (from y1a to y1b) and the column x2 (from y2a to y2b), filled with
+ * `rgb`; with `outline`, its edges stroked 2 full-size pixels wide in `line`, as a painted style's canvas strokes it.
+ */
+void r_dng_quad(int x1, int y1a, int y1b, int x2, int y2a, int y2b, uint32_t rgb, int outline, uint32_t line)
 {
     if (dng_ready != 1 || x1 == x2)
         return;
@@ -731,6 +794,33 @@ void r_dng_quad(int x1, int y1a, int y1b, int x2, int y2a, int y2b, uint32_t rgb
                 dng_view[vy][vx] = c;
             else if (n)
                 dng_view[vy][vx] = mix565(dng_view[vy][vx], c, n * 255 / 4);
+        }
+    }
+    if (!outline)
+        return;
+    uint16_t lc = rgb565(line);
+    for (int vy = (top - 2) >> 1; vy <= (bottom + 2) >> 1 && vy < DNG_H; vy++) {
+        if (vy < 0)
+            continue;
+        for (int vx = (x1 - 2) >> 1; vx <= (x2 + 2) >> 1 && vx < DNG_W; vx++) {
+            if (vx < 0)
+                continue;
+            int n = 0;
+            for (int k = 0; k < 4; k++) {
+                double px = 2 * vx + (k & 1) + 0.5, py = 2 * vy + (k >> 1) + 0.5;
+                double d = seg_dist(px, py, x1, y1a, x1, y1b);
+                double e = seg_dist(px, py, x2, y2a, x2, y2b);
+                if (e < d) d = e;
+                e = seg_dist(px, py, x1, y1a, x2, y2a);
+                if (e < d) d = e;
+                e = seg_dist(px, py, x1, y1b, x2, y2b);
+                if (e < d) d = e;
+                n += d <= 1.0;
+            }
+            if (n == 4)
+                dng_view[vy][vx] = lc;
+            else if (n)
+                dng_view[vy][vx] = mix565(dng_view[vy][vx], lc, n * 255 / 4);
         }
     }
 }

@@ -1,7 +1,7 @@
 # Ultima III Route B, Phase 6 results: castellano antiguo
 
 Date: 2026-10-28. Upstream: v1.0.71 (48883a0), unmodified. The user re-scoped Phase 6 to a Castilian localization;
-the other eleven tile sets are dropped for now.
+the other eleven tile sets were set aside, then added on 2026-10-29 (the last section).
 
 **Result: first full draft done, installed.** Pause → `Language` switches the whole screen between English and
 *castellano antiguo*:
@@ -56,4 +56,26 @@ user's own jokes, pub rumours and Radrion's rhyme; La Eternidad, Montor Este/Oes
 | English regression (x86) | all scripts pass; play, dungeon and worldmap shots byte-identical to the step-1 run |
 | Device, 1.2 GHz, `-O3` release | Castilian tour, play, resume, spanish, menukey, buttons, dungeon, audio: all exit 0, 0 kernel hits; the tour's text dumps match x86 (apart from creatures that move in real time) |
 | The user's save (set to Castellano) | loads in the new build, not written |
-| Installed (town signs, 2026-10-29) | `u3.qbc` 05d5c3d3…, `README.md` af0f37d7…; `data/graphics/Standard-Secrets.png` c3176530… and `u3` 8f7394ce… unchanged; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6d/` |
+| Installed (town signs, 2026-10-29; superseded below) | `u3.qbc` 05d5c3d3…, `README.md` af0f37d7…; `data/graphics/Standard-Secrets.png` c3176530… and `u3` 8f7394ce… unchanged; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6d/` |
+
+## The twelve tile sets (2026-10-29)
+
+Pause or Settings → `Visuals` opens upstream's Tiles list (its Scanlines is not in this port, so Visuals goes
+straight to it); the set is kept in the settings (`tiles`), as upstream keeps it.
+
+| Part | Where | What |
+|---|---|---|
+| Sheets | `build.sh graphics`, `js/tools/prebake.ts` | upstream's PNGs as they are; its GIF and JPG sheets and pictures converted to PNG at build time (the host reads PNG) |
+| Dungeons | `prebake.ts` | each set's sheet painted by upstream's `paintDungeonSheet(DUNGEON_STYLES[set])` over Standard's mask, halved (Lairware: its photographic sheet); PC VGA's style is Standard's, so it uses Standard's |
+| Fonts | `tools/spanishfonts.py` → `fonts/*-Font-Spa.png` | the Castilian letters for the nine other fonts, drawn from the plain letter on the font's own grid (the Apple II fonts are 7x8 drawn 3 and 2 times over): accents over small letters, capitals a few repeated rows shorter. PC VGA and PC Ultima V have no font of their own (Standard's) |
+| Host | `host/raster.c` `r_set` | a set loaded at run time (font, frame, tile sheet; the dungeon sheet when first asked for), Standard's file where a set has none; doorways outlined for the wireframe styles |
+| Rules | `js/u3/tiles.ts`, `nativeIO.ts` | upstream's per set: class figures (Standard), moons (painted, or the UI sheet's), scroll in the sheet's own pixels, the party (grid, line, the Apple II's one figure), the HIT tile instead of the burst, the spell pulse (Standard), the status letter instead of colours, the marker's colour (display.ts), the set's pictures and help page |
+
+| Check | Result |
+|---|---|
+| `tilesets.txt`, `tilesets-dungeon.txt` | every set in a town, on the overworld and in a dungeon, in both languages: exit 0, 0 missing; shots looked through set by set |
+| Signs | the twelve sets draw the sign letters in the same slots (A..T with U, Y, W), so the Castilian signs read in each |
+| Device | the tours, castellano, signs, play, resume, menukey, buttons, spanish, dungeon: exit 0, 0 kernel hits; a switch is one slow frame of 84-206 ms (Lairware's 64-pixel sheet the longest); RSS peak 27-29 MB; start-up as before (745-835 ms, old and new builds side by side) |
+| Installed | `u3` b08bb928…, `u3.qbc` 05b53e1a…, `README.md` 375808c9…, 104 new graphics; every one of the pak's 200 files checked against the release; `launch.sh` and `saves/` untouched; saves backed up to `devprof/user-saves-backup-20261029-phase6e/` |
+
+The calm wind reads EN CALMA (the user's choice, 10 columns at most on the border).

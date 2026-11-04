@@ -15,7 +15,7 @@
  * `loadMapState`) and never saved, so a save is the same in both languages. On a switch, the town the party stands
  * in has its sign tiles rewritten in place too.
  */
-import type { World } from '../../../ultima3/web/src/game/world.ts';
+import type { World } from '../../third_party/ultima3/web/src/game/world.ts';
 import * as i18n from './i18n.ts';
 
 /** The sign tiles' letters, in map value order. */

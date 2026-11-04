@@ -11,9 +11,9 @@
  * Standard has class figures (graphics.ts CLASS_FIGURE_SETS); the moons are painted for the sets moonArt.ts has a
  * style for, else they are the UI sheet's third row; the scroll counts in the sheet's own pixels per tile.
  */
-import { Shape, CLASS_COUNT, CLASS_FALLBACK_TILE, FIRST_CLASS_TILE, classFallbackTile, isClassTile } from '../../../ultima3/web/src/game/tiles.ts';
-import { TILE_COLUMNS, TILE_ROWS, EXODUS_INDEX, EXODUS_PANEL_COLUMN, twiddleFlags, fileStem } from '../../../ultima3/web/src/ui/graphics.ts';
-import { MOON_STYLES, moonPixel } from '../../../ultima3/web/src/ui/moonArt.ts';
+import { Shape, CLASS_COUNT, CLASS_FALLBACK_TILE, FIRST_CLASS_TILE, classFallbackTile, isClassTile } from '../../third_party/ultima3/web/src/game/tiles.ts';
+import { TILE_COLUMNS, TILE_ROWS, EXODUS_INDEX, EXODUS_PANEL_COLUMN, twiddleFlags, fileStem } from '../../third_party/ultima3/web/src/ui/graphics.ts';
+import { MOON_STYLES, moonPixel } from '../../third_party/ultima3/web/src/ui/moonArt.ts';
 import { N, CELL, TILE_MASKED, TILE_FLIP, rgb } from './native.ts';
 import { tileText } from './textTiles.ts';
 

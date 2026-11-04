@@ -32,7 +32,7 @@ import {
   type CommandScope,
   type MenuPlacement,
   type SpellFlash,
-} from '../../../ultima3/web/src/game/io.ts';
+} from '../../third_party/ultima3/web/src/game/io.ts';
 import {
   controllerKeyFor,
   COMMAND_MENUS,
@@ -49,32 +49,32 @@ import {
   type MenuWindow,
   HINT_ROWS,
   wrapText,
-} from '../../../ultima3/web/src/ui/menus.ts';
-import type { Keyboard } from '../../../ultima3/web/src/ui/input.ts';
-import { LEVELS, levelLabel, type SoundPlayer } from '../../../ultima3/web/src/ui/sound.ts';
-import type { MusicPlayer } from '../../../ultima3/web/src/ui/music.ts';
-import { World, holdCombatMark, STARVATION_MODES, TIMER_MODES, DungeonCell } from '../../../ultima3/web/src/game/world.ts';
-import { type PlayerRecord, levelUpDue, statusLetter } from '../../../ultima3/web/src/game/player.ts';
-import { memberShape } from '../../../ultima3/web/src/game/combat.ts';
-import { markerColour, displayOf } from '../../../ultima3/web/src/ui/display.ts';
-import { fileStem } from '../../../ultima3/web/src/ui/graphics.ts';
-import { DUNGEON_STYLES } from '../../../ultima3/web/src/ui/dungeonArt.ts';
-import { commandMenu } from '../../../ultima3/web/src/game/context.ts';
-import { hasMagic } from '../../../ultima3/web/src/game/whom.ts';
-import { helpPages, PAGE_ROWS, PAGE_WIDTH, TILE_SETS } from '../../../ultima3/web/src/ui/help.ts';
-import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../../../ultima3/web/src/game/journal.ts';
-import { TIPS, tipPages, type Tip } from '../../../ultima3/web/src/game/tips.ts';
-import { CHEATS } from '../../../ultima3/web/src/game/cheats.ts';
-import { Location } from '../../../ultima3/web/src/game/party.ts';
-import { buildViewport, VIEW_SIZE, VIEW_CENTRE, type Viewport } from '../../../ultima3/web/src/game/viewport.ts';
-import { recordView } from '../../../ultima3/web/src/game/automap.ts';
-import { aroundParty, wholeLevel } from '../../../ultima3/web/src/game/dungeonLayout.ts';
-import { buildDungeonView, secretMessage } from '../../../ultima3/web/src/game/dungeon.ts';
-import { mapPages, marksOn, stepMark, pageTitle, type MapPage, type MapMark, type Direction } from '../../../ultima3/web/src/game/worldMap.ts';
-import { MAP_SIDE } from '../../../ultima3/web/src/game/automap.ts';
-import { MapId } from '../../../ultima3/web/src/data/resources.ts';
-import { MOON_STYLES, moonPixel } from '../../../ultima3/web/src/ui/moonArt.ts';
-import { cardWrap, gearName } from '../../../ultima3/web/src/game/cards.ts';
+} from '../../third_party/ultima3/web/src/ui/menus.ts';
+import type { Keyboard } from '../../third_party/ultima3/web/src/ui/input.ts';
+import { LEVELS, levelLabel, type SoundPlayer } from '../../third_party/ultima3/web/src/ui/sound.ts';
+import type { MusicPlayer } from '../../third_party/ultima3/web/src/ui/music.ts';
+import { World, holdCombatMark, STARVATION_MODES, TIMER_MODES, DungeonCell } from '../../third_party/ultima3/web/src/game/world.ts';
+import { type PlayerRecord, levelUpDue, statusLetter } from '../../third_party/ultima3/web/src/game/player.ts';
+import { memberShape } from '../../third_party/ultima3/web/src/game/combat.ts';
+import { markerColour, displayOf } from '../../third_party/ultima3/web/src/ui/display.ts';
+import { fileStem } from '../../third_party/ultima3/web/src/ui/graphics.ts';
+import { DUNGEON_STYLES } from '../../third_party/ultima3/web/src/ui/dungeonArt.ts';
+import { commandMenu } from '../../third_party/ultima3/web/src/game/context.ts';
+import { hasMagic } from '../../third_party/ultima3/web/src/game/whom.ts';
+import { helpPages, PAGE_ROWS, PAGE_WIDTH, TILE_SETS } from '../../third_party/ultima3/web/src/ui/help.ts';
+import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../../third_party/ultima3/web/src/game/journal.ts';
+import { TIPS, tipPages, type Tip } from '../../third_party/ultima3/web/src/game/tips.ts';
+import { CHEATS } from '../../third_party/ultima3/web/src/game/cheats.ts';
+import { Location } from '../../third_party/ultima3/web/src/game/party.ts';
+import { buildViewport, VIEW_SIZE, VIEW_CENTRE, type Viewport } from '../../third_party/ultima3/web/src/game/viewport.ts';
+import { recordView } from '../../third_party/ultima3/web/src/game/automap.ts';
+import { aroundParty, wholeLevel } from '../../third_party/ultima3/web/src/game/dungeonLayout.ts';
+import { buildDungeonView, secretMessage } from '../../third_party/ultima3/web/src/game/dungeon.ts';
+import { mapPages, marksOn, stepMark, pageTitle, type MapPage, type MapMark, type Direction } from '../../third_party/ultima3/web/src/game/worldMap.ts';
+import { MAP_SIDE } from '../../third_party/ultima3/web/src/game/automap.ts';
+import { MapId } from '../../third_party/ultima3/web/src/data/resources.ts';
+import { MOON_STYLES, moonPixel } from '../../third_party/ultima3/web/src/ui/moonArt.ts';
+import { cardWrap, gearName } from '../../third_party/ultima3/web/src/game/cards.ts';
 import { N, CELL, TILE_GREEN, rgb } from './native.ts';
 import * as i18n from './i18n.ts';
 import { NativeTiles } from './tiles.ts';

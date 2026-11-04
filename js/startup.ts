@@ -3,8 +3,8 @@
  * new World with the default party, and construct the Game. (The module's own compile time is measured by u3bench.)
  */
 import './prelude.ts';
-import { loadTestResources, newWorld, FakeIO } from '../../ultima3/web/tests/helpers.ts';
-import { Game } from '../../ultima3/web/src/game/game.ts';
+import { loadTestResources, newWorld, FakeIO } from '../third_party/ultima3/web/tests/helpers.ts';
+import { Game } from '../third_party/ultima3/web/src/game/game.ts';
 import { now, mem, log } from './host.ts';
 
 const t0 = now();

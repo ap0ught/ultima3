@@ -22,7 +22,7 @@ const logged: string[] = [];
 (globalThis as any).__native = { args: ['--i18n-harvest'], log: (s: string) => logged.push(s) };
 (globalThis as any).localStorage = { getItem: () => 'es', setItem: () => undefined };
 const i18n = await import('../u3/i18n.ts');
-const { cardRow } = await import('../../../ultima3/web/src/game/cards.ts');
+const { cardRow } = await import('../../third_party/ultima3/web/src/game/cards.ts');
 
 const [catalogueFile] = process.argv.slice(2);
 const entries: { id: string; kind: string; room: number; en: string; status: string }[] = JSON.parse(readFileSync(catalogueFile, 'utf8')).entries;
@@ -88,7 +88,7 @@ for (const e of entries) {
 
 // --- the help pages: 19 rows each, laid out again in Castilian (nativeIO.ts drawPage with i18n.page); Standard's,
 // and every other set's (the status page tells the state by letter there) ------------------------------------------
-const { helpPages, PAGE_ROWS, TILE_SETS } = await import('../../../ultima3/web/src/ui/help.ts');
+const { helpPages, PAGE_ROWS, TILE_SETS } = await import('../../third_party/ultima3/web/src/ui/help.ts');
 for (const mode of ['controller', 'keyboard'] as const)
   for (const p of [...helpPages(mode, 'Standard'), ...helpPages(mode, 'Lairware')]) {
     const lines = i18n.page(p.lines, PAGE);
@@ -96,7 +96,7 @@ for (const mode of ['controller', 'keyboard'] as const)
   }
 
 // --- composed: lines upstream builds from pieces, made the same way ------------------------------------------------
-const res = JSON.parse(readFileSync('../ultima3/web/public/data/resources.json', 'utf8')).strings;
+const res = JSON.parse(readFileSync('third_party/ultima3/web/public/data/resources.json', 'utf8')).strings;
 const composed: [string, string, string, number][] = []; // where, English, Spanish, room
 const say = (where: string, en: string, cols: number, as: 'ui' | 'msg' | 'text' = 'msg') => {
   const t = as === 'ui' ? i18n.ui(en, cols) : as === 'msg' ? i18n.msg(en) : i18n.text(en, 'card', cols);
@@ -217,7 +217,7 @@ for (const label of ['Visuals', 'Tiles', ...TILE_SETS]) {
 // I is drawn as it is in English (a door stays a door, a letter a letter), and no new one can be walked into from the
 // side (commands.ts move: an I so reached is a door)
 const signs = await import('../u3/signs.ts');
-const maps: Record<string, { name: string; data: string }> = JSON.parse(readFileSync('../ultima3/web/public/data/resources.json', 'utf8')).maps;
+const maps: Record<string, { name: string; data: string }> = JSON.parse(readFileSync('third_party/ultima3/web/public/data/resources.json', 'utf8')).maps;
 const signRows: [string, string, string][] = [];
 for (const id of signs.SIGN_MAPS) {
   const { name, data } = maps[id];

@@ -4,7 +4,7 @@
  */
 import './prelude.ts';
 import { stats, percentile } from './keytimer.ts';
-import '../../ultima3/web/tools/sim/fuzz.ts';
+import '../third_party/ultima3/web/tools/sim/fuzz.ts';
 import { mem, fullGC, log } from './host.ts';
 
 const m = mem();

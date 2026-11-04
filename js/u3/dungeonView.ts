@@ -11,9 +11,9 @@
  * The composed view is kept by the host: drawn again only when what it shows changes (upstream composes it on every
  * paint, twelve times a second).
  */
-import { sheetRegions } from '../../../ultima3/web/src/ui/dungeonView.ts';
-import type { DungeonDrawOp } from '../../../ultima3/web/src/game/dungeon.ts';
-import { DUNGEON_STYLES, type DungeonStyle } from '../../../ultima3/web/src/ui/dungeonArt.ts';
+import { sheetRegions } from '../../third_party/ultima3/web/src/ui/dungeonView.ts';
+import type { DungeonDrawOp } from '../../third_party/ultima3/web/src/game/dungeon.ts';
+import { DUNGEON_STYLES, type DungeonStyle } from '../../third_party/ultima3/web/src/ui/dungeonArt.ts';
 import { N, rgb } from './native.ts';
 
 // Chest and ladder placement for locations 0..20 (upstream's CH_*).

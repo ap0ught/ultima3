@@ -5,8 +5,8 @@
  * Walks the party across Sosaria so the window changes every time.
  */
 import './prelude.ts';
-import { newWorld } from '../../ultima3/web/tests/helpers.ts';
-import { buildViewport } from '../../ultima3/web/src/game/viewport.ts';
+import { newWorld } from '../third_party/ultima3/web/tests/helpers.ts';
+import { buildViewport } from '../third_party/ultima3/web/src/game/viewport.ts';
 import { now, log, inQuickJS } from './host.ts';
 
 declare const __native: { snapshot(a: Uint16Array): number };

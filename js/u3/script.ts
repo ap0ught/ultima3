@@ -22,8 +22,8 @@
  *   quit              end the run (exit 0)
  * Blank lines and lines starting with # are skipped.
  */
-import { Key } from '../../../ultima3/web/src/game/io.ts';
-import type { Keyboard } from '../../../ultima3/web/src/ui/input.ts';
+import { Key } from '../../third_party/ultima3/web/src/game/io.ts';
+import type { Keyboard } from '../../third_party/ultima3/web/src/ui/input.ts';
 import { N } from './native.ts';
 import * as i18n from './i18n.ts';
 

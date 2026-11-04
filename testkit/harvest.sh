@@ -6,7 +6,7 @@
 #   testkit/harvest.sh [SCRIPT...]          default: all of them (buttons.txt needs presses from outside: it fails)
 #   U3LANG=en testkit/harvest.sh [SCRIPT...] the same scripts in English, no harvest (the regression), plus spanish.txt
 cd "$(dirname "$0")/.." || exit 1
-W=$(cd ../.. && pwd); P=/w/ports/ultima3-rg35xx
+R=$(pwd); JS_IMAGE=${JS_IMAGE:-u3-js}
 L=${U3LANG:-es}
 T=$(date +%s); H=build/i18n/h$T; [ $L = en ] && H=build/i18n/r$T; mkdir -p $H
 ALL="title play resume quit quitcheck noquit dungeon worldmap anim audio buttons sigterm musicpause castellano signs tilesets tilesets-dungeon"
@@ -24,7 +24,7 @@ for s in ${*:-$ALL}; do
     play) a="--seed 1" ;; anim|sigterm) a="--seed 3" ;; castellano) a="--seed 2" ;; signs|tilesets) a="--at place:lcb --seed 2" ;; tilesets-dungeon) a="--at place:doom --seed 2" ;; dungeon) a="--at place:doom --seed 2" ;; musicpause) a="--play" ;;
     *) a="" ;;
   esac
-  docker run --rm -u "$(id -u):$(id -g)" -v "$W":/w -w $P u3-js build/u3-x86 --headless --fast --data build/data --save $D \
+  docker run --rm -u "$(id -u):$(id -g)" -v "$R":/src -w /src "$JS_IMAGE" build/u3-x86 --headless --fast --data build/data --save $D \
     --shots $D/shots build/u3.qbc -- --script testkit/scripts/$s.txt $a $H18N > $H/$s.log 2>&1
   printf '%s: %s, %s missing\n' $s "$(grep -E 'u3: exit|script:' $H/$s.log | tail -1 | cut -c1-60)" "$(grep -c i18n-missing $H/$s.log)"
 done

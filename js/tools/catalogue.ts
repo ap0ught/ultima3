@@ -18,12 +18,12 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { resourcesFromBundle } from '../../../ultima3/web/src/data/resources.ts';
-import { speech } from '../../../ultima3/web/src/game/talk.ts';
-import { helpPages, PAGE_WIDTH } from '../../../ultima3/web/src/ui/help.ts';
-import { TIPS, TIPS_NUDGE } from '../../../ultima3/web/src/game/tips.ts';
-import { COMMAND_MENUS } from '../../../ultima3/web/src/ui/menus.ts';
-import { CHEATS } from '../../../ultima3/web/src/game/cheats.ts';
+import { resourcesFromBundle } from '../../third_party/ultima3/web/src/data/resources.ts';
+import { speech } from '../../third_party/ultima3/web/src/game/talk.ts';
+import { helpPages, PAGE_WIDTH } from '../../third_party/ultima3/web/src/ui/help.ts';
+import { TIPS, TIPS_NUDGE } from '../../third_party/ultima3/web/src/game/tips.ts';
+import { COMMAND_MENUS } from '../../third_party/ultima3/web/src/ui/menus.ts';
+import { CHEATS } from '../../third_party/ultima3/web/src/game/cheats.ts';
 
 const [publicDir, srcDir, portDir, harvestDir, outFile] = process.argv.slice(2);
 

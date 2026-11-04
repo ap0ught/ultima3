@@ -26,13 +26,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { paintDungeonSheet, DUNGEON_STYLES } from '../../../ultima3/web/src/ui/dungeonArt.ts';
-import { drawChart } from '../../../ultima3/web/src/ui/chart.ts';
-import { isLandValue } from '../../../ultima3/web/src/game/worldMap.ts';
-import { MAP_SIDE } from '../../../ultima3/web/src/game/automap.ts';
-import { resourcesFromBundle, MapId } from '../../../ultima3/web/src/data/resources.ts';
-import { TILE_SETS } from '../../../ultima3/web/src/ui/help.ts';
-import { fileStem } from '../../../ultima3/web/src/ui/graphics.ts';
+import { paintDungeonSheet, DUNGEON_STYLES } from '../../third_party/ultima3/web/src/ui/dungeonArt.ts';
+import { drawChart } from '../../third_party/ultima3/web/src/ui/chart.ts';
+import { isLandValue } from '../../third_party/ultima3/web/src/game/worldMap.ts';
+import { MAP_SIDE } from '../../third_party/ultima3/web/src/game/automap.ts';
+import { resourcesFromBundle, MapId } from '../../third_party/ultima3/web/src/data/resources.ts';
+import { TILE_SETS } from '../../third_party/ultima3/web/src/ui/help.ts';
+import { fileStem } from '../../third_party/ultima3/web/src/ui/graphics.ts';
 import es from '../../i18n/es.json';
 
 // Skia, from the image's /opt/js (an ES module does not look at NODE_PATH).

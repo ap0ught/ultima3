@@ -8,12 +8,12 @@
  */
 import './prelude.ts';
 import { stats, percentile } from './keytimer.ts';
-import { FakeIO, newWorld } from '../../ultima3/web/tests/helpers.ts';
-import { Key, type MenuOption } from '../../ultima3/web/src/game/io.ts';
-import { Game } from '../../ultima3/web/src/game/game.ts';
-import { autoCombatKeys } from '../../ultima3/web/src/game/autocombat.ts';
-import { OTHER_WORDS } from '../../ultima3/web/src/game/interact.ts';
-import { serialize, restore } from '../../ultima3/web/src/game/save.ts';
+import { FakeIO, newWorld } from '../third_party/ultima3/web/tests/helpers.ts';
+import { Key, type MenuOption } from '../third_party/ultima3/web/src/game/io.ts';
+import { Game } from '../third_party/ultima3/web/src/game/game.ts';
+import { autoCombatKeys } from '../third_party/ultima3/web/src/game/autocombat.ts';
+import { OTHER_WORDS } from '../third_party/ultima3/web/src/game/interact.ts';
+import { serialize, restore } from '../third_party/ultima3/web/src/game/save.ts';
 import { now, mem, fullGC, log } from './host.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

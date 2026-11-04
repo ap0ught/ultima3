@@ -2,7 +2,7 @@
  * textTiles.ts: how the text-mode map (Phase 1) shows each tile of upstream's sheet: one big letter in a colour.
  * Indices are the tile sheet's (a shape >> 1; game/tiles.ts). Phase 2 draws the real tiles instead.
  */
-import { Shape } from '../../../ultima3/web/src/game/tiles.ts';
+import { Shape } from '../../third_party/ultima3/web/src/game/tiles.ts';
 
 const TERRAIN = 0x5070a0;
 const PLACE = 0xffe040;

@@ -13,7 +13,7 @@
  * into a 32-bit FNV-1a digest (also outside the measured gaps): two hosts that agree on the digest played the same
  * game, key for key and line for line.
  */
-import { FakeIO } from '../../ultima3/web/tests/helpers.ts';
+import { FakeIO } from '../third_party/ultima3/web/tests/helpers.ts';
 import { now, mem } from './host.ts';
 
 const BUCKET_MS = 0.02;

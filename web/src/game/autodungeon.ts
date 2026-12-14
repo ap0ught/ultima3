@@ -26,7 +26,9 @@ import type { World } from './world.ts';
 import { DungeonCell } from './world.ts';
 import { type GameIO, Key, type MenuOption } from './io.ts';
 import { runDungeon } from './dungeon.ts';
-import { Location } from './party.ts';
+import { Location, GOLD_MAX } from './party.ts';
+import { SAFE_CHEST_KEY } from './context.ts';
+import { safeChestCaster } from './spells.ts';
 
 export type AutoDungeonOutcome = 'goal' | 'mark' | 'exited' | 'unreachable' | 'stopped' | 'dead';
 
@@ -52,6 +54,13 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   const isStopped = () => !world.autoJourney || opts.shouldStop?.() === true;
   const marksAtStart = [0, 1, 2, 3].map((m) => world.member(m).marks);
   const looted = new Set<string>();
+  // A chest opening in flight: getChest clears the cell before its trap roll,
+  // and the bomb trap then returns before the loot, so a failed 'G' leaves no
+  // chest to retry on. Track gold across the attempt instead: loot always
+  // adds gold (unless the purse is full), so an unchanged purse after the
+  // attempt means the trap ate it — restore the cell and try again, bounded.
+  let pendingChest: { key: string; goldBefore: number; attempts: number } | null = null;
+  const CHEST_ATTEMPTS = 3;
   let mode: 'target' | 'mark' | 'exit' = opts.mark ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
   let markTaken = false;
@@ -115,9 +124,27 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
       mode = 'exit';
     }
     const cell = cellAt(d.level, world.x, world.y);
-    if ((cell & DungeonCell.Chest) !== 0 && !looted.has(cellKey(d.level, world.x, world.y))) {
-      looted.add(cellKey(d.level, world.x, world.y));
-      return 'G';
+    const hereKey = cellKey(d.level, world.x, world.y);
+    if (pendingChest) {
+      if (world.party.gold > pendingChest.goldBefore || world.party.gold >= GOLD_MAX) {
+        looted.add(pendingChest.key);
+        pendingChest = null;
+      } else if (pendingChest.key !== hereKey || pendingChest.attempts >= CHEST_ATTEMPTS) {
+        looted.add(pendingChest.key); // walked off it, or the attempts ran out: leave it
+        pendingChest = null;
+      } else {
+        // The attempt brought no loot (the bomb trap, or a fizzled Safe chest):
+        // put the consumed chest back and open it again.
+        if ((cell & DungeonCell.Chest) === 0) world.putXYDng(DungeonCell.Chest, world.x, world.y);
+        pendingChest.goldBefore = world.party.gold;
+        pendingChest.attempts++;
+        return safeChestCaster(world) !== null ? SAFE_CHEST_KEY : 'G';
+      }
+    }
+    if (!pendingChest && (cell & DungeonCell.Chest) !== 0 && !looted.has(hereKey)) {
+      pendingChest = { key: hereKey, goldBefore: world.party.gold, attempts: 1 };
+      // Appar Unem first when a cleric can cast it: the trap never rolls.
+      return safeChestCaster(world) !== null ? SAFE_CHEST_KEY : 'G';
     }
     if (d.torch === 0 && world.party.torches > 0) return 'I';
     if (mode === 'target' && opts.target && d.level === opts.target.level && world.x === opts.target.x && world.y === opts.target.y) {

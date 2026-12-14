@@ -54,6 +54,16 @@ describe('runAutoDungeon', () => {
     expect(world.autoCombat).toBe(false); // as found (the driver enabled it only inside)
   });
 
+  it('retries a chest whose first opening was a bomb trap, until it loots (seed 1006)', async () => {
+    // Seed 1006's first 'G' on the (3,1) chest rolls the bomb trap: getChest
+    // clears the cell, bombs the party and returns before the loot, so gold
+    // stays 100. The driver must notice the missing loot and retry instead of
+    // walking away from an unlooted chest.
+    const { world, io } = dungeon(1006);
+    expect(await runAutoDungeon(world, io, { mark: true, markAll: true })).toBe('mark');
+    expect(world.party.gold).toBeGreaterThan(100);
+  });
+
   it('takes the mark and climbs out', async () => {
     const { world, io } = dungeon();
     const outcome = await runAutoDungeon(world, io, { mark: true });

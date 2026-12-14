@@ -1,0 +1,244 @@
+/**
+ * autoplay-batch.ts (a seeded whole-game measurement, run by hand)
+ *
+ * Plays whole games headlessly with the real milestone planner
+ * (runAutoplay) from a fresh world per seed, and reports what py-exodus's
+ * published Full Autoplay numbers measure: win rate and median
+ * moves-to-win (its standard party: Thief/Fighter/Cleric/Wizard, 484/500
+ * wins, median ~70,300 steps). Each run is bounded by moves and wall time
+ * so a stall reports instead of hanging, and is deterministic per seed.
+ *
+ * The party is the fresh default roster with member 1 (Ranger) made the
+ * standard Fighter, explicit stats, starting arms a fresh party could
+ * carry, and auto-journey + auto-combat on. Turn hooks are Game-faithful
+ * (attackMonster, bombTrap, showBall, and a goWhirlpool copying game.ts's
+ * map change). The IO never runs dry: unscripted prompts get a benign
+ * answer (pass / first option) and a wait bound throws instead of hanging.
+ *
+ *   node --import ./tools/node-ts.mjs tools/sim/autoplay-batch.ts [seeds=10] [seed=1] [maxMoves=400000] [maxMs=180000] [log]
+ *   (or npm run autoplay-batch -- seeds=10 seed=1)
+ */
+
+import { newWorld, FakeIO } from '../../tests/helpers.ts';
+import type { World } from '../../src/game/world.ts';
+import { Location } from '../../src/game/party.ts';
+import { MapValue, Shape } from '../../src/game/tiles.ts';
+import { MapId, type GameResources } from '../../src/data/resources.ts';
+import { Key, type MenuOption } from '../../src/game/io.ts';
+import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
+import { attackMonster, showBall } from '../../src/game/combat.ts';
+import { bombTrap } from '../../src/game/actions.ts';
+import { PartyShape } from '../../src/game/commands.ts';
+import type { TurnHooks } from '../../src/game/turn.ts';
+
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const arg = (name: string): string | undefined => args.find((a) => a.startsWith(name + '='))?.slice(name.length + 1);
+const SEEDS = Number(arg('seeds') ?? 10);
+const FIRST = Number(arg('seed') ?? 1);
+const MAX_MOVES = Number(arg('maxMoves') ?? 400_000);
+const MAX_MS = Number(arg('maxMs') ?? 180_000);
+const LOG = args.includes('log');
+
+/** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
+class Stall extends Error {}
+
+/** A FakeIO that cannot run dry or grow without bound over a whole game. */
+class BatchIO extends FakeIO {
+  waits = 0;
+  constructor(
+    private readonly boundWorld: World,
+    private readonly res: GameResources,
+  ) {
+    super(res);
+  }
+  private note(): void {
+    if (this.boundWorld.party.moves > MAX_MOVES) throw new Stall(`moves bound ${MAX_MOVES} exceeded`);
+    if (++this.waits > 4_000_000) throw new Stall('wait bound exceeded');
+  }
+  override print(text: string): void {
+    this.output = (this.output + text).slice(-8000);
+  }
+  override printMessage(n: number): void {
+    this.output = (this.output + (this.res.strings.Messages[n - 1] ?? `[msg ${n}]`)).slice(-8000);
+  }
+  override async waitKey(): Promise<string> {
+    this.note();
+    return this.macro.shift() ?? this.keys.shift() ?? Key.Space;
+  }
+  override async waitKeyOrTimeout(): Promise<string | null> {
+    this.note();
+    return this.macro.shift() ?? this.keys.shift() ?? null;
+  }
+  override async chooseMember(only?: number[], preferred?: number): Promise<number> {
+    this.note();
+    if (this.macro.length || this.keys.length) return super.chooseMember(only, preferred);
+    const pick = preferred !== undefined && preferred >= 0 ? preferred : (only?.[0] ?? 0);
+    return pick + 1;
+  }
+  override async chooseOption(options: MenuOption[]): Promise<string> {
+    this.note();
+    if (options.some((o) => o.key === 'Y')) return 'Y';
+    return options.find((o) => !o.disabled)?.key ?? '';
+  }
+  override async chooseDirection(): Promise<string | null> {
+    this.note();
+    return Key.Up;
+  }
+  override async aimSnap(): Promise<string> {
+    this.note();
+    return 'cast';
+  }
+  override async inputText(_max?: number, numbersOnly?: boolean, words?: string[]): Promise<string> {
+    this.note();
+    if (numbersOnly) return '0';
+    return words?.[0] ?? '';
+  }
+  override async allocatePoints(labels: string[]): Promise<number[] | null> {
+    return labels.map(() => 0);
+  }
+}
+
+/** Game.ts's whirlpool crossing, without the music and pauses (both no-ops here). */
+function goWhirlpoolHook(world: World, io: BatchIO): () => Promise<void> {
+  return async () => {
+    world.party.shape = PartyShape.Whirlpool;
+    if (world.onSurface) {
+      world.party.surfaceX = world.x;
+      world.party.surfaceY = world.y;
+      world.putXYVal(MapValue.Water, world.x, world.y);
+      world.whirlpool.x = 2;
+      world.whirlpool.y = 0x3e;
+      world.party.shape = PartyShape.Frigate;
+      world.enterMap(MapId.Ambrosia);
+      world.party.shape = PartyShape.OnFoot;
+      world.x = 32;
+      world.y = 54;
+      world.party.location = Location.Ambrosia;
+      world.journal.ambrosia = true;
+    } else if (world.party.location === Location.Ambrosia) {
+      world.returnToSurface();
+      world.x = world.party.surfaceX;
+      world.y = world.party.surfaceY;
+      world.party.location = Location.Sosaria;
+      world.party.shape = PartyShape.Frigate;
+    } else {
+      let value = 0xff;
+      while (value !== MapValue.Water) {
+        world.x = world.rng.range(0, world.mapSize - 1);
+        world.y = world.rng.range(0, world.mapSize - 1);
+        value = world.getXYVal(world.x, world.y);
+      }
+    }
+    io.redrawMap();
+  };
+}
+
+function hooks(world: World, io: BatchIO): TurnHooks {
+  return {
+    attack: (i) => attackMonster(world, io, i, true),
+    bombTrap: () => bombTrap(world, io),
+    showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
+    goWhirlpool: goWhirlpoolHook(world, io),
+    dungeonTurn: async () => {},
+    save: () => true,
+  };
+}
+
+/** The standard party: Thief / Fighter / Cleric / Wizard, fresh level 1, explicit stats and arms. */
+function standardParty(world: World): void {
+  const specs = [
+    { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
+    { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+    { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
+    { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
+  ];
+  for (let m = 0; m < 4; m++) {
+    const p = world.member(m);
+    const s = specs[m];
+    p.bytes[23] = s.cls.charCodeAt(0);
+    s.stats.forEach((v, i) => (p.bytes[18 + i] = v));
+    p.bytes[48] = s.weapon;
+    p.bytes[40] = s.armour;
+    p.mana = 0;
+    p.status = 'G';
+    p.hitPoints = p.maxHitPoints;
+  }
+  world.party.rulesPending = false;
+  world.autoJourney = true;
+  world.autoCombat = true;
+}
+
+interface RunOutcome {
+  seed: number;
+  end: 'won' | 'stopped' | 'dead' | 'failed' | 'stalled' | 'crash';
+  moves: number;
+  ms: number;
+  goals: string[];
+  detail: string;
+  tail: string;
+}
+
+const snapshot = (world: World): string => {
+  const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m)).length;
+  const marks = [0, 1, 2, 3].map((m) => world.member(m).marks.toString(16)).join('/');
+  return `map ${world.current.id} loc ${world.party.location} at ${world.x},${world.y} shape ${world.party.shape.toString(16)} gold ${world.party.gold} food ${world.party.food} alive ${alive} marks ${marks} goal ${nextAutoplayGoal(world)}`;
+};
+
+async function playSeed(seed: number): Promise<RunOutcome> {
+  const world = newWorld(seed);
+  standardParty(world);
+  const io = new BatchIO(world, world.resources);
+  const started = Date.now();
+  const shouldStop = () => world.party.moves > MAX_MOVES || Date.now() - started > MAX_MS;
+  let end: RunOutcome['end'];
+  let goals: string[] = [];
+  let detail: string;
+  try {
+    const r = await runAutoplay(world, io, hooks(world, io), { shouldStop });
+    goals = r.goals;
+    end = r.outcome === 'won' ? 'won' : r.outcome;
+    if (end === 'stopped' && shouldStop()) end = 'stalled';
+    detail = `last goal ${r.goals.at(-1) ?? '(prepare)'}`;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    end = e instanceof Stall || msg.startsWith('moves bound') ? 'stalled' : 'crash';
+    detail = msg.split('\n')[0];
+  }
+  return {
+    seed,
+    end,
+    moves: world.party.moves,
+    ms: Date.now() - started,
+    goals,
+    detail: `${detail}; ${snapshot(world)}`,
+    tail: io.output.slice(-1200),
+  };
+}
+
+const started = Date.now();
+const outcomes: RunOutcome[] = [];
+for (let i = 0; i < SEEDS; i++) {
+  const o = await playSeed(FIRST + i);
+  outcomes.push(o);
+  console.log(`seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}`);
+  if (LOG && o.end !== 'won') console.log(`  tail:\n${o.tail.replace(/^/gm, '    | ')}`);
+}
+const wins = outcomes.filter((o) => o.end === 'won');
+const winMoves = wins.map((o) => o.moves).sort((a, b) => a - b);
+const median = winMoves.length ? winMoves[Math.floor(winMoves.length / 2)] : 0;
+console.log(
+  `\n${SEEDS} seeds in ${((Date.now() - started) / 1000).toFixed(1)}s: ${wins.length}/${SEEDS} won` +
+    (wins.length ? `, median moves-to-win ${median}` : '') +
+    ` (${['dead', 'failed', 'stalled', 'crash'].map((e) => `${outcomes.filter((o) => o.end === e).length} ${e}`).join(', ')})`,
+);
+const failed = outcomes.filter((o) => o.end !== 'won');
+if (failed.length) {
+  console.log('failures by last goal:');
+  const byGoal = new Map<string, number[]>();
+  for (const o of failed) {
+    const g = o.goals.at(-1) ?? 'prepare';
+    byGoal.set(g, [...(byGoal.get(g) ?? []), o.seed]);
+  }
+  for (const [g, seeds] of byGoal) console.log(`  ${g}: ${seeds.length} (seeds ${seeds.join(',')})`);
+}
+process.exitCode = failed.length ? 1 : 0;

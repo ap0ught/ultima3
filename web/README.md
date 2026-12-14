@@ -20,6 +20,9 @@ npm run build     # typecheck + production build into dist/
 npm run figures   # writes art/figures/ into the Standard tile sheet
 npm run saves     # writes ../showcase/, the showcase saves (tools/saves/showcase.ts)
 npm run fuzz      # the game played headless at random, checked after every key (tools/sim/fuzz.ts)
+npm run autoplay-fuzz  # the drivers played headlessly against progress: journeys, dungeon, town, dig,
+                       # whirlpool and fight legs per seed, with moves bounds and a leg timeout so a stall
+                       # reports as broken/endless instead of passing silently (tools/sim/autoplay-fuzz.ts)
 ```
 
 The last Help page in the game shows `Build <hash>`, the short commit hash

@@ -20,6 +20,7 @@
     "sfx": "node tools/chip-sfx.ts",
     "saves": "node --import ./tools/node-ts.mjs tools/saves/showcase.ts",
     "fuzz": "node --import ./tools/node-ts.mjs tools/sim/fuzz.ts",
+    "autoplay-fuzz": "node --import ./tools/node-ts.mjs tools/sim/autoplay-fuzz.ts",
     "remastered": "node tools/remastered.ts"
   },
   "devDependencies": {

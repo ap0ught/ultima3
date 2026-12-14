@@ -2,8 +2,8 @@
 
 ![EXODUS: Ultima III, 1983 to 2026, beside the demon from Denis Loubet's box painting](promo/banner.jpg)
 
-*A modernized port of the original game. Both historic and modern play,
-for the browser, Windows, macOS, Linux, Android and the Steam Deck.*
+_A modernized port of the original game. Both historic and modern play,
+for the browser, Windows, macOS, Linux, Android and the Steam Deck._
 
 **Play it:** <https://synthwave-pixel.github.io/ultima3/>
 
@@ -49,7 +49,7 @@ gamepad or a touch screen, and is far more accessible on a desktop than
 typing letters. Menus put the common actions at the top, and a few
 shortcuts (cast the right heal, open a chest safely, light a dungeon) make
 combat and exploration more fun - it's still grindy, but now the grind is
-*fun*. Everything is designed to look like it could have been in the
+_fun_. Everything is designed to look like it could have been in the
 original, while still bringing a more modern UX design to the table.
 
 A map fills in as the party explores, and a quest
@@ -104,6 +104,7 @@ bottom of this page.
   The same link works on any Linux desktop with Flatpak, and the
   terminal line at the bottom of this page installs per user with no
   password at all.
+
 - **Windows and macOS**: the installers on the
   [Releases page](https://github.com/synthwave-pixel/ultima3/releases/latest),
   a Windows installer or portable `.exe` and an Apple Silicon `.dmg`
@@ -203,7 +204,7 @@ options).
   Should Game Mode be where it first needs to ask, it can't, and says to
   start the game once in Desktop Mode; turned down, it says to allow it
   with `flatpak permission-set flatpak updates com.synthwavepixel.ultima3
-  yes` in Konsole, or to update from Discover, which keeps updating it
+yes` in Konsole, or to update from Discover, which keeps updating it
   with every other Flatpak as well. Quitting while an update comes down
   waits for it ("Finishing the update"), a minute at most. Add the game
   to Steam from the Non-Steam Game list, and in
@@ -445,19 +446,19 @@ These apply whatever tile set and sound set are chosen.
   with the journal and the moongates, to begin a new one.
 - A dungeon auto-map, the graph paper of old: cells seen by torchlight are
   recorded. L changes the dungeon's view between First person, 1st person
-  + map (a 5x5 piece of the level beside the view) and Top down (the level
-  in place of the first-person view, which turns the dungeon into a
-  top-down crawl). Both maps keep the party in the middle and move the
-  level round it, after the Ultima V port's. The levels wrap, as they
-  always did, and most were laid out inside one wall that bounds them on
-  both sides through the wrap: the maps draw that wall beside the party at
-  whichever edge it stands, never on the far side, and run a passage on
-  across an edge it crosses; a level that loops right round goes on past
-  its edges. View map shows the whole level, still, as a page with the
-  rest of the map; up and down on the d-pad (or the arrows) turn to the
-  levels above and below that the party has been on, if only for a
-  moment, and Y (Space) comes back to the party's. From Sosaria's page,
-  A on a dungeon the party has been in opens its levels the same way.
+  - map (a 5x5 piece of the level beside the view) and Top down (the level
+    in place of the first-person view, which turns the dungeon into a
+    top-down crawl). Both maps keep the party in the middle and move the
+    level round it, after the Ultima V port's. The levels wrap, as they
+    always did, and most were laid out inside one wall that bounds them on
+    both sides through the wrap: the maps draw that wall beside the party at
+    whichever edge it stands, never on the far side, and run a passage on
+    across an edge it crosses; a level that loops right round goes on past
+    its edges. View map shows the whole level, still, as a page with the
+    rest of the map; up and down on the d-pad (or the arrows) turn to the
+    levels above and below that the party has been on, if only for a
+    moment, and Y (Space) comes back to the party's. From Sosaria's page,
+    A on a dungeon the party has been in opens its levels the same way.
 
 #### Party and inventory
 
@@ -600,7 +601,7 @@ These apply whatever tile set and sound set are chosen.
   with the book name, cost and effect on the spell's card.
 - Other and Yell are one command, and EVOCARE works from either.
 - Repeated turns fold together: "North (x5)" instead of five lines.
-- Fountains and the *redacted* speak when the party steps onto them, not
+- Fountains and the _redacted_ speak when the party steps onto them, not
   on every turn spent standing there.
 - Direction and "who" prompts sit on the map's border so the map and the
   combat marker stay in view. The active member in combat has a fading
@@ -763,7 +764,7 @@ those builds and a modern developer sensibility.
   seam.
 - The frame, caps and cursor are recolored from LairWare's teal to a
   darker copper that recedes behind the map. Moon phases are flat pixel
-  moons. The fountain, mark rod, shrine and *redacted*
+  moons. The fountain, mark rod, shrine and _redacted_
   scenes and the title logo are drawn in the theme's own style.
 - The first-person dungeon is flat bricks in the VGA palette, painted at
   run time and cut by the theme's own mask sheet, so the corridors match

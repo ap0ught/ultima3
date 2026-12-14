@@ -95,6 +95,11 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   };
 
   const nextKey = async (scope: string, timeoutMs?: number): Promise<string> => {
+    // Inside a fight the dungeon driver has nothing to say: auto-combat's
+    // queued macros are read by the real IO's own prompt implementations.
+    // (Without this the policy feeds compass keys to combat turns, and the
+    // party walks into walls until it wipes — found by autoplay-fuzz.)
+    if (world.combat) return (await io.waitCommand(scope as never, timeoutMs)) ?? Key.Space;
     if (manual) {
       if (!isStopped()) manual = false;
       else return (await io.waitCommand(scope as never, timeoutMs)) ?? Key.Space;

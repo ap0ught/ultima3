@@ -122,8 +122,8 @@ export async function bombTrap(world: World, io: GameIO): Promise<void> {
     const p = world.member(m);
     await io.flashMember(m);
     io.sound(Sound.Hit);
-    let died = p.subtractHitPoints(world.rng.range(0, 255) & 0x77);
-    died = p.subtractHitPoints((world.dungeon.level + 1) * 8) || died;
+    let died = world.hurt(p, world.rng.range(0, 255) & 0x77);
+    died = world.hurt(p, (world.dungeon.level + 1) * 8) || died;
     if (died) io.sound(deathSound(p.sex));
   }
   io.updateStats();
@@ -191,7 +191,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           else {
             await io.flashMember(member);
             io.sound(Sound.Hit);
-            if (p.subtractHitPoints(world.rng.range(0, 255) & 0x37)) io.sound(deathSound(p.sex));
+            if (world.hurt(p, world.rng.range(0, 255) & 0x37)) io.sound(deathSound(p.sex));
           }
           break;
         case 1:
@@ -200,7 +200,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           else {
             await io.flashMember(member);
             io.sound(Sound.Hit);
-            p.status = 'P';
+            world.poison(p);
           }
           break;
         case 2:
@@ -219,7 +219,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
               if (!world.memberAlive(m)) continue;
               await io.flashMember(m);
               io.sound(Sound.Hit);
-              world.member(m).status = 'P';
+              world.poison(world.member(m));
             }
           }
           break;
@@ -271,8 +271,7 @@ export async function igniteTorch(world: World, io: GameIO): Promise<void> {
   io.printMessage(Msg.IgniteTorch);
   if (world.party.location !== Location.Dungeon) return notHere(io);
   // Torches are the party's (this port): no "whose torch" prompt.
-  if (world.party.torches < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.torches--;
+  if (!world.spendSupply('torches')) return io.printMessage(Msg.NoneLeft);
   io.sound(Sound.TorchIgnite);
   world.dungeon.torch = 255;
 }
@@ -297,16 +296,14 @@ export async function modifyOrder(world: World, io: GameIO): Promise<void> {
 /** Mirrors `NegateTime()`: a powder from the party's supply stops time for ten turns. */
 export async function negateTime(world: World, io: GameIO): Promise<void> {
   io.print('Negate time!\n'); // the original's message went on to ask whose powder
-  if (world.party.powders < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.powders--;
+  if (!world.spendSupply('powders')) return io.printMessage(Msg.NoneLeft);
   world.timeNegate = 10;
 }
 
 /** Mirrors `PeerGem()`, with a gem from the party's supply. */
 export async function peerGem(world: World, io: GameIO): Promise<void> {
   io.print('Peer at gem!\n'); // the original's message went on to ask whose gem
-  if (world.party.gems < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.gems--;
+  if (!world.spendSupply('gems')) return io.printMessage(Msg.NoneLeft);
   if (world.party.location === Location.Dungeon) await io.showMiniDungeon();
   else await io.showMiniMap();
 }

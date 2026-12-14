@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
-import { combat, loadArena } from '../src/game/combat.ts';
+import { combat, loadArena, playerDamageMax } from '../src/game/combat.ts';
 import { autoCombatKeys } from '../src/game/autocombat.ts';
 import { MapValue, Shape } from '../src/game/tiles.ts';
 import { Key } from '../src/game/io.ts';
 import { PlayerOffset } from '../src/game/player.ts';
 import { BASERES } from '../src/data/resources.ts';
 import { World, type CombatState } from '../src/game/world.ts';
+import { Location } from '../src/game/party.ts';
 
 const MISSING = 255;
 
@@ -135,8 +136,9 @@ describe('auto-combat planning', () => {
     monster(c, 0, 6, 8); // diagonally adjacent: a step, not an attack
     expect(autoCombatKeys(world, 0)).not.toContain('A');
     fighter(world, 5);
-    // The bow needs a row or column: a step east puts the orc straight north.
-    expect(autoCombatKeys(world, 0)).toEqual(['6']);
+    // The bow needs a row or column: the breadth-first line-up step heads for the nearest
+    // lining square no monster can strike from (south, then east, under the orc's column).
+    expect(autoCombatKeys(world, 0)).toEqual(['2']);
     c.monsters[0].x = 5;
     c.monsters[0].y = 3;
     expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
@@ -207,5 +209,340 @@ describe('auto-combat in a fight', () => {
     expect(world.autoCombat).toBe(false);
     expect(changes).toBe(1);
     expect(io.output).toContain('Manual combat');
+  });
+
+  it('leaves kills (and their XP) to the lagging member under Classic rules, end to end', async () => {
+    const world = newWorld(42);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 32;
+    world.y = 32;
+    world.balancedXp = false;
+    const levels = [10, 7, 10, 10];
+    for (let m = 0; m < world.party.size; m++) {
+      const p = world.member(m);
+      p.hitPoints = 400;
+      p.bytes[48] = 2; // maces for everyone
+      p.bytes[30] = levels[m] - 1;
+      p.bytes[31] = 0;
+      p.mana = 0; // no Mittar: the lag reservation is about hand-weapon kills
+    }
+    const before = [0, 1, 2, 3].map((m) => world.member(m).bytes[30] * 100 + world.member(m).bytes[31]);
+    world.autoCombat = true;
+    const io = new FakeIO(world.resources);
+    await combat(world, io, MapValue.Orc >> 1, 0);
+    expect(io.output).toContain('VICTORY');
+    const gained = [0, 1, 2, 3].map((m) => world.member(m).bytes[30] * 100 + world.member(m).bytes[31] - before[m]);
+    // Killer-only XP under Classic rules: the lagging cleric (member 1) lands most of the kills.
+    expect(gained[1]).toBeGreaterThan(gained[0]);
+    expect(gained[1]).toBeGreaterThan(0);
+  });
+});
+
+describe('auto-combat additions adapted from py-exodus', () => {
+  /** Seal a monster in the (0,0) corner behind water, so no landing square can strike it. */
+  function sealedMonster(c: CombatState): void {
+    c.tiles[1] = Shape.Water;
+    c.tiles[11] = Shape.Water;
+    c.tiles[12] = Shape.Water;
+    monster(c, 0, 0, 0);
+  }
+
+  it('casts Fulgar instead of Mittar aboard ship, when it can pay for it', () => {
+    const { world, c } = arena();
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0;
+    p.mana = 30;
+    p.hitPoints = 150;
+    world.spellFlags.repond = true;
+    monster(c, 0, 5, 2);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']); // ashore: Mittar
+    world.party.shape = 0x16; // aboard a frigate
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'F', '8']); // Fulgar
+    p.mana = 10; // Mittar's cost, not Fulgar's 25
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']);
+  });
+
+  it('readies a spare bow for an Exotic holder nothing can reach, and the Exotic again when it can', () => {
+    const { world, c } = arena(MapValue.Orc >> 1, true);
+    fighter(world, 15); // the Exotic
+    world.party.setWeapons(5, 1); // a plain bow in the party bag
+    sealedMonster(c);
+    expect(autoCombatKeys(world, 0)).toEqual(['R', 'F']);
+    // Readied the bow with the Exotic back in the bag: a monster next door readies it again.
+    world.member(0).bytes[48] = 5;
+    world.party.setWeapons(5, 0);
+    world.party.setWeapons(15, 1);
+    c.tiles[1] = Shape.Grass;
+    c.tiles[11] = Shape.Grass;
+    c.tiles[12] = Shape.Grass;
+    monster(c, 0, 5, 8);
+    expect(autoCombatKeys(world, 0)).toEqual(['R', 'P']);
+  });
+
+  it('stands off a swimmer it cannot reach, stepping off a struck square', () => {
+    const { world, c } = arena(0x1a, true); // Serpent shape, classic steps
+    fighter(world, 2);
+    world.party.shape = 0x16;
+    sealedMonster(c);
+    c.members[0].x = 5;
+    c.members[0].y = 5;
+    expect(autoCombatKeys(world, 0)).toEqual([Key.Space]); // nothing reachable: wait, don't wander
+    c.members[0].x = 1;
+    c.members[0].y = 1; // in the swimmer's diagonal reach, though no cardinal blow lands
+    expect(autoCombatKeys(world, 0)).toEqual(['2']); // step south, out of its reach
+  });
+
+  it('holds a nearly dead bowman back only while another member can fight', () => {
+    const { world, c } = arena(MapValue.Orc >> 1, true);
+    fighter(world, 5);
+    world.member(0).hitPoints = 20;
+    monster(c, 0, 6, 5); // neither adjacent nor in line
+    expect(autoCombatKeys(world, 0)).not.toEqual([Key.Space]);
+    c.members[1].x = 0;
+    c.members[1].y = 0;
+    world.member(1).hitPoints = 150;
+    expect(autoCombatKeys(world, 0)).toEqual([Key.Space]);
+  });
+
+  function classicParty(world: World): void {
+    world.balancedXp = false;
+  }
+
+  it('leaves a killable monster to the lagging member under Classic XP rules, and not under Balanced XP', () => {
+    const { world, c } = arena();
+    classicParty(world);
+    fighter(world, 2);
+    world.member(0).bytes[30] = 9; // level 10
+    const lag = world.member(1);
+    lag.bytes[23] = 'F'.charCodeAt(0);
+    lag.bytes[48] = 2;
+    lag.bytes[30] = 6; // level 7: three under the best
+    lag.hitPoints = 150;
+    lag.bytes[18] = 50; // strength
+    c.members[1].x = 6;
+    c.members[1].y = 9;
+    monster(c, 0, 5, 8); // north of member 0, diagonal from the lagging member 1
+    c.monsters[0].hp = 5; // within the lagging member's best blow
+    expect(autoCombatKeys(world, 0)).toEqual([Key.Space]); // acts first, but the kill is reserved
+    expect(autoCombatKeys(world, 1)).toEqual(['A', '7']); // the lagging member swings at its weakest neighbour
+    world.balancedXp = true;
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']); // Balanced XP: no reservation
+  });
+
+  it('opens with an area spell for a training caster under Classic XP rules only', () => {
+    const { world, c } = arena();
+    classicParty(world);
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0;
+    p.mana = 80;
+    p.hitPoints = 150;
+    p.bytes[30] = 4; // level 5
+    world.spellFlags.repond = true;
+    const senior = world.member(1);
+    senior.bytes[30] = 24; // level 25
+    senior.hitPoints = 150;
+    c.members[1].x = 0;
+    c.members[1].y = 0;
+    monster(c, 0, 0, 0);
+    monster(c, 1, 10, 0);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'P']); // Unspeakable (training), threat alone would not cast it
+    world.balancedXp = true;
+    expect(autoCombatKeys(world, 0)).not.toEqual(['C', 'P']);
+  });
+
+  it('leaves the one-shot Repel spell to a lagging caster under Classic XP rules', () => {
+    const { world, c } = arena();
+    classicParty(world);
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0;
+    p.mana = 30;
+    p.hitPoints = 150;
+    p.bytes[30] = 9; // level 10
+    p.bytes[31] = 50;
+    const lag = world.member(1);
+    lag.bytes[23] = 'W'.charCodeAt(0);
+    lag.bytes[48] = 0;
+    lag.mana = 30;
+    lag.hitPoints = 150;
+    lag.bytes[30] = 4; // level 5, less experience
+    lag.bytes[31] = 0;
+    c.members[1].x = 6;
+    c.members[1].y = 9;
+    monster(c, 0, 5, 8);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']); // defers Repond, casts Mittar north instead
+    expect(autoCombatKeys(world, 1)).toEqual(['C', 'A']);
+  });
+});
+
+describe('Classic XP reservation: gate by gate', () => {
+  /**
+   * Member 0 (level 10, mace) acts before the lagging member 1 (level 7, mace, strength 50,
+   * at (6,9)); a 5-hp orc sits north of member 0, diagonal from the lagging member — the same
+   * scene as the positive control above, where member 0 passes and leaves the kill to member 1.
+   * Each test below breaks ONE of reservedKills' null-gates, so the reservation falls away and
+   * member 0 fights instead of passing.
+   */
+  function classicScene(): { world: World; c: CombatState } {
+    const { world, c } = arena();
+    world.balancedXp = false;
+    fighter(world, 2);
+    world.member(0).bytes[30] = 9; // level 10
+    const lag = world.member(1);
+    lag.bytes[23] = 'F'.charCodeAt(0);
+    lag.bytes[48] = 2;
+    lag.bytes[30] = 6; // level 7: three under the best
+    lag.hitPoints = 150;
+    lag.bytes[18] = 50; // strength
+    c.members[1].x = 6;
+    c.members[1].y = 9;
+    monster(c, 0, 5, 8);
+    c.monsters[0].hp = 5;
+    return { world, c };
+  }
+
+  it('gives up the reservation when the lagging member is nearly dead', () => {
+    const { world } = classicScene();
+    world.member(1).hitPoints = 20; // under a quarter of his maximum: nobody is left a kill to walk into
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it('gives up the reservation when someone needs healing (healPlan gate), even though no one is nearly dead', () => {
+    const { world } = classicScene();
+    const lag = world.member(1);
+    lag.bytes[28] = 0;
+    lag.bytes[29] = 150; // maximum 150: nearly-dead at 37, healing danger at 74+
+    lag.hitPoints = 40; // above nearly-dead, below the heal danger line: only the healPlan gate can fire
+    // Member 0 is a plain fighter (he would not heal himself): with the reservation lifted by the
+    // healPlan gate he simply attacks; were the kill still reserved he would pass with Space.
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it('gives up the reservation when the lagging member readies a ranged weapon', () => {
+    const { world } = classicScene();
+    world.member(1).bytes[48] = 5; // a bow: he will not be swung at the reserved monster hand to hand
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it('gives up the reservation when the lagging member would cast Mittar instead', () => {
+    const { world } = classicScene();
+    const lag = world.member(1);
+    lag.bytes[23] = 'W'.charCodeAt(0); // a wizard...
+    lag.bytes[48] = 0; // ...bare-handed (no magic bow)...
+    lag.mana = 10; // ...with Mittar's cost in hand
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it("gives up the reservation inside Exodus' castle, where only exotics bite", () => {
+    const { world } = classicScene();
+    world.party.location = Location.Castle;
+    world.party.surfaceX = world.resources.misc.locationX[1]; // Exodus' castle, by its own square
+    expect(world.inExodusCastle()).toBe(true);
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it('reserves a monster at exactly the lagging member’s best blow, and not one hit point above it', () => {
+    const { world, c } = classicScene();
+    const best = playerDamageMax(world, 1);
+    c.monsters[0].hp = best; // his hardest possible swing just kills it: reserved
+    expect(autoCombatKeys(world, 0)).toEqual([Key.Space]);
+    c.monsters[0].hp = best + 1; // one point beyond his best blow: member 0 may take it himself
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+  });
+
+  it('attacks a monster the lagging member cannot reach, even while another kill stays reserved', () => {
+    const { world, c } = classicScene();
+    // Slot 0 (north, the reserved 5-hp orc from the scene) becomes unkillable-but-near the lagging
+    // member; slot 1 north-east is the reserved killable one; slot 2 west is beyond the lagging
+    // member entirely. The free monster must win over the unkillable near one ahead of it in the
+    // adjacency order — that is the free branch, not the spare one, deciding.
+    c.monsters[0].hp = 200; // north of member 0, diagonal from the lagging member, beyond his best blow (86)
+    monster(c, 1, 6, 8); // north-east: next door to the lagging member and killable by him: reserved
+    c.monsters[1].hp = 5;
+    monster(c, 2, 4, 9); // west of member 0, two squares from the lagging member: not his to be left
+    c.monsters[2].hp = 5;
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '4']);
+  });
+});
+
+describe('spare bow, through a real fight', () => {
+  it('readies the spare bow when nothing can be reached, and the Exotic again once a foe steps next door', async () => {
+    const world = newWorld(42);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 32;
+    world.y = 32;
+    world.autoCombat = true;
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0x01;
+      p.bytes[29] = 0x90;
+      p.hitPoints = 400;
+      p.bytes[48] = 6;
+      p.bytes[40] = 4;
+      p.status = 'G';
+    }
+    world.member(0).bytes[23] = 'F'.charCodeAt(0);
+    world.member(0).bytes[48] = 15; // the Exotic in hand
+    world.party.setWeapons(5, 1); // a plain bow in the party bag
+    world.party.setWeapons(15, 0);
+    const io = new FakeIO(world.resources);
+
+    // Drive the fight's scenery from its own hooks: at member 0's first turn the orc is sealed in the
+    // corner behind water (nothing can walk to striking range of it, as in the planning test); at his
+    // second turn it is put on the grass next door. A bound keeps a hung fight from hanging the suite.
+    let member0Turns = 0;
+    let sawBow = false;
+    let sealed = false;
+    let unsealed = false;
+    const highlight = io.highlightMember.bind(io) as (m: number, on: boolean) => void;
+    io.highlightMember = ((m: number, on: boolean) => {
+      highlight(m, on);
+      if (m === 0 && on) {
+        member0Turns++;
+        if (member0Turns > 40) throw new Error('fight bound');
+        if (world.member(0).bytes[48] === 5) sawBow = true;
+        const c = world.combat;
+        if (c && member0Turns === 1) {
+          // Seal EVERY live monster in the corner: with any one of them reachable, no switch happens.
+          for (const mo of c.monsters) {
+            if (mo.hp > 0) {
+              mo.x = 0;
+              mo.y = 0;
+            }
+          }
+          c.tiles[1] = Shape.Water;
+          c.tiles[11] = Shape.Water;
+          c.tiles[12] = Shape.Water;
+          sealed = c.monsters.some((mo) => mo.hp > 0);
+        } else if (c && member0Turns === 2 && sealed && !unsealed) {
+          const slot = c.monsters.findIndex((mo) => mo.hp > 0);
+          const me = c.members[0];
+          if (slot >= 0 && me.x >= 0 && me.x <= 10 && me.y >= 1) {
+            // One monster next door north; the rest stay sealed behind the water until he has readied the Exotic again.
+            c.monsters[slot].x = me.x;
+            c.monsters[slot].y = me.y - 1;
+            c.tiles[c.monsters[slot].y * 11 + c.monsters[slot].x] = Shape.Grass;
+            unsealed = true;
+          }
+        } else if (c && member0Turns === 3 && unsealed) {
+          c.tiles[1] = Shape.Grass;
+          c.tiles[11] = Shape.Grass;
+          c.tiles[12] = Shape.Grass; // release the rest: they walk out and the fight can finish
+        }
+      }
+    }) as typeof io.highlightMember;
+
+    await combat(world, io, MapValue.Orc >> 1, 0);
+    expect(sealed && unsealed).toBe(true);
+    expect(sawBow).toBe(true); // the bow really was readied, through the fight's own Ready prompts
+    expect(io.output).toContain('VICTORY');
+    expect(world.combat).toBeNull();
+    expect(world.member(0).bytes[48]).toBe(15); // and the Exotic readied again once the orc was next door
+    expect(world.party.gear(true, 5)).toBe(1); // the bow back in the bag
+    expect(world.party.gear(true, 15)).toBe(0);
   });
 });

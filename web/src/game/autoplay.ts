@@ -1,0 +1,451 @@
+/**
+ * autoplay.ts
+ *
+ * Level-2C autoplay: the milestone planner that chains the drivers built so
+ * far — town routine (autojourney.ts), surface/ship journeys, the dungeon
+ * driver (autodungeon.ts), the whirlpool, Ambrosia shrines and cards, the
+ * serpent, and the INSERT sequence in Exodus' castle — into a run at
+ * winning the game, in py-exodus's Full Autoplay shape (its planner.py
+ * goals, re-derived here from this port's own party state).
+ *
+ * The planner is stateless between legs: `nextAutoplayGoal` reads only the
+ * live world (marks, cards, exotics, the serpent's parting, Exodus itself),
+ * so it can be started after any amount of manual play and resumes at the
+ * first incomplete milestone. It stops between legs (and inside legs, via
+ * the drivers' own checks) on `world.autoJourney` / `shouldStop`, exactly
+ * as autojourney does. Each leg re-prepares in the nearest town first
+ * (sell, heal, supplies, upgrades, level-ups), barrelled like py-exodus's
+ * restock loops between trips.
+ */
+
+import type { World } from './world.ts';
+import { type GameIO, type MenuOption } from './io.ts';
+import {
+  journeyTo,
+  journeyToPlace,
+  journeyByShip,
+  sailWhirlpool,
+  townRoutine,
+  journeyPlaces,
+  type JourneyOptions,
+  type JourneyResult,
+} from './autojourney.ts';
+import { runAutoDungeon } from './autodungeon.ts';
+import { otherCommand, enterShrine } from './interact.ts';
+import { exitToSurface, type TurnHooks } from './turn.ts';
+import { enter } from './commands.ts';
+import { navPath, terrainOpen } from './navigate.ts';
+import { Location } from './party.ts';
+import { MapValue, Shape } from './tiles.ts';
+
+export type AutoplayGoalId = 'kings' | 'exotics' | 'ambrosia' | 'marks' | 'serpent' | 'exodus' | 'done';
+export type AutoplayOutcome = 'won' | 'stopped' | 'dead' | 'failed';
+
+export interface AutoplayOptions extends JourneyOptions {
+  /** Gold to spend across all shrine visits on this run. */
+  shrineBudgetGold?: number;
+}
+
+type LegResult = 'ok' | 'stopped' | 'dead' | 'failed';
+const legOf = (r: JourneyResult): LegResult => (r === 'arrived' ? 'ok' : r === 'stopped' ? 'stopped' : r === 'dead' ? 'dead' : 'failed');
+
+const aliveMembers = (world: World) => [0, 1, 2, 3].filter((m) => world.memberAlive(m));
+const everyAliveHas = (world: World, bit: number) => {
+  const alive = aliveMembers(world);
+  return alive.length > 0 && alive.every((m) => (world.member(m).marks & bit) !== 0);
+};
+/** Exotic weapons/armour in all: equipped, plus the pooled bag's. One per living member is the goal. */
+const exoticCount = (world: World, isWeapon: boolean) =>
+  aliveMembers(world).filter((m) => world.member(m).bytes[isWeapon ? 48 : 40] === (isWeapon ? 15 : 7)).length +
+  world.party.gear(isWeapon, isWeapon ? 15 : 7);
+const hasAllExotics = (world: World) =>
+  exoticCount(world, true) >= aliveMembers(world).length && exoticCount(world, false) >= aliveMembers(world).length;
+const cardsHeld = (world: World) =>
+  [0, 1, 2, 3].reduce((bits, i) => bits | (aliveMembers(world).some((m) => (world.member(m).marks & (1 << i)) !== 0) ? 1 << i : 0), 0);
+
+/** The first incomplete milestone, read from live party state alone. */
+export function nextAutoplayGoal(world: World): AutoplayGoalId {
+  if (world.party.exodusDestroyed) return 'done';
+  if (!everyAliveHas(world, 0x80)) return 'kings';
+  if (!hasAllExotics(world)) return 'exotics';
+  if (cardsHeld(world) !== 0x0f) return 'ambrosia';
+  if (!everyAliveHas(world, 0x20) || !everyAliveHas(world, 0x10) || !everyAliveHas(world, 0x40)) return 'marks';
+  if (!world.journal.serpentParted) return 'serpent';
+  return 'exodus';
+}
+
+const isStopped = (world: World, opts: AutoplayOptions) => !world.autoJourney || opts.shouldStop?.() === true;
+
+/** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed. */
+async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
+  if (isStopped(world, opts)) return 'stopped';
+  if (world.inTownOrCastle) {
+    const r = await townRoutine(world, io, hooks, opts);
+    return r.stopped ? 'stopped' : 'ok';
+  }
+  let best: { name: string; len: number } | null = null;
+  let nearest: { name: string; dist: number } | null = null;
+  for (const p of journeyPlaces(world)) {
+    const tile = world.getXYVal(p.x, p.y) >> 1;
+    if (tile !== Shape.Town && tile !== Shape.Castle) continue;
+    const path = navPath(world, (x, y) => x === p.x && y === p.y);
+    if (path && (!best || path.length < best.len)) best = { name: p.name, len: path.length };
+    const size = world.current.size;
+    const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+    const dist = d(world.x, p.x) + d(world.y, p.y);
+    if (!nearest || dist < nearest.dist) nearest = { name: p.name, dist };
+  }
+  // No foot route (aboard ship, say): journeyToPlace sails to the nearest town instead.
+  const targetName = best?.name ?? nearest?.name;
+  if (!targetName) return 'failed';
+  best = { name: targetName, len: best?.len ?? 0 };
+  const out = await journeyToPlace(world, io, best.name, hooks, opts);
+  const leg = legOf(out.result);
+  if (leg !== 'ok') return leg;
+  if (out.entered === 'town' || out.entered === 'castle') {
+    const r = await townRoutine(world, io, hooks, opts);
+    return r.stopped ? 'stopped' : 'ok';
+  }
+  return 'failed';
+}
+
+/** One dungeon mark leg: travel there, drive it branding every living member, climb out to the surface. */
+async function dungeonMarkLeg(
+  world: World,
+  io: GameIO,
+  placeName: string,
+  bit: number,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+): Promise<LegResult> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (everyAliveHas(world, bit)) return 'ok';
+    if (isStopped(world, opts)) return 'stopped';
+    const out = await journeyToPlace(world, io, placeName, hooks, opts);
+    const leg = legOf(out.result);
+    if (leg !== 'ok') return leg;
+    if (out.entered !== 'dungeon') return 'failed';
+    enter(world, io); // journeyToPlace reports a dungeon without entering it; the leg enters and drives it
+    const outcome = await runAutoDungeon(world, io, { markAll: true, shouldStop: opts.shouldStop, paceMs: opts.paceMs });
+    exitToSurface(world, io, hooks);
+    if (outcome === 'dead' || world.resurrecting) return 'dead';
+    if (outcome === 'stopped') return 'stopped';
+  }
+  return everyAliveHas(world, bit) ? 'ok' : 'failed';
+}
+
+// ---------------------------------------------------------------------------
+// The autoplay policy IO: answers Other/shrine prompts from leg state,
+// delegating everything else (printing included) to the real IO.
+// ---------------------------------------------------------------------------
+
+interface AutoPolicyState {
+  word: string;
+  dirKey: string;
+  cardLetter: string;
+  memberOverride: number | null;
+  shrine: boolean;
+  shrineBudget: number;
+}
+
+function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): GameIO {
+  const policy = Object.create(io) as Record<string, unknown>;
+  const firstLiving = () => [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
+  const shrineMember = () => {
+    const offset = [18, 19, 20, 21][world.x & 3];
+    return aliveMembers(world).reduce((a, b) => (world.member(b).bytes[offset] < world.member(a).bytes[offset] ? b : a), firstLiving());
+  };
+  Object.assign(policy, {
+    print: (t: string) => io.print(t),
+    printMessage: (n: number) => io.printMessage(n),
+    prompt: () => io.prompt(),
+    music: (t: number) => io.music(t),
+    fadeMusic: (s: number) => io.fadeMusic(s),
+    sound: (n: string) => io.sound(n),
+    redrawMap: () => io.redrawMap(),
+    flashTiles: () => io.flashTiles(),
+    flashMember: (m: number) => io.flashMember(m),
+    flashMembers: (ms: number[]) => io.flashMembers(ms),
+    highlightMember: (m: number, on: boolean) => io.highlightMember(m, on),
+    updateStats: (f?: boolean) => io.updateStats(f),
+    showWind: () => io.showWind(),
+    showMoons: () => io.showMoons(),
+    clearTiles: () => io.clearTiles(),
+    showImage: (n: string) => io.showImage(n),
+    showMiniMap: () => io.showMiniMap(),
+    showMiniDungeon: () => io.showMiniDungeon(),
+    playEnding: () => io.playEnding(),
+    pause: (ms: number) => io.pause(ms),
+    flushKeys: () => io.flushKeys(),
+    queueKeys: (keys: string[]) => io.queueKeys(keys),
+    waitKey: () => io.waitKey(),
+    waitKeyOrTimeout: (ms: number) => io.waitKeyOrTimeout(ms),
+    showsMenus: io.showsMenus,
+    lastSource: io.lastSource,
+    showPause: () => io.showPause(),
+    showJournal: () => io.showJournal(),
+    showMap: () => io.showMap(),
+    chooseMember: async (only?: number[], preferred?: number) => {
+      if (world.combat) return io.chooseMember(only, preferred);
+      if (state.memberOverride !== null) return state.memberOverride;
+      if (state.shrine) return shrineMember() + 1;
+      if (preferred !== undefined && preferred >= 0) return preferred + 1;
+      if (only?.length) return only[0] + 1;
+      return firstLiving() + 1;
+    },
+    chooseOption: async (options: MenuOption[], echo: 'none' | 'key' | 'line', place?: Parameters<GameIO['chooseOption']>[2]) => {
+      if (state.cardLetter && options.some((o) => o.key === state.cardLetter)) return state.cardLetter;
+      if (state.shrine && options.some((o) => o.key === '0' && o.label.includes('nothing'))) {
+        const offset = [18, 19, 20, 21][world.x & 3];
+        const stat = world.member(shrineMember()).bytes[offset];
+        const digit = Math.max(0, Math.min(9, Math.floor(state.shrineBudget / 100), Math.floor(world.party.gold / 100), 99 - stat));
+        state.shrineBudget -= digit * 100;
+        return String(digit);
+      }
+      if (options.some((o) => o.key === 'Y') && options.some((o) => o.key === 'N')) return 'Y';
+      return io.chooseOption(options, echo, place);
+    },
+    chooseDirection: async () => state.dirKey || (await io.chooseDirection(false, false)),
+    inputText: async (maxChars: number, numbersOnly: boolean, words?: string[]) =>
+      state.word ? state.word : io.inputText(maxChars, numbersOnly, words),
+  });
+  return policy as unknown as GameIO;
+}
+
+const newPolicyState = (opts: AutoplayOptions): AutoPolicyState => ({
+  word: '',
+  dirKey: '',
+  cardLetter: '',
+  memberOverride: null,
+  shrine: false,
+  shrineBudget: opts.shrineBudgetGold ?? 1800,
+});
+
+/** Travel to one dig site and DIG there. Exported for leg-level tests; `digExotics` loops both sites. */
+export async function digAtSite(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  state: AutoPolicyState,
+  site: { x: number; y: number },
+): Promise<LegResult> {
+  let r = await journeyTo(world, io, site, hooks, opts);
+  if (r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
+  const leg = legOf(r);
+  if (leg !== 'ok') return leg;
+  const policy = autoplayPolicyIo(world, io, state);
+  state.word = 'DIG';
+  state.memberOverride = aliveMembers(world)[0] + 1;
+  await otherCommand(world, policy);
+  state.word = '';
+  state.memberOverride = null;
+  return 'ok';
+}
+
+/** Dig up whichever exotics are still missing: (33,3) weapon, (19,44) armour on Sosaria. */
+export async function digExotics(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  state: AutoPolicyState,
+): Promise<LegResult> {
+  const sites: { x: number; y: number; have: () => boolean }[] = [
+    { x: 0x21, y: 0x03, have: () => exoticCount(world, true) < aliveMembers(world).length },
+    { x: 0x13, y: 0x2c, have: () => exoticCount(world, false) < aliveMembers(world).length },
+  ];
+  for (const site of sites) {
+    if (!site.have()) continue;
+    if (isStopped(world, opts)) return 'stopped';
+    const leg = await digAtSite(world, io, hooks, opts, state, site);
+    if (leg !== 'ok') return leg;
+  }
+  return hasAllExotics(world) ? 'ok' : 'failed';
+}
+
+function findTiles(world: World, value: number): { x: number; y: number }[] {
+  const { size, tiles } = world.current;
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < tiles.length; i++) if (tiles[i] === value) out.push({ x: i % size, y: Math.floor(i / size) });
+  return out;
+}
+
+/** Ambrosia: sail through, SEARCH a card at each shrine, buy stats there within budget, sail home. */
+export async function ambrosiaLeg(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  state: AutoPolicyState,
+): Promise<LegResult> {
+  if (world.party.location !== Location.Ambrosia) {
+    const r = await sailWhirlpool(world, io, hooks, opts);
+    const leg = legOf(r);
+    if (leg !== 'ok') return leg;
+  }
+  const policy = autoplayPolicyIo(world, io, state);
+  const cardholder = aliveMembers(world)[0] ?? 0;
+  const shrines = findTiles(world, MapValue.Shrine);
+  for (const shrine of shrines) {
+    if (isStopped(world, opts)) return 'stopped';
+    const leg = legOf(await journeyTo(world, io, shrine, hooks, opts));
+    if (leg !== 'ok') return leg;
+    const bit = 1 << (shrine.x & 3);
+    if ((world.member(cardholder).marks & bit) === 0) {
+      state.word = 'SEARCH';
+      state.memberOverride = cardholder + 1;
+      await otherCommand(world, policy);
+      state.word = '';
+      state.memberOverride = null;
+    }
+    state.shrine = true;
+    await enterShrine(world, policy);
+    state.shrine = false;
+  }
+  if (cardsHeld(world) !== 0x0f) return 'failed';
+  if (world.party.location === Location.Ambrosia) {
+    const r = await sailWhirlpool(world, io, hooks, opts);
+    const leg = legOf(r);
+    if (leg !== 'ok') return leg;
+  }
+  return 'ok';
+}
+
+/** EVOCARE at the serpent, with a Snake-marked member speaking the word. */
+export async function evocareSerpent(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  state: AutoPolicyState,
+): Promise<LegResult> {
+  if (world.journal.serpentParted) return 'ok';
+  const speaker = aliveMembers(world).find((m) => (world.member(m).marks & 0x40) !== 0);
+  if (speaker === undefined) return 'failed';
+  const stands: { x: number; y: number }[] = [];
+  for (const t of findTiles(world, MapValue.SnakeTop)) stands.push({ x: t.x, y: t.y + 1 });
+  for (const t of findTiles(world, MapValue.SnakeBottom)) stands.push({ x: t.x, y: t.y - 1 });
+  const open = stands.filter((s) => terrainOpen(world, s.x, s.y, false) && world.monsters.at(s.x, s.y) < 0);
+  if (!open.length) return 'failed';
+  let leg: LegResult = 'failed';
+  for (const stand of open) {
+    let r = await journeyTo(world, io, stand, hooks, opts);
+    if (r === 'unreachable') r = await journeyByShip(world, io, stand, hooks, opts);
+    leg = legOf(r);
+    if (leg === 'stopped' || leg === 'dead') return leg;
+    if (leg !== 'ok') continue;
+    const policy = autoplayPolicyIo(world, io, state);
+    state.word = 'EVOCARE';
+    state.memberOverride = speaker + 1;
+    await otherCommand(world, policy);
+    state.word = '';
+    state.memberOverride = null;
+    if (world.journal.serpentParted) return 'ok';
+  }
+  return leg === 'ok' ? 'failed' : leg;
+}
+
+/** The INSERT sequence in Exodus' castle: Love, Sol, Moons, Death, from the south of each panel. */
+export async function insertExodusCards(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  state: AutoPolicyState,
+): Promise<LegResult> {
+  const panels = findTiles(world, MapValue.Exodus).sort((a, b) => a.x - b.x);
+  const letters = ['L', 'S', 'M', 'D'];
+  for (let i = 0; i < 4; i++) {
+    if (world.party.exodusDestroyed) return 'ok';
+    if (isStopped(world, opts)) return 'stopped';
+    const slotX = 0x1e + i;
+    const panel = panels.find((p) => p.x === slotX);
+    if (!panel) return 'failed';
+    const holder = aliveMembers(world).find((m) => (world.member(m).marks & (1 << i)) !== 0);
+    if (holder === undefined) return 'failed';
+    const stand = { x: panel.x, y: panel.y + 1 };
+    const leg = legOf(await journeyTo(world, io, stand, hooks, opts));
+    if (leg !== 'ok') return leg;
+    const policy = autoplayPolicyIo(world, io, state);
+    state.word = 'INSERT';
+    state.dirKey = '8'; // north, into the panel
+    state.cardLetter = letters[i];
+    state.memberOverride = holder + 1;
+    await otherCommand(world, policy);
+    state.word = '';
+    state.dirKey = '';
+    state.cardLetter = '';
+    state.memberOverride = null;
+  }
+  return world.party.exodusDestroyed ? 'ok' : 'failed';
+}
+
+export interface AutoplayResult {
+  goals: AutoplayGoalId[];
+  outcome: AutoplayOutcome;
+}
+
+/**
+ * Run the milestone planner to a win (or a stop): prepare in town, then the
+ * first incomplete goal, re-preparing between legs. Resumable from any
+ * manual state; stops between legs and inside them on the flag/shouldStop.
+ */
+export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions = {}): Promise<AutoplayResult> {
+  const goals: AutoplayGoalId[] = [];
+  const state = newPolicyState(opts);
+  for (let iter = 0; iter < 40; iter++) {
+    if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
+    if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
+    if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
+    const prepared = await prepareAtTown(world, io, hooks, opts);
+    if (prepared === 'stopped') return { goals, outcome: 'stopped' };
+    if (prepared === 'dead') return { goals, outcome: 'dead' };
+    if (prepared !== 'ok') return { goals, outcome: 'failed' };
+    const goal = nextAutoplayGoal(world);
+    if (goal === 'done') return { goals, outcome: 'won' };
+    goals.push(goal);
+    let leg: LegResult;
+    switch (goal) {
+      case 'kings':
+        leg = await dungeonMarkLeg(world, io, 'dardin', 0x80, hooks, opts);
+        break;
+      case 'exotics':
+        leg = await digExotics(world, io, hooks, opts, state);
+        break;
+      case 'ambrosia':
+        leg = await ambrosiaLeg(world, io, hooks, opts, state);
+        break;
+      case 'marks': {
+        leg = 'ok';
+        for (const [bit, place] of [
+          [0x20, 'fires'],
+          [0x10, 'fires'],
+          [0x40, 'snake'],
+        ] as const) {
+          if (everyAliveHas(world, bit)) continue;
+          leg = await dungeonMarkLeg(world, io, place, bit, hooks, opts);
+          if (leg !== 'ok') break;
+        }
+        break;
+      }
+      case 'serpent':
+        leg = await evocareSerpent(world, io, hooks, opts, state);
+        break;
+      case 'exodus': {
+        const out = await journeyToPlace(world, io, 'exodus', hooks, opts);
+        leg = legOf(out.result);
+        if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
+          leg = await insertExodusCards(world, io, hooks, opts, state);
+        } else if (leg === 'ok') leg = 'failed';
+        break;
+      }
+      default:
+        leg = 'ok';
+    }
+    if (leg === 'stopped') return { goals, outcome: 'stopped' };
+    if (leg === 'dead') return { goals, outcome: 'dead' };
+    if (leg !== 'ok') return { goals, outcome: 'failed' };
+  }
+  return { goals, outcome: 'failed' };
+}

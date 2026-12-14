@@ -112,13 +112,21 @@ contains except the pooled gold, food and gear.
   service worker precaches every file (about six megabytes), a waiting
   worker sets the "Update: restart" title entry, and `registration.update()`
   runs hourly.
-- **Auto combat** follows the Mac planner with four departures: a member
-  closing to melee follows a breadth-first path to the nearest square they
-  can strike from, round comrades and walls; "nearly dead" is a quarter
-  of maximum hit points, at most 50; a wounded member who cannot get away
-  fights back; and Sanctu is cast only when someone is under 60% and down
-  at least 20. The planner queues the keys a player would press
-  (`GameIO.queueKeys`) and the ordinary prompts read them.
+- **Auto combat** follows the Mac planner with departures of this port's
+  own: a member closing to melee follows a breadth-first path to the
+  nearest square they can strike from, round comrades and walls;
+  "nearly dead" is a quarter of maximum hit points, at most 50; a wounded
+  member who cannot get away fights back; and a cleric heals only someone
+  in real danger (a few heaviest blows from death), with Sanctu Mani for
+  a big wound. Adapted from py-exodus (MIT, see `autocombat.ts`): the
+  breadth-first line-up step to a lining square, Fulgar aboard ship, the
+  sea stand-off against swimmers, spare-bow switching from the pooled
+  bag, and — only with Balanced XP off — the lagging-member kill
+  reservation, training-caster area spells and Repel deferral. The
+  planner queues the keys a player would press (`GameIO.queueKeys`) and
+  the ordinary prompts read them; `tests/fightFuzz.test.ts` plays a
+  seeded matrix of whole fights headlessly in a trial copy and asserts
+  they terminate with no cheat toggle on.
 - **Diagonal moves** for the party, which the Mac allowed and walled
   Exodus' castle with mountains to compensate (`BlockExodus()`), remain
   behind `World.setDiagonalMoves` but are not offered in Settings.
@@ -205,7 +213,16 @@ contains except the pooled gold, food and gear.
 - **Repeated turns** fold when a turn prints exactly what the previous one
   printed.
 - **Cheats** are a table in `cheats.ts`, reached from the Pause menu's
-  Cheats, and print to the message area.
+  Cheats, and print to the message area. Four are session toggles
+  (`World.cheats`, adapted from py-exodus's F10 menu): No fights, No
+  hurt, Full magic and Supplies, enforced at choke points — `World.hurt`
+  and `World.poison` for damage, `World.spendSupply` and `eatFromPool`
+  for supplies, the encounter guards in `monsters.ts`/`dungeon.ts`/
+  `combat.ts` for fights, and `payForSpell` for mana. They are in
+  neither the saved settings nor a kept Quick fight's committed fields;
+  `assertNoCheats` refuses a fuzz or batch run with any of them on.
+  Save at a death is the related per-game setting: `World.hurt` reports
+  each death to `onMemberDeath`, which the page saves — never at a wipe.
 
 ## The desktop app
 
@@ -267,6 +284,20 @@ src/game/   pure game logic, no DOM, unit tested
   context.ts      which commands fit the surroundings (controller menu order)
   combat.ts       tactical combat
   autocombat.ts   the auto-combat planner (returns the keys to press)
+  navigate.ts     NPC-aware 2D navigation for the pilot bot and a future autoplay driver:
+                  fixed townsfolk routed around, wanderers' next squares penalized, sidestep when boxed in
+  autojourney.ts  Level-2 autoplay driver: journeys on the surface/towns (navigate.ts + the game's own
+                  move/endTurn), entering places, transport by frigate and the whirlpool, and the town
+                  routine (sell spares, healer, guild, grocer, auto-upgrade, Lord British) through a
+                  policy IO. Start/stop is the session flag World.autoJourney, honoured between turns:
+                  the Pause menu picks a destination, Game.run drives while it is on, and any manual
+                  keypress takes over again (main.ts)
+  autodungeon.ts  the dungeon driver: the real runDungeon loop under a policy IO, breadth-first over
+                  (x, y, level, heading) in full-map mode — chests looted, marks branded (all members
+                  with markAll), ladders climbed out
+  autoplay.ts     the milestone planner (kings → exotics → Ambrosia cards/shrines → remaining marks →
+                  the serpent → INSERT in Exodus' castle), re-preparing in town between legs; resumable
+                  from live party state, stoppable between legs like the journey driver
   spells.ts       Cast and the spell effects
   dungeon.ts      the dungeon loop and what is visible in first person
   death.ts        party wipe and resurrection

@@ -26,6 +26,8 @@ import { runDungeon } from './dungeon.ts';
 import { checkAllDead } from './death.ts';
 import { MapId } from '../data/resources.ts';
 import { inPlayNotice, wrapWords, type UpdateHook } from './updateOffer.ts';
+import { journeyToPlace, townRoutine } from './autojourney.ts';
+import { runAutoplay } from './autoplay.ts';
 
 /** How long the game waits for a key before passing the turn automatically (the original: ~5 seconds). */
 export const IDLE_PASS_MS = 5000;
@@ -121,6 +123,14 @@ export class Game {
         update.told();
         io.print(`\n${wrapWords(said, 16).join('\n')}\n`);
       }
+      // Auto-journey (autojourney.ts): while it is on, the driver takes the
+      // turn instead of waiting for a key. Any manual keypress clears the
+      // flag (main.ts), so the driver stops at the next turn boundary and
+      // that key is then read here as an ordinary manual command.
+      if (world.autoJourney && !world.combat && world.party.location !== Location.Dungeon) {
+        await this.runAutoJourney();
+        continue;
+      }
       io.prompt();
 
       const key = await this.waitForCommand();
@@ -145,6 +155,74 @@ export class Game {
       await endTurn(world, io, this.hooks);
       const wanted = this.locationMusic();
       if (world.music !== wanted && world.party.location !== Location.Combat) this.setMusic(wanted);
+    }
+  }
+
+  /** Ends an auto-journey (autojourney.ts): flag off, destination cleared, one line in the message area. */
+  private autoJourneyDone(message: string): void {
+    const { world, io } = this;
+    world.autoJourney = false;
+    world.autoJourneyDestination = null;
+    world.onAutoJourneyChange?.();
+    io.print(`\n${wrapWords(message, 16).join('\n')}\n`);
+    io.updateStats(true);
+    io.redrawMap();
+  }
+
+  /**
+   * One auto-journey task, run from the loop while `world.autoJourney` is on (the Pause menu's
+   * Auto journey entry sets the flag and the destination): the town routine here, or travel to the
+   * chosen place and — in a town or castle — the routine there. A manual takeover
+   * (main.ts clears the flag on any keypress) stops it at the next turn boundary. Always ends with
+   * the flag off; manual play resumes at the next loop iteration.
+   */
+  private async runAutoJourney(): Promise<void> {
+    const { world, io } = this;
+    const stop = () => !world.autoJourney;
+    const paceMs = 160;
+    try {
+      const dest = world.autoJourneyDestination;
+      if (dest === '__autoplay__') {
+        const r = await runAutoplay(world, io, this.hooks, { shouldStop: stop, paceMs });
+        this.autoJourneyDone(
+          r.outcome === 'won'
+            ? 'Auto journey: Exodus has fallen!'
+            : r.outcome === 'stopped'
+              ? 'Auto journey stopped.'
+              : `Auto journey: ${r.outcome}.`,
+        );
+        return;
+      }
+      if (dest === '__town__' || (!dest && world.inTownOrCastle)) {
+        const r = await townRoutine(world, io, this.hooks, { shouldStop: stop, paceMs });
+        this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : 'Town routine done.');
+        return;
+      }
+      if (!dest) {
+        world.autoJourney = false;
+        world.onAutoJourneyChange?.();
+        return;
+      }
+      const out = await journeyToPlace(world, io, dest, this.hooks, { shouldStop: stop, paceMs });
+      if (out.result === 'stopped') {
+        // Taken over manually: the flag is already off; say nothing, the player's key is next.
+        world.autoJourneyDestination = null;
+        world.onAutoJourneyChange?.();
+        return;
+      }
+      if (out.result !== 'arrived') {
+        this.autoJourneyDone(`Auto journey: could not reach ${dest}.`);
+        return;
+      }
+      if (out.entered === 'town' || out.entered === 'castle') {
+        const r = await townRoutine(world, io, this.hooks, { shouldStop: stop, paceMs });
+        this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : `Auto journey done at ${out.place?.name ?? dest}.`);
+        return;
+      }
+      this.autoJourneyDone('Auto journey: driving there comes later.');
+    } catch {
+      // A driver failure must never take the game loop with it.
+      if (world.autoJourney) this.autoJourneyDone('Auto journey stopped.');
     }
   }
 

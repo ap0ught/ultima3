@@ -13,6 +13,8 @@ import { KEYBOARDS, learnLayout, type KeyboardLayout, type LayoutSource } from '
 import { loadResources } from './data/resources.ts';
 import { World, RULES, STARVATION_MODES, TIMER_MODES, type Rules, type Starvation, type Timer } from './game/world.ts';
 import { Game } from './game/game.ts';
+import { navBlockers, navFirstStep, navPath, navStepAside, isMovableNpc } from './game/navigate.ts';
+import { takeOverAutoJourney, placeSquare, journeyPlaces } from './game/autojourney.ts';
 import { localSave, exportGame, parseExport, restoreExported, SAVE_KEY } from './game/save.ts';
 import { registerSW } from 'virtual:pwa-register';
 import type { Transfer } from './game/menu.ts';
@@ -313,7 +315,12 @@ async function start(): Promise<void> {
     sounds.unlock();
     music.unlock();
   };
-  keyboard.onInput = unlockAudio;
+  keyboard.onInput = () => {
+    unlockAudio();
+    // Manual takeover (autojourney.ts takeOverAutoJourney): any keypress
+    // while auto-journey is driving stops it at the next turn boundary.
+    takeOverAutoJourney(world);
+  };
   window.addEventListener('pointerdown', unlockAudio);
   // The apps may start it with no press: the attract sequence has its music from its first moment. A browser tab waits.
   if (location.protocol === 'app:' || plugins?.Quit) unlockAudio();
@@ -380,7 +387,13 @@ async function start(): Promise<void> {
   world.onRulesChange = remember;
   screen.onModeChange = remember;
   world.onAutoCombatChange = remember;
+  world.onAutoJourneyChange = remember;
   world.onTipGiven = remember;
+  // Save at a death: a member's death saves the game as it stands (main.ts is
+  // the page that can write it; ?peek saves nothing, as everywhere).
+  world.onMemberDeath = () => {
+    if (!peek) localSave.write(world);
+  };
 
   // The virtual controller: a tap shows it, its close button (or a physical key or gamepad press) hides it.
   const pad = new TouchPad({
@@ -419,7 +432,14 @@ async function start(): Promise<void> {
   const game = new Game(world, screen, { save: (w) => localSave.write(w), load: (w) => localSave.read(w, false), update });
   screen.update = update; // the Pause menu's Update line
   // Debug hook: lets the console (and the browser tests) inspect and poke the game.
-  (window as unknown as { u3: unknown }).u3 = { world, screen, game, keyboard, update };
+  (window as unknown as { u3: unknown }).u3 = {
+    world,
+    screen,
+    game,
+    keyboard,
+    update,
+    navigate: { navPath, navFirstStep, navStepAside, navBlockers, isMovableNpc, placeSquare, journeyPlaces },
+  };
   // Export and import: the save, with the map in it, as text, through the clipboard or a file.
   const transfer: Transfer = {
     export: () => (world.party.formed ? exportGame(world) : null),

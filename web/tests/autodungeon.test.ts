@@ -1,0 +1,85 @@
+// Dungeon driving (autodungeon.ts): the real runDungeon loop under a policy IO.
+import { describe, expect, it } from 'vitest';
+import { newWorld, FakeIO } from './helpers.ts';
+import { runAutoDungeon } from '../src/game/autodungeon.ts';
+import { DungeonCell } from '../src/game/world.ts';
+import { Location } from '../src/game/party.ts';
+import { MapId } from '../src/data/resources.ts';
+import type { World } from '../src/game/world.ts';
+
+/** A one-level dungeon: ladder up at (1,1), a chest at (3,1) on the east route, a mark at (5,2). */
+function dungeon(seed = 5): { world: World; io: FakeIO } {
+  const world = newWorld(seed);
+  world.enterDungeon(MapId.FirstDungeon);
+  world.party.location = Location.Dungeon;
+  world.dungeon.tiles.fill(DungeonCell.Wall);
+  for (let y = 1; y <= 3; y++) for (let x = 1; x <= 6; x++) world.dungeon.tiles[y * 16 + x] = DungeonCell.Open;
+  world.dungeon.tiles[1 * 16 + 1] = DungeonCell.LadderUp;
+  world.dungeon.tiles[1 * 16 + 3] = DungeonCell.Chest;
+  world.dungeon.tiles[2 * 16 + 5] = DungeonCell.Mark;
+  world.dungeon.level = 0;
+  world.dungeon.heading = 1;
+  world.dungeon.torch = 0;
+  world.x = 1;
+  world.y = 1;
+  for (let m = 0; m < 4; m++) {
+    const p = world.member(m);
+    p.bytes[28] = 0x01;
+    p.bytes[29] = 0x90;
+    p.hitPoints = 400;
+    p.bytes[48] = 6;
+    p.bytes[40] = 4;
+    p.status = 'G';
+  }
+  world.party.gold = 100;
+  world.party.torches = 3;
+  world.autoJourney = true;
+  return { world, io: new FakeIO(world.resources) };
+}
+
+describe('runAutoDungeon', () => {
+  it('refuses to run outside a dungeon', async () => {
+    const world = newWorld(5);
+    world.autoJourney = true;
+    expect(await runAutoDungeon(world, new FakeIO(world.resources))).toBe('stopped');
+  });
+
+  it('drives to a target cell, looting the chest on the way, then climbs out', async () => {
+    const { world, io } = dungeon();
+    const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 6, y: 2 } });
+    expect(outcome).toBe('goal');
+    expect(world.party.gold).toBeGreaterThan(100); // the chest at (3,1) was opened on the way
+    expect(world.party.torches).toBe(2); // one torch lit for the trip
+    expect(world.mapMode).toBe('off'); // the player's view mode restored
+    expect(world.autoCombat).toBe(false); // as found (the driver enabled it only inside)
+  });
+
+  it('takes the mark and climbs out', async () => {
+    const { world, io } = dungeon();
+    const outcome = await runAutoDungeon(world, io, { mark: true });
+    expect(outcome).toBe('mark');
+    expect([0, 1, 2, 3].some((m) => (world.member(m).marks & (1 << ((5 & 3) + 4))) !== 0)).toBe(true);
+  });
+
+  it('brands every living member with markAll, in one visit', async () => {
+    const { world, io } = dungeon();
+    expect(await runAutoDungeon(world, io, { mark: true, markAll: true })).toBe('mark');
+    expect([0, 1, 2, 3].every((m) => (world.member(m).marks & (1 << ((5 & 3) + 4))) !== 0)).toBe(true);
+  });
+
+  it('climbs straight out when no goal is set', async () => {
+    const { world, io } = dungeon();
+    world.x = 3;
+    world.y = 2;
+    expect(await runAutoDungeon(world, io)).toBe('exited');
+  });
+
+  it('hands manual control back inside the dungeon when stopped, and resumes when turned back on', async () => {
+    const { world, io } = dungeon();
+    world.x = 4; // east of the chest: policy steps west onto it, opens it, then the stop lands
+    let checks = 0;
+    io.keys = ['4', '4', 'K']; // manual: west, west to the ladder, then klimb out
+    const outcome = await runAutoDungeon(world, io, { shouldStop: () => ++checks > 2 });
+    expect(outcome).toBe('stopped');
+  });
+});

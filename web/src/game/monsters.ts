@@ -231,7 +231,7 @@ export async function moveMonsters(world: World, io: GameIO, hooks: MonsterHooks
 
     // Follow and Attack both head toward the party.
     const step = getMonsterDirection(world, i);
-    if (behaviour === Behaviour.Attack && step.xs === world.x && step.ys === world.y) {
+    if (!world.cheats.noFight && behaviour === Behaviour.Attack && step.xs === world.x && step.ys === world.y) {
       await hooks.attack(i);
       return; // combat ends the monsters' turn
     }

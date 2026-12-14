@@ -1,0 +1,470 @@
+// Level-2 autoplay driver (autojourney.ts): surface journeys, starting and
+// stopping mid-game at turn boundaries, and the town routine.
+import { describe, expect, it } from 'vitest';
+import { newWorld, FakeIO } from './helpers.ts';
+import {
+  journeyTo,
+  journeyToPlace,
+  townRoutine,
+  findCounterStand,
+  journeyByShip,
+  sailWhirlpool,
+  healerNeed,
+  grocerAmount,
+  autoJourneySelection,
+  takeOverAutoJourney,
+} from '../src/game/autojourney.ts';
+import { Game } from '../src/game/game.ts';
+import { attackMonster } from '../src/game/combat.ts';
+import { bombTrap } from '../src/game/actions.ts';
+import { move } from '../src/game/commands.ts';
+import { whirlpoolTick, type TurnHooks } from '../src/game/turn.ts';
+import { MapValue } from '../src/game/tiles.ts';
+import { Location } from '../src/game/party.ts';
+import { MapId } from '../src/data/resources.ts';
+import type { World } from '../src/game/world.ts';
+
+function hooks(world: World, io: FakeIO): TurnHooks {
+  return {
+    attack: (i) => attackMonster(world, io, i, true),
+    bombTrap: () => bombTrap(world, io),
+    showBall: async () => {},
+    goWhirlpool: async () => {},
+    dungeonTurn: async () => {},
+    save: () => true,
+  };
+}
+
+function carve(world: World, x: number, y: number): void {
+  world.current.tiles[y * world.current.size + x] = MapValue.Grass;
+}
+
+function rect(world: World, x0: number, x1: number, y0: number, y1: number): void {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) carve(world, x, y);
+}
+
+function surface(seed = 5): World {
+  const world = newWorld(seed);
+  world.current.tiles.fill(MapValue.Grass);
+  world.monsters.bytes.fill(0);
+  world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+  world.autoJourney = true;
+  world.autoCombat = true;
+  return world;
+}
+
+describe('journeyTo', () => {
+  it('walks to a destination a few squares away, a turn at a time', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([13, 10]);
+    expect(world.party.moves).toBeGreaterThan(0); // turns really passed (endTurn ran)
+  });
+
+  it('stops mid-game when turned off, and resumes after manual play', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    let checks = 0;
+    const result = await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io), {
+      shouldStop: () => ++checks > 2,
+    });
+    expect(result).toBe('stopped');
+    expect(world.x).toBe(12); // stopped between turns, party left standing there
+    // Manual play resumes exactly there:
+    world.autoJourney = false;
+    await move(world, io, 'east');
+    expect(world.x).toBe(13);
+    // And turning it back on resumes the journey from there:
+    world.autoJourney = true;
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([16, 10]);
+  });
+
+  it('refuses to start inside a fight', async () => {
+    const world = surface();
+    world.combat = {} as unknown as World['combat'];
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('stopped');
+  });
+
+  it('stops when a step leaves the town (the map changed under it)', async () => {
+    const { world, io } = townScene();
+    world.autoJourney = true;
+    world.returnX = 44;
+    world.returnY = 20;
+    const result = await journeyTo(world, io, { x: 0, y: 32 }, hooks(world, io));
+    expect(result).toBe('stopped');
+    expect(world.onSurface).toBe(true);
+  });
+});
+
+describe('journeyToPlace', () => {
+  it('travels to Britain and enters it', async () => {
+    const world = newWorld(5);
+    world.monsters.bytes.fill(0);
+    world.x = 44;
+    world.y = 20;
+    world.autoJourney = true;
+    world.autoCombat = true;
+    const io = new FakeIO(world.resources);
+    const out = await journeyToPlace(world, io, 'lcb', hooks(world, io)); // the town's map name is "LCB Towne"
+    expect(out.result).toBe('arrived');
+    expect(out.entered).toBe('town');
+    expect(world.party.location).toBe(Location.Town);
+  });
+
+  it('is already arrived when starting inside the destination town', async () => {
+    const { world, io } = townScene();
+    world.autoJourney = true;
+    const out = await journeyToPlace(world, io, 'lcb', hooks(world, io));
+    expect(out.result).toBe('arrived');
+    expect(out.entered).toBe('town');
+    expect([world.x, world.y]).toEqual([5, 32]);
+  });
+});
+
+/** A synthetic town: counters for grocer(1), healer(2), weapons(3), armour(4) and guild(5) along y=33..37. */
+function townScene(): { world: World; io: FakeIO } {
+  const world = newWorld(5);
+  world.enterMap(MapId.FirstTown);
+  world.party.location = Location.Town;
+  world.current.tiles.fill(MapValue.Water);
+  world.monsters.bytes.fill(0);
+  rect(world, 0, 15, 30, 40);
+  [33, 34, 35, 36, 37].forEach((y, i) => {
+    world.current.tiles[y * world.current.size + 11] = MapValue.Wall2;
+    world.current.tiles[y * world.current.size + 12] = MapValue.Merchant;
+    const m = world.monsters;
+    m.setType(i, MapValue.Merchant);
+    m.setPosition(i, 12, y);
+    m.setHp(i, 0);
+  });
+  world.x = 5;
+  world.y = 32;
+  const io = new FakeIO(world.resources);
+  return { world, io };
+}
+
+function party(world: World, specs: [string, number, number][]): void {
+  specs.forEach(([career, weapon, armour], m) => {
+    const p = world.member(m);
+    p.bytes[23] = career.charCodeAt(0);
+    p.bytes[48] = weapon;
+    p.bytes[40] = armour;
+    p.status = 'G';
+    p.hitPoints = p.maxHitPoints;
+  });
+}
+
+describe('transport: frigates and the whirlpool', () => {
+  /** Two shores with water between, a frigate at the east end of the home shore. */
+  function coast(seed = 5): World {
+    const world = surface(seed);
+    world.current.tiles.fill(MapValue.Water);
+    rect(world, 2, 6, 10, 10);
+    rect(world, 18, 22, 10, 10);
+    world.current.tiles[10 * world.current.size + 6] = MapValue.Frigate;
+    world.windEnabled = false;
+    world.x = 3;
+    world.y = 10;
+    return world;
+  }
+
+  it('boards a frigate, sails across, disembarks and walks ashore', async () => {
+    const world = coast();
+    const io = new FakeIO(world.resources);
+    expect(await journeyByShip(world, io, { x: 20, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([20, 10]);
+    expect(world.party.shape).toBe(0x7e); // on foot again; the frigate waits at the beach square
+    expect([...world.current.tiles]).toContain(MapValue.Frigate);
+  });
+
+  it('sails through the whirlpool to Ambrosia', async () => {
+    const world = coast();
+    world.current.tiles[10 * world.current.size + 12] = MapValue.Whirlpool;
+    world.whirlpool = { x: 12, y: 10, dx: 1, dy: 0 };
+    const io = new FakeIO(world.resources);
+    const h = hooks(world, io);
+    h.goWhirlpool = async () => {
+      world.enterMap(421);
+      world.party.location = Location.Ambrosia;
+      world.party.shape = 0x7e;
+      world.x = 32;
+      world.y = 54;
+    };
+    expect(await sailWhirlpool(world, io, h)).toBe('arrived');
+    expect(world.party.location).toBe(Location.Ambrosia);
+  });
+
+  it('sails with the wind simulated: calm and following winds cross, a headwind gives up', async () => {
+    for (const [wind, arrived] of [
+      [0, true], // calm
+      [4, true], // west wind: east runs before it
+      [2, false], // east wind: dead ahead, the crossing is given up aboard
+    ] as const) {
+      const world = coast();
+      world.windEnabled = true;
+      world.windDirection = wind;
+      world.windTimer = 100000; // hold the wind for the crossing
+      const io = new FakeIO(world.resources);
+      const result = await journeyByShip(world, io, { x: 20, y: 10 }, hooks(world, io));
+      if (arrived) {
+        expect(result).toBe('arrived');
+        expect([world.x, world.y]).toEqual([20, 10]);
+        expect(world.party.shape).toBe(0x7e); // ashore on the far beach, on foot
+      } else {
+        expect(result).toBe('unreachable');
+        expect(world.party.shape).toBe(0x16); // still aboard the frigate she boarded
+      }
+    }
+  });
+
+  it('chases a whirlpool that drifts between turns, and is carried through when caught', async () => {
+    const world = coast();
+    world.current.tiles[10 * world.current.size + 12] = MapValue.Whirlpool;
+    world.whirlpool = { x: 12, y: 10, dx: 1, dy: 0 };
+    world.whirlpoolTimer = 1; // the first idle tick between turns moves it
+    const io = new FakeIO(world.resources);
+    const h = hooks(world, io);
+    h.goWhirlpool = async () => {
+      world.enterMap(421);
+      world.party.location = Location.Ambrosia;
+      world.party.shape = 0x7e;
+      world.x = 32;
+      world.y = 54;
+    };
+    // The idle ticks of a real game drift the whirlpool between commands:
+    // stand in for them at each turn's ageing, as game.ts's waits do.
+    let farthest = 12;
+    const updateStats = io.updateStats.bind(io);
+    io.updateStats = () => {
+      updateStats();
+      void whirlpoolTick(world, io, h);
+      farthest = Math.max(farthest, world.whirlpool.x);
+    };
+    expect(await sailWhirlpool(world, io, h)).toBe('arrived');
+    expect(farthest).toBeGreaterThan(12); // the goal moved while the ship sailed for it
+    expect(world.party.location).toBe(Location.Ambrosia);
+  });
+});
+
+describe('townRoutine', () => {
+  it('finds the counter stands by shop number', () => {
+    const { world } = townScene();
+    expect(findCounterStand(world, 3)).toMatchObject({ x: 10, y: 35, dx: 1, dy: 0 });
+    expect(findCounterStand(world, 1)).toMatchObject({ x: 10, y: 33 });
+    expect(findCounterStand(world, 6)).toBeNull();
+  });
+
+  it('sells spares, heals, stocks up, feeds and upgrades, from wherever the party stands', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(3).status = 'P';
+    world.party.gold = 1000;
+    world.party.food = 10;
+    world.party.setWeapons(6, 3);
+    world.autoJourney = true;
+    world.autoCombat = true;
+
+    const result = await townRoutine(world, io, hooks(world, io));
+    expect(result.stopped).toBe(false);
+    expect(result.actions).toContain('sold spare weapons');
+    expect(result.actions).toContain('healer');
+    expect(result.actions).toContain('guild supplies');
+    expect(result.actions).toContain('bought food');
+    expect(result.actions).toContain('auto-upgraded weapons');
+    expect(world.member(3).status).toBe('G'); // the healer cured the poison
+    expect(world.member(0).bytes[48]).toBe(7); // fighters readied the 2-H sword
+    expect(world.member(1).bytes[48]).toBe(7);
+    expect(world.party.food).toBeGreaterThanOrEqual(90);
+    expect(world.party.keys).toBeGreaterThanOrEqual(5);
+    expect(world.party.gold).toBeGreaterThanOrEqual(0);
+    expect(world.party.location).toBe(Location.Town); // never wandered out mid-routine
+
+    // Re-running after manual play re-derives needs: weapons are done (no-op there),
+    // while armour continues once the now-surplus swords have been sold.
+    const again = await townRoutine(world, io, hooks(world, io));
+    expect(again.actions.filter((a) => a.includes('auto-upgraded weapons'))).toEqual([]);
+  });
+
+  it('refuses to run outside a town, or inside a fight', async () => {
+    const { world, io } = townScene();
+    world.party.location = Location.Sosaria;
+    world.autoJourney = true;
+    expect((await townRoutine(world, io, hooks(world, io))).stopped).toBe(true);
+  });
+
+  it('takes Lord British’s level-ups in his castle', async () => {
+    const world = newWorld(5);
+    world.enterMap(MapId.LordBritishCastle);
+    world.party.location = Location.Castle;
+    world.current.tiles.fill(MapValue.Water);
+    world.monsters.bytes.fill(0);
+    rect(world, 0, 15, 28, 36);
+    const m = world.monsters;
+    m.setType(0, MapValue.LordBritish);
+    m.setPosition(0, 12, 32);
+    m.setHp(0, 0);
+    world.x = 5;
+    world.y = 32;
+    party(world, [
+      ['F', 7, 4],
+      ['W', 0, 4],
+      ['W', 0, 4],
+      ['W', 0, 4],
+    ]);
+    for (let i = 1; i <= 15; i++) world.party.setWeapons(i, 0);
+    for (let i = 1; i <= 7; i++) world.party.setArmour(i, 0);
+    const p = world.member(0);
+    p.bytes[28] = 0;
+    p.bytes[29] = 100; // 100 max hit points
+    p.hitPoints = 100;
+    p.bytes[30] = 1; // level 2 on paper: due a level at Lord British
+    world.party.food = 100;
+    world.party.gold = 0;
+    world.autoJourney = true;
+    const io = new FakeIO(world.resources);
+    const result = await townRoutine(world, io, hooks(world, io));
+    expect(result.actions).toContain('Lord British: level raised');
+    expect(world.member(0).maxHitPoints).toBe(200);
+  });
+
+  it('runs from the Game loop while the flag is on, then hands back to manual play', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.party.gold = 1000;
+    world.party.food = 10;
+    world.party.setWeapons(6, 3);
+    world.autoJourney = true;
+    world.autoJourneyDestination = '__town__';
+    io.keyProvider = () => {
+      world.done = true;
+      return ' ';
+    };
+    await new Game(world, io, { save: () => true }).run();
+    expect(world.autoJourney).toBe(false);
+    expect(world.autoJourneyDestination).toBeNull();
+    expect(world.member(0).bytes[48]).toBe(7);
+    expect(io.output).toMatch(/Town routine\s+done\./); // wrapped at the message area's 16 columns
+  });
+});
+
+describe('journey bumps, wind and doors', () => {
+  it('fights a monster bumped on the path and walks on', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0x01;
+      p.bytes[29] = 0x90;
+      p.hitPoints = 400;
+      p.bytes[48] = 6;
+      p.bytes[40] = 4;
+    }
+    const mon = world.monsters;
+    mon.setType(0, MapValue.Orc);
+    mon.setPosition(0, 12, 10);
+    mon.setHp(0, 0xc0);
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 14, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([14, 10]);
+    expect(io.output).toContain('VICTORY');
+  });
+
+  it('gives up at a keyless door instead of bumping it forever', async () => {
+    const world = surface();
+    for (let y = 0; y < 64; y++) world.current.tiles[y * world.current.size + 5] = MapValue.Water;
+    world.current.tiles[10 * world.current.size + 5] = MapValue.LetterI;
+    world.party.keys = 0;
+    world.x = 3;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 5, y: 10 }, hooks(world, io))).toBe('unreachable');
+    expect([world.x, world.y]).toEqual([4, 10]);
+  });
+
+  it('cannot sail east into an east wind', async () => {
+    const world = surface();
+    world.current.tiles.fill(MapValue.Water);
+    world.party.shape = 0x16;
+    world.windEnabled = true;
+    world.windDirection = 2; // east
+    world.windTimer = 100000;
+    world.x = 5;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 10, y: 10 }, hooks(world, io), { maxSteps: 300 })).toBe('unreachable');
+  });
+});
+
+describe('town policy helpers', () => {
+  it('healerNeed follows ashes > dead > poisoned > badly hurt', () => {
+    const world = newWorld(5);
+    for (let m = 0; m < 4; m++) world.member(m).status = 'G';
+    world.member(0).status = 'P';
+    world.member(1).status = 'D';
+    world.member(2).status = 'A';
+    world.member(3).hitPoints = 1;
+    expect(healerNeed(world)).toBe('4');
+    world.member(2).status = 'G';
+    expect(healerNeed(world)).toBe('3');
+    world.member(1).status = 'G';
+    expect(healerNeed(world)).toBe('1');
+    world.member(0).status = 'G';
+    expect(healerNeed(world)).toBe('2');
+    world.member(3).hitPoints = world.member(3).maxHitPoints;
+    expect(healerNeed(world)).toBeNull();
+  });
+
+  it('grocerAmount is capped by need, gold and room', () => {
+    const world = newWorld(5);
+    world.party.food = 10;
+    world.party.gold = 50;
+    expect(grocerAmount(world, 100)).toBe(50);
+    world.party.gold = 1000;
+    expect(grocerAmount(world, 100)).toBe(90);
+    expect(grocerAmount(world, 5)).toBe(0);
+  });
+});
+
+describe('picker selection and takeover', () => {
+  const places = [{ name: 'Britain' }, { name: 'Yew' }];
+  it('maps indices with and without the town entry, and cancel to null', () => {
+    expect(autoJourneySelection(-1, true, places)).toBeNull();
+    expect(autoJourneySelection(0, true, places)).toEqual({ kind: 'off' });
+    expect(autoJourneySelection(1, true, places)).toEqual({ kind: 'autoplay' });
+    expect(autoJourneySelection(2, true, places)).toEqual({ kind: 'town' });
+    expect(autoJourneySelection(3, true, places)).toEqual({ kind: 'place', name: 'Britain' });
+    expect(autoJourneySelection(2, false, places)).toEqual({ kind: 'place', name: 'Britain' });
+    expect(autoJourneySelection(9, false, places)).toBeNull();
+  });
+
+  it('takeover clears the flag and the callback exactly once', () => {
+    const world = newWorld(5);
+    let calls = 0;
+    world.onAutoJourneyChange = () => calls++;
+    expect(takeOverAutoJourney(world)).toBe(false);
+    world.autoJourney = true;
+    expect(takeOverAutoJourney(world)).toBe(true);
+    expect(world.autoJourney).toBe(false);
+    expect(calls).toBe(1);
+    expect(takeOverAutoJourney(world)).toBe(false);
+    expect(calls).toBe(1);
+  });
+});

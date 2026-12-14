@@ -1,0 +1,180 @@
+// NPC-aware navigation (navigate.ts): fixed townsfolk are routed around,
+// movable ones are given danger squares and time to pass, and replanning
+// each turn (the caller's job) handles the rest.
+import { describe, expect, it } from 'vitest';
+import { newWorld } from './helpers.ts';
+import { isMovableNpc, navBlockers, navFirstStep, navPath, navStepAside } from '../src/game/navigate.ts';
+import { Behaviour } from '../src/game/monsterTable.ts';
+import { MapValue } from '../src/game/tiles.ts';
+import { Location } from '../src/game/party.ts';
+import { MapId } from '../src/data/resources.ts';
+import type { World } from '../src/game/world.ts';
+
+function town(): World {
+  const world = newWorld(5);
+  world.enterMap(MapId.FirstTown);
+  world.party.location = Location.Town;
+  world.current.tiles.fill(MapValue.Water);
+  world.monsters.bytes.fill(0);
+  return world;
+}
+
+function carve(world: World, x: number, y: number): void {
+  world.current.tiles[y * world.current.size + x] = MapValue.Grass;
+}
+
+function rect(world: World, x0: number, x1: number, y0: number, y1: number): void {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) carve(world, x, y);
+}
+
+function npc(world: World, slot: number, x: number, y: number, behaviour: number): void {
+  const m = world.monsters;
+  m.setType(slot, MapValue.Merchant);
+  m.setPosition(slot, x, y);
+  m.setHp(slot, behaviour);
+}
+
+const at = (x: number, y: number) => (px: number, py: number) => px === x && py === y;
+
+describe('navigation around townsfolk', () => {
+  it('routes around a stationary townsman in a corridor', () => {
+    const world = town();
+    rect(world, 0, 10, 5, 5);
+    rect(world, 0, 10, 4, 4);
+    npc(world, 0, 5, 5, Behaviour.Stationary);
+    world.x = 0;
+    world.y = 5;
+    const path = navPath(world, at(10, 5))!;
+    expect(path).not.toBeNull();
+    expect(path.some((p) => p.x === 5 && p.y === 5)).toBe(false);
+    expect(path.some((p) => p.y === 4)).toBe(true);
+    expect(['east', 'north']).toContain(navFirstStep(world, at(10, 5))); // either shortest detour's first step
+  });
+
+  it('gives a wanderer a wide berth in open ground', () => {
+    const world = town();
+    rect(world, 0, 10, 2, 8);
+    npc(world, 0, 5, 5, Behaviour.Wander);
+    world.x = 0;
+    world.y = 5;
+    const { danger } = navBlockers(world);
+    const path = navPath(world, at(10, 5))!;
+    expect(path).not.toBeNull();
+    expect(path.some((p) => p.x === 5 && p.y === 5)).toBe(false);
+    expect(path.every((p) => !danger.has(`${p.x},${p.y}`))).toBe(true);
+  });
+
+  it('finds no path past a fixed blocker in a one-wide corridor, and sidesteps instead', () => {
+    const world = town();
+    rect(world, 0, 10, 5, 5);
+    carve(world, 4, 4);
+    npc(world, 0, 5, 5, Behaviour.Stationary);
+    world.x = 4;
+    world.y = 5;
+    expect(navPath(world, at(10, 5))).toBeNull();
+    expect(navStepAside(world)).toBe('north');
+  });
+
+  it('penalizes tabu squares (recently visited) instead of oscillating', () => {
+    const world = town();
+    rect(world, 0, 10, 2, 8);
+    world.x = 5;
+    world.y = 5;
+    const path = navPath(world, at(10, 5), { tabu: new Set(['6,5']) })!;
+    expect(path[0]).not.toEqual({ x: 6, y: 5 });
+    expect(navFirstStep(world, at(10, 5))).toBe('east'); // without the tabu, straight on
+  });
+
+  it('wraps on Sosaria', () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 63;
+    world.y = 10;
+    expect(navPath(world, at(1, 10))).toEqual([
+      { x: 0, y: 10 },
+      { x: 1, y: 10 },
+    ]);
+    expect(navFirstStep(world, at(1, 10))).toBe('east');
+  });
+
+  it('classifies fixed and movable creatures, ignoring things that are walked onto', () => {
+    const world = town();
+    npc(world, 0, 1, 1, Behaviour.Stationary);
+    npc(world, 1, 2, 2, Behaviour.Wander);
+    npc(world, 2, 3, 3, Behaviour.Follow);
+    const m = world.monsters;
+    m.setType(3, MapValue.Horse);
+    m.setPosition(3, 4, 4);
+    expect(isMovableNpc(world, 0)).toBe(false);
+    expect(isMovableNpc(world, 1)).toBe(true);
+    expect(isMovableNpc(world, 2)).toBe(true);
+    expect(isMovableNpc(world, 3)).toBe(false);
+    const blockers = navBlockers(world);
+    expect(blockers.fixed.has('1,1')).toBe(true);
+    expect(blockers.movable.has('2,2')).toBe(true);
+    expect(blockers.danger.has('3,3')).toBe(true); // a wanderer's next square
+
+    const surface = newWorld(5);
+    surface.monsters.bytes.fill(0);
+    surface.monsters.setType(0, MapValue.Orc);
+    surface.monsters.setPosition(0, 10, 10);
+    surface.monsters.setHp(0, 0xc0);
+    expect(isMovableNpc(surface, 0)).toBe(true);
+  });
+
+  it('can still path onto a goal square a wanderer is standing on, as a last resort', () => {
+    const world = town();
+    rect(world, 0, 10, 5, 5);
+    npc(world, 0, 10, 5, Behaviour.Wander);
+    world.x = 0;
+    world.y = 5;
+    const path = navPath(world, at(10, 5))!;
+    expect(path[path.length - 1]).toEqual({ x: 10, y: 5 });
+  });
+
+  it('sails onto a whirlpool goal square aboard a frigate', () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Water);
+    world.current.tiles[10 * world.current.size + 12] = MapValue.Whirlpool;
+    world.monsters.bytes.fill(0);
+    world.party.shape = 0x16;
+    world.x = 9;
+    world.y = 10;
+    expect(navPath(world, (x, y) => world.getXYVal(x, y) === MapValue.Whirlpool)).toEqual([
+      { x: 10, y: 10 },
+      { x: 11, y: 10 },
+      { x: 12, y: 10 },
+    ]);
+  });
+
+  it('routes around a moongate that is not the goal', () => {
+    const world = town();
+    rect(world, 0, 10, 2, 8);
+    world.current.tiles[5 * world.current.size + 5] = MapValue.MoonGate;
+    world.x = 0;
+    world.y = 5;
+    const path = navPath(world, at(10, 5))!;
+    expect(path.some((p) => p.x === 5 && p.y === 5)).toBe(false);
+  });
+
+  it('avoidEdges keeps a town route off the exit row and column', () => {
+    const world = town();
+    rect(world, 0, 10, 0, 6);
+    world.x = 10;
+    world.y = 0;
+    const path = navPath(world, at(0, 6), { avoidEdges: true })!;
+    // The start square itself is on the edge; every step after it must leave the edges at once.
+    expect(path[0].x).toBeGreaterThan(0);
+    expect(path.slice(0, -1).every((p) => p.x > 0 && p.y > 0)).toBe(true);
+    expect(path[path.length - 1]).toEqual({ x: 0, y: 6 }); // the edge goal itself is allowed
+  });
+
+  it('has nowhere to sidestep when boxed in', () => {
+    const world = town();
+    carve(world, 5, 5);
+    world.x = 5;
+    world.y = 5;
+    expect(navStepAside(world)).toBeNull();
+  });
+});

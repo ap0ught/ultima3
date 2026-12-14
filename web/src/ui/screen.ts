@@ -43,6 +43,7 @@ import { TILE_SETS, helpPages, isModern, PAGE_ROWS, PAGE_WIDTH, tileSetLabel } f
 import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../game/journal.ts';
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
+import { journeyPlaces, autoJourneySelection } from '../game/autojourney.ts';
 import { inPlayWay, updateLabel, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
 import { ROSTER_SIZE } from '../game/player.ts';
@@ -1236,6 +1237,7 @@ export class Screen implements GameIO {
       const options: MenuOption[] = [
         ...resume,
         { key: 'A', label: `Auto combat: ${onOff(w.autoCombat)}` },
+        ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -1260,6 +1262,9 @@ export class Screen implements GameIO {
         case 'A':
           w.autoCombat = !w.autoCombat;
           w.onAutoCombatChange?.();
+          break;
+        case 'J':
+          await this.chooseAutoJourney();
           break;
         case 'P':
           await this.gameplayMenu();
@@ -1412,6 +1417,7 @@ export class Screen implements GameIO {
         { key: 'X', label: `Balanced XP: ${onOff(w.balancedXp)}` },
         { key: 'H', label: `Ship help: ${onOff(w.shipHelp)}` },
         { key: 'Q', label: `Quick fights: ${onOff(w.quickFights)}` },
+        { key: 'D', label: `Save at a death: ${onOff(w.saveAtDeath)}` },
         { key: 'G', label: `Snap targets: ${onOff(w.snapTargets)}` },
         { key: 'R', label: `Timer: ${named(w.timer)}` },
         { key: 'M', label: `Max input: ${INPUT_PACE_LABELS[this.maxInput]}` },
@@ -1440,6 +1446,9 @@ export class Screen implements GameIO {
             break;
           case 'Q':
             w.quickFights = !w.quickFights;
+            break;
+          case 'D':
+            w.saveAtDeath = !w.saveAtDeath;
             break;
           case 'G':
             w.snapTargets = !w.snapTargets;
@@ -2011,10 +2020,47 @@ export class Screen implements GameIO {
     ctx.stroke();
   }
 
+  /**
+   * The Auto journey destination picker, from the Pause menu: Off, the town routine here (in a town
+   * or castle), or a named place to travel to (and run the routine there). Choosing sets the session
+   * flag the Game loop acts on; any manual keypress from then on takes over again (main.ts).
+   */
+  private async chooseAutoJourney(): Promise<void> {
+    const w = this.world;
+    const inTown = w.inTownOrCastle;
+    const places = journeyPlaces(w);
+    const options: MenuOption[] = [
+      { key: '0', label: 'Off' },
+      { key: '1', label: 'Full autoplay' },
+      ...(inTown ? [{ key: '2', label: 'Town routine here' }] : []),
+      ...places.map((p) => ({ key: `p${p.id}`, label: p.name })),
+    ];
+    const picked = await this.runMenu('Auto journey', options, 1, { row: 8, title: 'Auto journey' });
+    const sel = autoJourneySelection(picked, inTown, places);
+    if (!sel) return;
+    if (sel.kind === 'off') {
+      w.autoJourney = false;
+      w.autoJourneyDestination = null;
+    } else if (sel.kind === 'autoplay') {
+      w.autoJourneyDestination = '__autoplay__';
+      w.autoJourney = true;
+    } else if (sel.kind === 'town') {
+      w.autoJourneyDestination = '__town__';
+      w.autoJourney = true;
+    } else {
+      w.autoJourneyDestination = sel.name;
+      w.autoJourney = true;
+    }
+    w.onAutoJourneyChange?.();
+  }
+
   /** The cheat menu, from the Pause menu. Returns a confirmation line for the message area, or '' when nothing was done. */
   private async cheatMenu(): Promise<string> {
     const cheats = CHEATS.filter((c) => c.available(this.world));
-    const options: MenuOption[] = [...cheats.map((c) => ({ key: c.key, label: c.label })), { key: 'B', label: 'Back' }];
+    const options: MenuOption[] = [
+      ...cheats.map((c) => ({ key: c.key, label: typeof c.label === 'function' ? c.label(this.world) : c.label })),
+      { key: 'B', label: 'Back' },
+    ];
     // Placed on the whole screen, so the longest ("Go home (Lord British)") is not cut to the map's width.
     const picked = await this.runMenu('Cheats', options, 1, { row: 8, title: 'Cheats' });
     if (picked < 0 || picked >= cheats.length) return '';

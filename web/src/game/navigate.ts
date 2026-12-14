@@ -1,0 +1,264 @@
+/**
+ * navigate.ts
+ *
+ * NPC-aware navigation over the current 2D map (surface, Ambrosia and the
+ * towns/castles), for the pilot bot (tools/pilot/bot.js, through the
+ * window.u3 hook) and for a future autoplay driver. Dungeons are first
+ * person and out of scope here, as they are for the pilot.
+ *
+ * The problem it solves is townsfolk: they wander stochastically while you
+ * walk, so a shortest path computed once is wrong a turn later, a
+ * wanderer in the only doorway makes "no path" flicker, and stepping
+ * blindly at a moving target (or at the square a wanderer is standing on)
+ * either bumps into people or oscillates between two squares. So:
+ *
+ * - Creatures are classified fixed or movable. Stationary townsfolk
+ *   (merchants behind counters, the King) never move: hard obstacles to
+ *   route around. Wanderers, followers and (on the surface) every roaming
+ *   creature move each turn: their squares are blocked for now, and every
+ *   square one could step onto next turn is marked *danger*.
+ * - Search is Dijkstra, not breadth-first: danger squares and tabu
+ *   squares (recently visited, passed in by the caller) cost extra, so the
+ *   path prefers a clear detour over brushing past/feeding a wanderer,
+ *   and revisiting a square in an oscillation loop is discouraged without
+ *   being forbidden (a corridor may still need it).
+ * - Replan every step: callers re-ask after each turn the NPCs have moved.
+ * - No path: `navStepAside` yields to a neighbouring square outside the
+ *   danger set, letting the wanderer pass, instead of the caller merely
+ *   passing its own turn in the doorway.
+ */
+
+import type { World } from './world.ts';
+import { MapValue } from './tiles.ts';
+import { Behaviour } from './monsterTable.ts';
+import { Location } from './party.ts';
+
+export type NavDir = 'north' | 'south' | 'east' | 'west';
+
+const DIRS: { dir: NavDir; dx: number; dy: number }[] = [
+  { dir: 'north', dx: 0, dy: -1 },
+  { dir: 'south', dx: 0, dy: 1 },
+  { dir: 'east', dx: 1, dy: 0 },
+  { dir: 'west', dx: -1, dy: 0 },
+];
+
+/** Cost of stepping onto a square a movable NPC could reach next turn, and of a tabu (recently visited) square. */
+const DANGER_COST = 4;
+const TABU_COST = 4;
+/** Cost of entering a goal square someone is standing on (arriving there bumps them): a last resort, not a route. */
+const OCCUPIED_GOAL_COST = 6;
+
+const keyOf = (x: number, y: number) => `${x},${y}`;
+
+/**
+ * Whether the creature in `slot` moves on its own. Only real creatures count
+ * (map value at least Serpent, as in commands.ts move()): the table also
+ * holds horses, frigates and chests, which are walked onto like terrain.
+ * On Sosaria every roaming creature heads for the party (monsters.ts);
+ * elsewhere the behaviour bits decide (Stationary never moves).
+ */
+export function isMovableNpc(world: World, slot: number): boolean {
+  const m = world.monsters;
+  if (m.type(slot) < MapValue.Serpent) return false;
+  if (world.party.location === Location.Sosaria) return true;
+  return m.behaviour(slot) !== Behaviour.Stationary;
+}
+
+export interface NavBlockers {
+  /** Squares a fixed creature stands on: never enterable (unless the goal itself). */
+  fixed: Set<string>;
+  /** Squares a movable creature stands on right now. */
+  movable: Set<string>;
+  /** Squares a movable creature could step onto next turn (its own square and neighbours). */
+  danger: Set<string>;
+}
+
+/** Classify every creature on the current map. Squares are `"x,y"` keys, wrap-normalized on Sosaria. */
+export function navBlockers(world: World): NavBlockers {
+  const { size } = world.current;
+  const wraps = world.party.location === Location.Sosaria;
+  const norm = (v: number) => (wraps ? ((v % size) + size) % size : v);
+  const fixed = new Set<string>();
+  const movable = new Set<string>();
+  const danger = new Set<string>();
+  const m = world.monsters;
+  for (let slot = 0; slot < 32; slot++) {
+    if (m.type(slot) < MapValue.Serpent) continue;
+    const x = norm(m.x(slot));
+    const y = norm(m.y(slot));
+    if (isMovableNpc(world, slot)) {
+      movable.add(keyOf(x, y));
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = norm(x + dx);
+          const ny = norm(y + dy);
+          if (!wraps && (nx < 0 || ny < 0 || nx >= size || ny >= size)) continue;
+          danger.add(keyOf(nx, ny));
+        }
+      }
+    } else {
+      fixed.add(keyOf(x, y));
+    }
+  }
+  return { fixed, movable, danger };
+}
+
+/**
+ * May the party stand on (x, y)? The pilot's rule, which is validDir's:
+ * aboard a frigate only water; a moongate (it would whisk the party away)
+ * and a locked door only as the destination; a shrine is standable; lava,
+ * forcefields, mountains and water are not (their map values are at or
+ * past Whirlpool, or named here).
+ */
+export function terrainOpen(world: World, x: number, y: number, isGoal: boolean): boolean {
+  const v = world.getXYVal(x, y);
+  if (world.party.shape === 0x16) return v === MapValue.Water || (isGoal && v === MapValue.Whirlpool);
+  if (v === MapValue.MoonGate || v === MapValue.LetterI) return isGoal;
+  if (v === MapValue.Shrine) return true;
+  return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
+}
+
+export interface NavOptions {
+  /** Squares (``"x,y"``) visited recently: entering one costs extra, breaking oscillation loops without forbidding corridors. */
+  tabu?: ReadonlySet<string>;
+  /**
+   * Inside a town or castle, do not route through edge squares (x=0 or y=0):
+   * ending a turn there exits the town. The edge itself remains available
+   * as a goal (leaving), which is the one legitimate reason to stand there.
+   */
+  avoidEdges?: boolean;
+}
+
+/**
+ * The full path (squares after the party's, goal last) to the nearest square
+ * satisfying `goal`, by Dijkstra over the costs described at the head of
+ * this file. Empty when already there, null when no route exists on this
+ * turn's snapshot (a movable blocker may clear it next turn).
+ */
+export function navPath(world: World, goal: (x: number, y: number) => boolean, opts: NavOptions = {}): { x: number; y: number }[] | null {
+  const { size } = world.current;
+  const wraps = world.party.location === Location.Sosaria;
+  const tabu = opts.tabu ?? new Set<string>();
+  const { fixed, movable, danger } = navBlockers(world);
+  const start = { x: world.x, y: world.y };
+  if (goal(start.x, start.y)) return [];
+  const norm = (v: number) => ((v % size) + size) % size;
+
+  const dist = new Map<string, number>([[keyOf(start.x, start.y), 0]]);
+  const prev = new Map<string, string>();
+  const heap: [number, string][] = [[0, keyOf(start.x, start.y)]];
+  const push = (cost: number, k: string) => {
+    heap.push([cost, k]);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent][0] <= heap[i][0]) break;
+      [heap[parent], heap[i]] = [heap[i], heap[parent]];
+      i = parent;
+    }
+  };
+  const pop = (): [number, string] | undefined => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let smallest = i;
+        if (l < heap.length && heap[l][0] < heap[smallest][0]) smallest = l;
+        if (r < heap.length && heap[r][0] < heap[smallest][0]) smallest = r;
+        if (smallest === i) break;
+        [heap[smallest], heap[i]] = [heap[i], heap[smallest]];
+        i = smallest;
+      }
+    }
+    return top;
+  };
+
+  let found: string | null = null;
+  while (heap.length) {
+    const [cost, k] = pop()!;
+    if (cost > (dist.get(k) ?? Infinity)) continue;
+    const [x, y] = k.split(',').map(Number);
+    if ((x !== start.x || y !== start.y) && goal(x, y)) {
+      found = k;
+      break;
+    }
+    for (const { dx, dy } of DIRS) {
+      let nx = x + dx;
+      let ny = y + dy;
+      if (wraps) {
+        nx = norm(nx);
+        ny = norm(ny);
+      } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+      const nk = keyOf(nx, ny);
+      const isGoal = goal(nx, ny);
+      if (opts.avoidEdges && !isGoal && (nx === 0 || ny === 0)) continue;
+      if (!terrainOpen(world, nx, ny, isGoal)) continue;
+      if (fixed.has(nk) && !isGoal) continue;
+      if (movable.has(nk) && !isGoal) continue;
+      let step = 1;
+      if (danger.has(nk)) step += DANGER_COST;
+      if (tabu.has(nk)) step += TABU_COST;
+      if ((fixed.has(nk) || movable.has(nk)) && isGoal) step += OCCUPIED_GOAL_COST;
+      const next = cost + step;
+      if (next < (dist.get(nk) ?? Infinity)) {
+        dist.set(nk, next);
+        prev.set(nk, k);
+        push(next, nk);
+      }
+    }
+  }
+  if (!found) return null;
+  const path: { x: number; y: number }[] = [];
+  for (let k = found; k !== keyOf(start.x, start.y); ) {
+    const [x, y] = k.split(',').map(Number);
+    path.unshift({ x, y });
+    k = prev.get(k)!;
+  }
+  return path;
+}
+
+/** The first step of `navPath`, or null (already there, or no route this turn). */
+export function navFirstStep(world: World, goal: (x: number, y: number) => boolean, opts: NavOptions = {}): NavDir | null {
+  const path = navPath(world, goal, opts);
+  if (!path || !path.length) return null;
+  const dx = path[0].x - world.x;
+  const dy = path[0].y - world.y;
+  const size = world.current.size;
+  const step = (a: number, b: number) => (b - a + size * 2) % size;
+  // On a wrapping map the first square may be across the edge: read the delta the short way round.
+  const ddx = world.party.location === Location.Sosaria ? (step(world.x, path[0].x) > 1 ? -1 : step(world.x, path[0].x)) : dx;
+  const ddy = world.party.location === Location.Sosaria ? (step(world.y, path[0].y) > 1 ? -1 : step(world.y, path[0].y)) : dy;
+  return DIRS.find((d) => d.dx === ddx && d.dy === ddy)?.dir ?? null;
+}
+
+/**
+ * A sidestep: the neighbouring square that best gets out of a movable NPC's
+ * way — outside every danger square if possible, unoccupied, not tabu —
+ * for when no route exists this turn, so the wanderer blocks the doorway
+ * for one turn less. Null when no neighbour qualifies (pass instead).
+ */
+export function navStepAside(world: World, opts: NavOptions = {}): NavDir | null {
+  const { size } = world.current;
+  const wraps = world.party.location === Location.Sosaria;
+  const tabu = opts.tabu ?? new Set<string>();
+  const { fixed, movable, danger } = navBlockers(world);
+  let best: { dir: NavDir; score: number } | null = null;
+  for (const { dir, dx, dy } of DIRS) {
+    let nx = world.x + dx;
+    let ny = world.y + dy;
+    if (wraps) {
+      nx = ((nx % size) + size) % size;
+      ny = ((ny % size) + size) % size;
+    } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+    const k = keyOf(nx, ny);
+    if (opts.avoidEdges && (nx === 0 || ny === 0)) continue;
+    if (!terrainOpen(world, nx, ny, false) || fixed.has(k) || movable.has(k)) continue;
+    const score = (danger.has(k) ? 100 : 0) + (tabu.has(k) ? 10 : 0);
+    if (!best || score < best.score) best = { dir, score };
+  }
+  return best?.dir ?? null;
+}

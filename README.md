@@ -376,7 +376,13 @@ These apply whatever tile set and sound set are chosen.
 - The weapon and armour shops skip "list (Y/N)?" and go straight to Buy
   or Sell, since the Buy menu lists the wares with their prices (in
   keyboard mode too), and ask "Buy ... for ...gp? (Y/N)" before taking
-  the gold.
+  the gold. First in each list is a button (`!` on a keyboard): Auto
+  upgrade in Buy, which equips any better gear the party already owns
+  and then buys the best affordable upgrades this shop stocks — empty
+  hands first, a summary confirmed before gold moves — and Auto sell
+  spares in Sell, which sells what the bag holds over what any living
+  member would upgrade to (an Exotic holder keeps a spare bow). Both
+  are py-exodus's autoplay equipment logic, pulled out of its bot.
 - Shortcuts cast at once, with no prompts, choosing the caster with the
   most mana: "Cast (Heal)" or "Cast (Great heal)" leads the menu when
   someone is hurt; "Cast (Safe chest)" sits under Get chest on a chest;
@@ -508,7 +514,7 @@ These apply whatever tile set and sound set are chosen.
   raises a level, while it is off.
 - A game keeps its own settings with its save: the rules chosen, poison,
   starvation, the timer, Balanced XP, Ship help, Quick fights, Snap
-  targets and auto combat. Resuming or importing the game takes them up, so a Classic game
+  targets, Save at a death and auto combat. Resuming or importing the game takes them up, so a Classic game
   stays Classic on another device; "Try again from last save" keeps any
   changed since. Input, Max input, Battery saver, Keyboard, audio and the look stay
   as each device has them.
@@ -531,7 +537,33 @@ These apply whatever tile set and sound set are chosen.
   path round comrades and walls to the nearest square they can strike
   from, and a cleric heals only someone in real danger (a few of the
   monsters' heaviest blows from death), with Sanctu Mani for a big wound,
-  rather than spending a strong party's fights on Sanctu.
+  rather than spending a strong party's fights on Sanctu. Adapted from
+  py-exodus (MIT; see the LICENSE): a breadth-first step to the nearest
+  square that lines a monster up, preferring one no monster can strike
+  from; Fulgar instead of Mittar aboard ship; a stand-off aboard ship
+  against swimming creatures, keeping off their striking squares; and
+  spare-bow switching, readying a plain bow when no monster can be
+  reached and the Exotic again when one can. With Balanced XP off (the
+  Classic preset), kills and the one-shot Repel spells may be left to a
+  lagging member, and a training caster opens a fight with an area spell.
+- Auto journey, off by default (Pause): choose a place to travel to — or
+  "Town routine here" in a town — and the party walks/sails there by
+  itself (fighting with auto combat if that is on), then runs the town
+  routine there: sell spares, heal, buy supplies and food, auto-upgrade
+  equipment, and take Lord British's level-ups. It starts from wherever
+  manual play has left the party, any keypress takes over again at once,
+  and it is never saved with the game: resuming a save always starts
+  manual. "Full autoplay" in the same picker goes further: it works
+  through the milestones — the Marks in their dungeons, the exotics dug
+  up, the whirlpool to Ambrosia for the Cards and shrines, the remaining
+  Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'
+  castle — re-preparing in town between legs, and stopping cleanly
+  whenever it is turned off. (Its long-haul reliability is still being
+  tuned: expect it to need rescuing occasionally, and say so.)
+- Save at a death, off by default (Gameplay): with it on, a member's
+  death saves the game as it then stands — on Sosaria, as every save here
+  restores — so the death cannot be undone by reloading the door save. A
+  party wipe never saves, so "Try again from last save" keeps its save.
 
 #### Sound
 
@@ -579,8 +611,13 @@ These apply whatever tile set and sound set are chosen.
 - Cheats, in the Pause menu: full restore, raise every level, go home,
   exit dungeon, gold, food, gems, keys and torches, and Add word, which
   learns a word for Other early (on a controller, typed on the on-screen
-  keyboard). None of it existed in the original; it is there for testing
-  and for anyone who wants it.
+  keyboard). Four toggles sit with them, for this session only: No fights
+  (monsters never start a fight; the Attack command still does), No hurt
+  (hit points never drop and poison never lands; turning it on cures
+  poison), Full magic (mana never drops), and Supplies (gems, keys,
+  powders, torches and food are never spent). None of it existed in the
+  original; it is there for testing and for anyone who wants it, and the
+  toggles are never saved with the game.
 
 #### Bug fixes
 

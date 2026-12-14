@@ -70,6 +70,7 @@ export async function cast(world: World, io: GameIO, member?: number): Promise<b
       return false;
     }
   }
+  if (world.cheats.fullMp) world.member(member).mana = 99; // FULL MP: topped up before the spell lists are built
   const books = spellBooks(world, member);
   let spell = NOT_A_MAGE;
   if (books.wizard && books.cleric) spell = await chooseEither(world, io, member);
@@ -372,6 +373,7 @@ async function chooseWizard(world: World, io: GameIO, member: number): Promise<n
 /** The first half of `ProcessMagic()`: pay for the spell and announce it. False (with "MP too low") when the caster cannot. */
 function payForSpell(world: World, io: GameIO, member: number, spell: number): boolean {
   const p = world.member(member);
+  if (world.cheats.fullMp) p.mana = 99; // FULL MP: mana never drops below a cast's cost
   const cost = spellCost(spell);
   if (cost > p.mana) {
     io.printMessage(Msg.MpTooLow);
@@ -424,7 +426,7 @@ export function healPlan(world: World): HealPlan | null {
     .sort((a, b) => world.member(b).mana - world.member(a).mana);
   const order = gap(target) > HEAL_TYPICAL ? [GREAT_HEAL, HEAL] : [HEAL, GREAT_HEAL];
   for (const spell of order) {
-    const caster = casters.find((m) => world.member(m).mana >= spellCost(spell));
+    const caster = casters.find((m) => world.manaOf(m) >= spellCost(spell));
     if (caster !== undefined) return { caster, spell, target };
   }
   return null;
@@ -454,7 +456,7 @@ export function safeChestCaster(world: World): number | null {
   const careers = String.fromCharCode(...world.resources.misc.careerTable);
   const casters = [0, 1, 2, 3]
     .filter((m) => world.memberAlive(m) && CLERIC_CASTERS.includes(careers.indexOf(world.member(m).classLetter)))
-    .filter((m) => world.member(m).mana >= spellCost(SAFE_CHEST))
+    .filter((m) => world.manaOf(m) >= spellCost(SAFE_CHEST))
     .sort((a, b) => world.member(b).mana - world.member(a).mana);
   return casters.length ? casters[0] : null;
 }
@@ -486,7 +488,7 @@ export function lightPlan(world: World): LightPlan | null {
   const careers = String.fromCharCode(...world.resources.misc.careerTable);
   const living = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
   const canCast = (m: number, spell: number) =>
-    hasBookFor(careers.indexOf(world.member(m).classLetter), spell) && world.member(m).mana >= spellCost(spell);
+    hasBookFor(careers.indexOf(world.member(m).classLetter), spell) && world.manaOf(m) >= spellCost(spell);
   for (const tier of [LIGHT_SPELLS.slice(0, 2), LIGHT_SPELLS.slice(2)]) {
     // Each member casts the tier's cheaper spell they have the book for.
     const able = living.map((m) => ({ m, spell: tier.find((spell) => canCast(m, spell)) })).filter((c) => c.spell !== undefined);

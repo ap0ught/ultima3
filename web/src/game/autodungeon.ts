@@ -1,0 +1,221 @@
+/**
+ * autodungeon.ts
+ *
+ * Level-2B autoplay: driving a dungeon in first person. Rather than
+ * reimplementing the dungeon loop, this drives the real `runDungeon()`
+ * through a policy GameIO (the same trick townRoutine uses for shops):
+ * the policy's `waitCommand` answers each dungeon prompt from a
+ * breadth-first search over (x, y, level, heading) — compass steps in
+ * full-map mode, ladder up/down — while every other prompt delegates to
+ * the real IO (combat runs on auto-combat's queued keys, chests are opened
+ * by the nimblest member, the red-hot rod brands an unmarked member,
+ * fountains are declined). The map is read whole (the level layouts are
+ * known data, as py-exodus's dungeon navigation also uses them); torches
+ * are lit when dark and supplies last.
+ *
+ * Start/stop follows autojourney.ts: `world.autoJourney` (and an optional
+ * `shouldStop`) is honoured between turns. Turning it off hands manual
+ * control back inside the dungeon (the next prompt is the player's, via
+ * the Pause menu the stop surfaces); turning it back on resumes driving.
+ * A run ends by climbing out — at a target or a taken mark the driver
+ * heads for the ladders and exits, leaving the party on the surface side
+ * of the door for the caller to place (game.ts return-to-surface flow).
+ */
+
+import type { World } from './world.ts';
+import { DungeonCell } from './world.ts';
+import { type GameIO, Key, type MenuOption } from './io.ts';
+import { runDungeon } from './dungeon.ts';
+import { Location } from './party.ts';
+
+export type AutoDungeonOutcome = 'goal' | 'mark' | 'exited' | 'unreachable' | 'stopped' | 'dead';
+
+export interface AutoDungeonOptions {
+  /** Stop (by climbing out) once the party stands here. */
+  target?: { level: number; x: number; y: number };
+  /** Stop (by climbing out) once a mark has been taken. */
+  mark?: boolean;
+  /** With `mark`: stay on the mark branding each living member in turn, until every one bears it. */
+  markAll?: boolean;
+  shouldStop?: () => boolean;
+  paceMs?: number;
+}
+
+const HEAD_X = [0, 1, 0, -1];
+const HEAD_Y = [-1, 0, 1, 0];
+/** Full-map compass keys by heading (dungeon.ts dispatch in mapMode 'full'). */
+const COMPASS_KEYS = ['8', '6', '2', '4'];
+
+export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeonOptions = {}): Promise<AutoDungeonOutcome> {
+  if (world.party.location !== Location.Dungeon) return 'stopped';
+  const d = world.dungeon;
+  const isStopped = () => !world.autoJourney || opts.shouldStop?.() === true;
+  const marksAtStart = [0, 1, 2, 3].map((m) => world.member(m).marks);
+  const looted = new Set<string>();
+  let mode: 'target' | 'mark' | 'exit' = opts.mark ? 'mark' : opts.target ? 'target' : 'exit';
+  let manual = false;
+  let markTaken = false;
+  let goalReached = false;
+  let unreachable = false;
+
+  const cellAt = (level: number, x: number, y: number) => world.dungeon.tiles[level * 256 + ((y & 15) * 16 + (x & 15))];
+  const cellKey = (level: number, x: number, y: number) => `${level},${x},${y}`;
+
+  /** First action key of a shortest route (compass/ladder steps) to a state satisfying `goal`, or null. */
+  const bfsFirstKey = (goal: (level: number, x: number, y: number) => boolean): string | null => {
+    const encode = (level: number, x: number, y: number, h: number) => ((level * 16 + y) * 16 + x) * 4 + h;
+    const start = encode(d.level, world.x, world.y, d.heading);
+    const firstKey = new Map<number, string>([[start, '']]);
+    const queue: [number, number, number, number][] = [[d.level, world.x, world.y, d.heading]];
+    while (queue.length) {
+      const [level, x, y, h] = queue.shift()!;
+      const state = encode(level, x, y, h);
+      const first = firstKey.get(state)!;
+      if (goal(level, x, y)) return first || null;
+      const cell = cellAt(level, x, y);
+      const inDoorway = cell >= 0xa0;
+      const moves: { key: string; level: number; x: number; y: number; h: number }[] = [];
+      for (let dir = 0; dir < 4; dir++) {
+        if (inDoorway && dir !== h && dir !== ((h + 2) & 3)) continue;
+        const nx = (x + HEAD_X[dir]) & 15;
+        const ny = (y + HEAD_Y[dir]) & 15;
+        if (cellAt(level, nx, ny) === DungeonCell.Wall) continue;
+        moves.push({ key: COMPASS_KEYS[dir], level, x: nx, y: ny, h: dir });
+      }
+      if (cell <= 127 && cell & DungeonCell.LadderDown && level < 7) moves.push({ key: 'D', level: level + 1, x, y, h });
+      if (cell & DungeonCell.LadderUp && level > 0) moves.push({ key: 'K', level: level - 1, x, y, h });
+      for (const mv of moves) {
+        const ns = encode(mv.level, mv.x, mv.y, mv.h);
+        if (firstKey.has(ns)) continue;
+        firstKey.set(ns, first || mv.key);
+        queue.push([mv.level, mv.x, mv.y, mv.h]);
+      }
+    }
+    return null;
+  };
+
+  const nextKey = async (scope: string, timeoutMs?: number): Promise<string> => {
+    if (manual) {
+      if (!isStopped()) manual = false;
+      else return (await io.waitCommand(scope as never, timeoutMs)) ?? Key.Space;
+    }
+    if (isStopped()) {
+      manual = true;
+      return Key.Escape; // runDungeon opens the Pause menu; resume then reads manual keys
+    }
+    if (opts.paceMs) await io.pause(opts.paceMs);
+    // A mark taken last turn (the encounter ran after the step onto it)?
+    if (!opts.markAll && !markTaken && [0, 1, 2, 3].some((m) => world.member(m).marks !== marksAtStart[m])) {
+      markTaken = true;
+      mode = 'exit';
+    }
+    const cell = cellAt(d.level, world.x, world.y);
+    if ((cell & DungeonCell.Chest) !== 0 && !looted.has(cellKey(d.level, world.x, world.y))) {
+      looted.add(cellKey(d.level, world.x, world.y));
+      return 'G';
+    }
+    if (d.torch === 0 && world.party.torches > 0) return 'I';
+    if (mode === 'target' && opts.target && d.level === opts.target.level && world.x === opts.target.x && world.y === opts.target.y) {
+      goalReached = true;
+      mode = 'exit';
+    }
+    if (mode === 'mark' && cell === DungeonCell.Mark) {
+      if (opts.markAll) {
+        const bit = 1 << ((world.x & 3) + 4);
+        const allMarked = [0, 1, 2, 3].every((m) => !world.memberAlive(m) || (world.member(m).marks & bit) !== 0);
+        if (allMarked) {
+          markTaken = true;
+          mode = 'exit';
+        } else return Key.Space; // pass: the encounter brands one more member this turn
+      } else return Key.Space; // pass: the encounter brands now
+    }
+    if (mode === 'exit' && d.level === 0 && (cell & DungeonCell.LadderUp) !== 0) return 'K';
+    const goal =
+      mode === 'target' && opts.target
+        ? (level: number, x: number, y: number) => level === opts.target!.level && x === opts.target!.x && y === opts.target!.y
+        : mode === 'mark'
+          ? (level: number, x: number, y: number) =>
+              cellAt(level, x, y) === DungeonCell.Mark &&
+              (!opts.markAll || [0, 1, 2, 3].some((m) => world.memberAlive(m) && (world.member(m).marks & (1 << ((x & 3) + 4))) === 0))
+          : (level: number, x: number, y: number) => level === 0 && (cellAt(level, x, y) & DungeonCell.LadderUp) !== 0;
+    const key = bfsFirstKey(goal);
+    if (key) return key;
+    if (mode !== 'exit') {
+      unreachable = true;
+      mode = 'exit';
+      return nextKey(scope, timeoutMs);
+    }
+    return Key.Space;
+  };
+
+  const policy = Object.create(io) as Record<string, unknown>;
+  Object.assign(policy, {
+    print: (t: string) => io.print(t),
+    printMessage: (n: number) => io.printMessage(n),
+    prompt: () => io.prompt(),
+    music: (t: number) => io.music(t),
+    fadeMusic: (s: number) => io.fadeMusic(s),
+    sound: (n: string) => io.sound(n),
+    redrawMap: () => io.redrawMap(),
+    flashTiles: () => io.flashTiles(),
+    flashMember: (m: number) => io.flashMember(m),
+    flashMembers: (ms: number[]) => io.flashMembers(ms),
+    highlightMember: (m: number, on: boolean) => io.highlightMember(m, on),
+    updateStats: (f?: boolean) => io.updateStats(f),
+    showWind: () => io.showWind(),
+    showMoons: () => io.showMoons(),
+    clearTiles: () => io.clearTiles(),
+    showImage: (n: string) => io.showImage(n),
+    showMiniMap: () => io.showMiniMap(),
+    showMiniDungeon: () => io.showMiniDungeon(),
+    playEnding: () => io.playEnding(),
+    pause: (ms: number) => io.pause(ms),
+    flushKeys: () => io.flushKeys(),
+    queueKeys: (keys: string[]) => io.queueKeys(keys),
+    waitKeyOrTimeout: (ms: number) => io.waitKeyOrTimeout(ms),
+    showsMenus: io.showsMenus,
+    lastSource: io.lastSource,
+    waitCommand: (scope: string, timeoutMs?: number) => nextKey(scope, timeoutMs),
+    // Raw waits are the Time Lord's pause and the wipe prompt's beat: pass them.
+    waitKey: async () => Key.Space,
+    chooseFromList: async (options: MenuOption[]) => options[0]?.key ?? '',
+    // Who? prompts outside combat: honour the caller's preferred/only (chest: nimblest; the rod:
+    // an unmarked member), and cancel a bare prompt (the fountain asks again and again —
+    // declining is the driver's answer). Inside combat, delegate: auto-combat's queued keys
+    // are read by the real IO's own prompt implementations.
+    chooseMember: async (only?: number[], preferred?: number) => {
+      if (world.combat) return io.chooseMember(only, preferred);
+      if (preferred !== undefined && preferred >= 0) return preferred + 1;
+      if (only?.length) return only[0] + 1;
+      return 0;
+    },
+    chooseOption: (options: MenuOption[], echo: 'none' | 'key' | 'line', place?: Parameters<GameIO['chooseOption']>[2]) =>
+      io.chooseOption(options, echo, place),
+    chooseListed: (options: MenuOption[], echo: 'none' | 'key' | 'line', title: string) => io.chooseListed(options, echo, title),
+    chooseDirection: (allowNone: boolean, allowDiagonal: boolean) => io.chooseDirection(allowNone, allowDiagonal),
+    aimSnap: () => io.aimSnap(),
+    inputText: (maxChars: number, numbersOnly: boolean, words?: string[]) => io.inputText(maxChars, numbersOnly, words),
+    showPause: () => io.showPause(),
+    showJournal: () => io.showJournal(),
+    showMap: () => io.showMap(),
+    showSettings: () => io.showSettings(),
+  });
+  const policyIo = policy as unknown as GameIO;
+
+  const prevMapMode = world.mapMode;
+  const prevAutoCombat = world.autoCombat;
+  world.mapMode = 'full';
+  world.autoCombat = true;
+  try {
+    await runDungeon(world, policyIo);
+  } finally {
+    world.mapMode = prevMapMode;
+    world.autoCombat = prevAutoCombat;
+  }
+  if (world.resurrecting || world.done) return world.resurrecting ? 'dead' : 'stopped';
+  if (manual) return 'stopped';
+  if (markTaken) return 'mark';
+  if (goalReached) return 'goal';
+  if (unreachable) return 'unreachable';
+  return 'exited';
+}

@@ -302,6 +302,8 @@ function memberCanStand(tile: number): boolean {
  * (quickFights.ts), played out at once.
  */
 export async function attackMonster(world: World, io: GameIO, index: number, quick = false): Promise<void> {
+  // NOFIGHT (cheats.ts): a fight the monster or the party's step started never happens; the Attack command's still does.
+  if (quick && world.cheats.noFight) return;
   const m = world.monsters;
   const x = m.x(index);
   const y = m.y(index);
@@ -921,6 +923,16 @@ async function monsterAttack(world: World, io: GameIO, i: number, target: number
  * The most one blow of this fight's monsters can take from a member, a fight in a town or castle's extra included
  * (damageMember's roll): for auto-combat, to tell a wound worth healing.
  */
+/**
+ * The most one blow of `member`'s readied weapon can do (attack()'s roll:
+ * 0..strength|1, plus half strength, three a weapon step, plus four): for
+ * auto-combat, to tell a kill the lagging member may be left (autocombat.ts).
+ */
+export function playerDamageMax(world: World, member: number): number {
+  const p = world.member(member);
+  return (p.strength | 1) + (p.strength >> 1) + p.bytes[48] * 3 + 4;
+}
+
 export function heaviestBlow(world: World, target: number): number {
   const c = world.combat!;
   return monsterRoll(world, target) + 1 + (c.previousLocation & 3) * 16;
@@ -939,9 +951,9 @@ async function damageMember(world: World, io: GameIO, target: number, ballShape:
   const p = world.member(target);
   const me = c.members[target];
   const damage = world.rng.range(0, monsterRoll(world, target)) + 1;
-  let died = p.subtractHitPoints(damage);
+  let died = world.hurt(p, damage);
   // Fights in towns and castles hurt more (a quirk of the original: location & 3, times 16).
-  died = p.subtractHitPoints((c.previousLocation & 3) * 16) || died;
+  died = world.hurt(p, (c.previousLocation & 3) * 16) || died;
   if (died) io.sound(deathSound(p.sex));
   await io.flashMember(target);
   await showHit(world, io, me.x, me.y, ballShape);
@@ -977,8 +989,7 @@ function pilfer(world: World, io: GameIO, member: number): void {
 async function poison(world: World, io: GameIO, member: number): Promise<void> {
   const p = world.member(member);
   if ((world.rng.range(0, 255) & 0x03) !== 0) return;
-  if (p.status !== 'G') return;
-  p.status = 'P';
+  if (!world.poison(p)) return;
   io.printMessage(Msg.Plr);
   io.print(String(member + 1));
   io.printMessage(Msg.Poisoned);

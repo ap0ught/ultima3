@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
-import { shop } from '../src/game/shops.ts';
+import { shop, autoUpgradePlan, autoSellPlan } from '../src/game/shops.ts';
 import { gearCard, hitChance } from '../src/game/cards.ts';
 import { ownedItems } from '../src/game/actions.ts';
 import { spellOption } from '../src/game/spells.ts';
@@ -207,11 +207,11 @@ describe('weighing an armament for a member, on a card over the party panel', ()
     expect(io.output).toContain('WEAPONS SHOP!');
     expect(io.output).not.toContain('list (Y/N)');
     expect(io.listed.map((l) => l.title)).toEqual(['Buy']);
-    expect(io.listed[0].options.map((o) => o.label).slice(0, 3)).toEqual(['B Dagger 5gp', 'C Mace 30gp', 'D Sling 60gp']);
+    expect(io.listed[0].options.map((o) => o.label).slice(0, 4)).toEqual(['! Auto upgrade', 'B Dagger 5gp', 'C Mace 30gp', 'D Sling 60gp']);
     io.keys = ['S', Key.Escape]; // Sell, and leave
     await shop(world, io, 3, 0);
     expect(io.listed.map((l) => l.title)).toEqual(['Buy', 'Sell']);
-    expect(io.listed[1].options.map((o) => o.label)).toEqual(['D Sling 60gp', 'Nothing']);
+    expect(io.listed[1].options.map((o) => o.label)).toEqual(['! Auto sell spares', 'D Sling 60gp', 'Nothing']);
   });
 
   // Issue #21's letters, kept: each ware is bought by the letter its line shows, A being hands and skin.
@@ -285,5 +285,295 @@ describe('weighing an armament for a member, on a card over the party panel', ()
     expect(guild.find((o) => o.key === 'T')!.label).toBe('Torches x5 (30 gp)');
     // A window over the game frame is at most 22 wide, its frame and margin taking 4.
     for (const o of guild) expect(o.label.length, o.label).toBeLessThanOrEqual(18);
+  });
+});
+
+/** Set all four party members' class, readied weapon and worn armour. */
+function party(world: World, specs: [string, number, number][]): void {
+  specs.forEach(([career, weapon, armour], m) => {
+    const p = world.member(m);
+    p.bytes[23] = career.charCodeAt(0);
+    p.bytes[48] = weapon;
+    p.bytes[40] = armour;
+    p.status = 'G';
+    p.hitPoints = p.maxHitPoints;
+  });
+}
+
+describe('Auto upgrade and Auto sell spares (from py-exodus autoplay equipment logic)', () => {
+  it('equips a better bag weapon for free before buying anything', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 0;
+    party(world, [
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setWeapons(6, 1); // a sword in the bag, and nobody else can use it
+    expect(autoUpgradePlan(world, true)).toEqual([{ member: 0, index: 6, price: 0 }]);
+  });
+
+  it('does not ping-pong between bow and sword (the reach-swap cycle)', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 0;
+    party(world, [
+      ['F', 6, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setWeapons(5, 1); // a bow in the bag, a sword in hand: neither is an upgrade on the other
+    expect(autoUpgradePlan(world, true)).toEqual([]);
+    world.member(0).bytes[48] = 5; // bow in hand, sword now in the bag (equip swaps are manual here)
+    world.party.setWeapons(6, 1);
+    world.party.setWeapons(5, 0);
+    expect(autoUpgradePlan(world, true)).toEqual([{ member: 0, index: 6, price: 0 }]);
+  });
+
+  it('buys and readies the best affordable upgrade for each member who can use one', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0; // a basic shop: up to the 2-H sword
+    world.party.gold = 1000;
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    const plan = autoUpgradePlan(world, true);
+    expect(plan.filter((s) => s.member === 0)).toEqual([{ member: 0, index: 7, price: 250 }]);
+    expect(plan.filter((s) => s.member === 1)).toEqual([{ member: 1, index: 7, price: 250 }]);
+    expect(plan.filter((s) => s.member === 2)).toEqual([]); // a wizard is bought no dagger
+    const total = plan.reduce((sum, s) => sum + s.price, 0);
+
+    const io = new FakeIO(world.resources);
+    io.keys = ['B', '!', 'Y', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('Auto upgrade:');
+    expect(world.member(0).bytes[48]).toBe(7);
+    expect(world.member(1).bytes[48]).toBe(7);
+    expect(world.party.gold).toBe(1000 - total);
+    expect(world.party.gear(true, 1)).toBe(2); // the two daggers they handed back
+  });
+
+  it('says so when there is nothing to upgrade', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 0;
+    party(world, [
+      ['F', 7, 4],
+      ['F', 7, 4],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    const io = new FakeIO(world.resources);
+    io.keys = ['B', '!', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('No upgrade to buy.');
+  });
+
+  it('sells bag spares over demand, and keeps what a member would upgrade to', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 100;
+    party(world, [
+      ['F', 6, 1],
+      ['F', 6, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.party.setWeapons(6, 3); // swords: nobody's equipped sword is beaten by one
+    world.party.setWeapons(1, 2); // daggers: the bare-handed wizard's one demand
+    const plan = autoSellPlan(world, true);
+    expect(plan.find((s) => s.index === 1)).toMatchObject({ count: 1, proceeds: 5 });
+    const swordSale = plan.find((s) => s.index === 6)!;
+    expect(swordSale.count).toBeGreaterThanOrEqual(2);
+    const total = plan.reduce((sum, s) => sum + s.proceeds, 0);
+
+    const io = new FakeIO(world.resources);
+    io.keys = ['S', '!', 'Y', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('Auto sell spares:');
+    expect(world.party.gold).toBe(100 + total);
+    expect(world.party.gear(true, 6)).toBe(3 - swordSale.count);
+    expect(world.party.gear(true, 1)).toBe(1); // one dagger kept for the wizard
+  });
+
+  it('equips the best bag armour for free, and buys Dawn’s top end at Dawn', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 0;
+    party(world, [
+      ['F', 6, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setArmour(4, 1); // plate in the bag
+    expect(autoUpgradePlan(world, false)).toEqual([{ member: 0, index: 4, price: 0 }]);
+
+    const dawn = newWorld();
+    dawn.party.surfaceX = 37; // Dawn: full stock
+    dawn.party.gold = 10000;
+    party(dawn, [
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    expect(autoUpgradePlan(dawn, true)[0]).toEqual({ member: 0, index: 14, price: 4550 }); // +4 sword first
+  });
+
+  it('starter phase: bare hands are filled cheaply before any dear purchase', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 1000;
+    party(world, [
+      ['F', 0, 1],
+      ['C', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    const plan = autoUpgradePlan(world, true);
+    expect(plan.length).toBeGreaterThan(0);
+    expect(plan[0].price).toBeLessThanOrEqual(150);
+    expect(plan[0].index).toBeLessThanOrEqual(4); // dagger/mace/sling/axe, not the dear tiers
+  });
+
+  it('keeps one spare bow for an Exotic holder', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    party(world, [
+      ['F', 15, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setWeapons(5, 2);
+    expect(autoSellPlan(world, true)).toEqual([{ index: 5, count: 1, proceeds: 350 }]);
+  });
+});
+
+describe('confirmations refused, the gold cap, a full bag, and the dead', () => {
+  it('Auto upgrade at No spends no gold and changes no weapon or bag count', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 1000;
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    const bagBefore = Array.from({ length: 16 }, (_, i) => world.party.gear(true, i));
+    const io = new FakeIO(world.resources);
+    io.keys = ['B', '!', 'N', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('Auto upgrade:');
+    expect(world.party.gold).toBe(1000);
+    expect([0, 1, 2, 3].map((m) => world.member(m).bytes[48])).toEqual([1, 1, 0, 2]);
+    expect(Array.from({ length: 16 }, (_, i) => world.party.gear(true, i))).toEqual(bagBefore);
+  });
+
+  it('Auto sell spares at No sells nothing', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 100;
+    party(world, [
+      ['F', 6, 1],
+      ['F', 6, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setWeapons(6, 3);
+    world.party.setWeapons(1, 2);
+    const io = new FakeIO(world.resources);
+    io.keys = ['S', '!', 'N', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('Auto sell spares:');
+    expect(world.party.gold).toBe(100);
+    expect(world.party.gear(true, 6)).toBe(3);
+    expect(world.party.gear(true, 1)).toBe(2);
+  });
+
+  it('buying at Yes then Ready it? at No bags the ware and keeps the old weapon readied', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 1000;
+    member(world, 'F', 1, 1); // member 0 with a dagger
+    world.party.setWeapons(6, 0);
+    const io = new FakeIO(world.resources);
+    io.keys = ['B', 'G', 'Y', 'N', Key.Escape]; // Buy, Sword, confirmed, not readied
+    await shop(world, io, 3, 0);
+    expect(world.party.gold).toBe(800); // the sword's 200 gp taken
+    expect(world.party.gear(true, 6)).toBe(1); // ...and the sword is in the bag
+    expect(world.member(0).bytes[48]).toBe(1); // ...but the dagger stays readied
+  });
+
+  it('Auto sell stops at the gold cap: sold copies stay sold, the overflowing copy and later sales do not happen', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 99994; // five below the 99999 cap: exactly one dagger fits
+    party(world, [
+      ['F', 6, 1],
+      ['F', 6, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.party.setWeapons(1, 3); // daggers nobody here upgrades to: all surplus, sold first (index order)
+    world.party.setWeapons(6, 3); // swords likewise, later in the plan
+    const io = new FakeIO(world.resources);
+    io.keys = ['S', '!', 'Y', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('More gold than');
+    expect(world.party.gold).toBe(99999);
+    expect(world.party.gear(true, 1)).toBe(2); // one dagger sold; the overflowing copy kept
+    expect(world.party.gear(true, 6)).toBe(3); // the later sword sales never ran
+  });
+
+  it('buying a ware whose bag count is already 99 is refused for room, gold untouched', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 1000;
+    member(world, 'F', 1, 1);
+    world.party.setWeapons(6, 99);
+    const io = new FakeIO(world.resources);
+    io.keys = ['B', 'G', Key.Escape];
+    await shop(world, io, 3, 0);
+    expect(io.output).toContain('Not enough room');
+    expect(world.party.gold).toBe(1000);
+    expect(world.party.gear(true, 6)).toBe(99);
+    expect(world.member(0).bytes[48]).toBe(1);
+  });
+
+  it('a dead member gets no upgrade and creates no sell demand', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    world.party.gold = 1000;
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    world.member(1).status = 'D'; // dead before the plans are made
+    const upgrade = autoUpgradePlan(world, true);
+    expect(upgrade.filter((s) => s.member === 1)).toEqual([]); // nothing bought for the dead
+    expect(upgrade.filter((s) => s.member === 0)).toEqual([{ member: 0, index: 7, price: 250 }]);
+
+    const seller = newWorld();
+    seller.party.surfaceX = 0;
+    party(seller, [
+      ['F', 6, 1], // alive, sword in hand: a mace is no upgrade
+      ['F', 1, 1], // dead, dagger in hand: a mace WOULD be his upgrade, if he counted
+      ['W', 0, 1],
+      ['W', 0, 1],
+    ]);
+    seller.member(1).status = 'D';
+    seller.party.setWeapons(2, 1); // one mace in the bag
+    expect(autoSellPlan(seller, true)).toContainEqual({ index: 2, count: 1, proceeds: 30 });
   });
 });

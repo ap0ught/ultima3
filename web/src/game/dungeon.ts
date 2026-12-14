@@ -160,8 +160,7 @@ export function klimb(world: World, io: GameIO): void {
 /** Mirrors `dPeer()`: a gem shows the level map. */
 async function peer(world: World, io: GameIO): Promise<void> {
   io.print('Peer at gem!\n'); // the party's gems (this port): no "whose gem" prompt
-  if (world.party.gems < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.gems--;
+  if (!world.spendSupply('gems')) return io.printMessage(Msg.NoneLeft);
   await io.showMiniDungeon();
   io.clearTiles();
 }
@@ -230,8 +229,8 @@ export async function runDungeon(world: World, io: GameIO): Promise<void> {
 
     const cell = world.getXYDng(world.x, world.y);
     if (cell === DungeonCell.Open) {
-      // Random encounters get likelier on deeper levels.
-      if (world.rng.range(0, 0x82 + d.level) < 128) continue;
+      // Random encounters get likelier on deeper levels (never with NOFIGHT on).
+      if (world.cheats.noFight || world.rng.range(0, 0x82 + d.level) < 128) continue;
       const type = Math.min(6, world.rng.range(0, d.level + 2)) + 0x18;
       world.putXYDng(DungeonCell.Chest, world.x, world.y);
       if (!(await quickFight(world, io, type * 2, 0))) await combat(world, io, type * 2, 0);
@@ -362,10 +361,11 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
         const p = world.member(n - 1);
         switch (world.x & 0x03) {
           case 0: // poison
-            p.status = 'P';
-            io.printMessage(Msg.Yuck);
-            await io.flashMember(n - 1);
-            io.sound(Sound.Hit);
+            if (world.poison(p)) {
+              io.printMessage(Msg.Yuck);
+              await io.flashMember(n - 1);
+              io.sound(Sound.Hit);
+            }
             break;
           case 1: // heal
             p.hitPoints = p.maxHitPoints;
@@ -373,7 +373,7 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
             break;
           case 2: // damage
             io.printMessage(Msg.Argh);
-            if (p.subtractHitPoints(25)) io.sound(deathSound(p.sex));
+            if (world.hurt(p, 25)) io.sound(deathSound(p.sex));
             await io.flashTiles();
             await io.flashMember(n - 1);
             io.sound(Sound.Hit);
@@ -419,7 +419,7 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
         p.bytes[14] |= mark;
         await io.flashMember(n - 1);
         io.sound(Sound.Hit);
-        if (p.subtractHitPoints(ROD_BURN)) io.sound(deathSound(p.sex));
+        if (world.hurt(p, ROD_BURN)) io.sound(deathSound(p.sex));
         io.printMessage(Msg.LeftAMark);
       }
       io.updateStats();
@@ -431,8 +431,8 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
 
     case DungeonCell.Gremlins: {
       world.putXYDng(0, world.x, world.y);
-      // Gremlins steal 100 food (from the party's pool in this port).
-      world.party.foodHundredths = Math.max(0, world.party.foodHundredths - 10000);
+      // Gremlins steal 100 food (from the party's pool in this port), unless SUPPLIES is on.
+      if (!world.cheats.supplies) world.party.foodHundredths = Math.max(0, world.party.foodHundredths - 10000);
       io.sound(Sound.Ouch);
       io.printMessage(Msg.Gremlins);
       io.updateStats();

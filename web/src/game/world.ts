@@ -37,6 +37,21 @@ export interface MapState {
   talk: Uint8Array;
 }
 
+/**
+ * Session-only cheat toggles (cheats.ts, adapted from py-exodus's F10 menu):
+ * monsters never start fights, hit points never drop and poison never lands,
+ * mana never drops, and the pooled supplies are never spent. Deliberately
+ * not part of a save: not in `SavedSettings` (save.ts) and not among the
+ * fields a kept Quick fight commits (quickFights.ts), so a cheated run can
+ * never pass as a clean one.
+ */
+export interface CheatToggles {
+  noFight: boolean;
+  noHurt: boolean;
+  fullMp: boolean;
+  supplies: boolean;
+}
+
 /** The whirlpool that roams Sosaria. Saved with the surface map. */
 export interface Whirlpool {
   x: number;
@@ -654,12 +669,63 @@ export class World {
    * did this per member.)
    */
   eatFromPool(): boolean {
+    if (this.cheats.supplies) return false; // the SUPPLIES cheat: the pool never runs out
     if (this.party.foodHundredths < 10) {
       this.party.foodHundredths = 0;
       return true;
     }
     this.party.foodHundredths -= 10;
     return false;
+  }
+
+  /**
+   * Spend one pooled supply (a gem, key, powder or torch). Returns false
+   * when the party has none. With the SUPPLIES cheat on nothing is spent
+   * and the spend always succeeds; selling still subtracts, as it should.
+   */
+  spendSupply(kind: 'gems' | 'keys' | 'powders' | 'torches'): boolean {
+    if (this.cheats.supplies) return true;
+    if (this.party[kind] < 1) return false;
+    this.party[kind]--;
+    return true;
+  }
+
+  /**
+   * Take hit points from a member: the one choke point for damage, so the
+   * NOHURT cheat and Save at a death (below) see every wound whatever its
+   * source (a blow, a trap, lava, poison, starving). Returns true when the
+   * member died, as `PlayerRecord.subtractHitPoints` does.
+   */
+  hurt(p: PlayerRecord, amount: number): boolean {
+    if (amount <= 0 || this.cheats.noHurt || p.status === 'D') return false; // a corpse takes no second death blow
+    const died = p.subtractHitPoints(amount);
+    if (died) this.noteMemberDeath();
+    return died;
+  }
+
+  /** A member's effective mana: 99 under the FULLMP cheat, else the record's. */
+  manaOf(m: number): number {
+    return this.cheats.fullMp ? 99 : this.member(m).mana;
+  }
+
+  /** Poison a healthy member, unless NOHURT is on. Returns true when it took. */
+  poison(p: PlayerRecord): boolean {
+    if (this.cheats.noHurt || p.status !== 'G') return false;
+    p.status = 'P';
+    return true;
+  }
+
+  /**
+   * A member has just died. With Save at a death on (a per-game setting,
+   * default off), the page saves the game with the death in it -- unless
+   * the death was a wipe, which keeps "Try again from last save" (death.ts)
+   * its unspoiled door save. A save taken this way restores on Sosaria
+   * (save.ts serialize/restore), as every save here does.
+   */
+  private noteMemberDeath(): void {
+    if (!this.saveAtDeath) return;
+    if (![0, 1, 2, 3].some((m) => this.memberAlive(m))) return;
+    this.onMemberDeath?.();
   }
 
   /** Mirrors `CheckAlive(member)`. */
@@ -781,6 +847,26 @@ export class World {
   autoCombat = false;
 
   /**
+   * Auto-journey on or off (autojourney.ts): the Level-2 autoplay driver.
+   * A session flag, deliberately not in SavedSettings: resuming or importing
+   * a save never starts it unasked (compare autoCombat, which is the game's
+   * own setting). Turn it on mid-game and it takes over at the next turn
+   * boundary from wherever the party stands; turn it off and manual play
+   * resumes at the next boundary, the party left where it stopped.
+   */
+  autoJourney = false;
+
+  /**
+   * Where auto-journey is headed: a place name (journeyToPlace), or
+   * '__town__' for the town routine where the party stands. Session state
+   * like the flag: never saved, cleared when the journey ends or is stopped.
+   */
+  autoJourneyDestination: string | null = null;
+
+  /** Called when the game itself turns auto-journey off, so the page can show it. */
+  onAutoJourneyChange: (() => void) | null = null;
+
+  /**
    * Poison kills (off by default): as on the Apple II, poison takes a hit
    * point every ageing tick until it kills. Off, it stops at one hit point,
    * so a long walk home poisoned is a nuisance, not a death.
@@ -842,6 +928,25 @@ export class World {
    * kept where the party came out of it whole.
    */
   quickFights = false;
+
+  /**
+   * Save at a death (Gameplay; after py-exodus): off unless chosen. On, a
+   * member's death saves the game as it then stands, so the death cannot be
+   * undone by reloading the door save -- but a wipe never saves, keeping
+   * "Try again from last save" (death.ts). Saved with the game
+   * (SavedSettings), like the other rules.
+   */
+  saveAtDeath = false;
+
+  /**
+   * The session cheat toggles (cheats.ts): never saved, never committed by a
+   * Quick fight or a trial (quickFights.ts KEPT), so a cheated run cannot
+   * pass as a clean one (after py-exodus's F10 contract).
+   */
+  cheats: CheatToggles = { noFight: false, noHurt: false, fullMp: false, supplies: false };
+
+  /** Called when a member dies and Save at a death is on, so the page can save (main.ts). */
+  onMemberDeath: (() => void) | null = null;
 
   /** Called when the game itself turns auto-combat off, so the page can show it. */
   onAutoCombatChange: (() => void) | null = null;

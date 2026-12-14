@@ -17,7 +17,8 @@ import { journalCheck, learnWord } from './journal.ts';
 
 export interface Cheat {
   key: string;
-  label: string;
+  /** The menu label, or a function of the world for a toggle showing its state. */
+  label: string | ((world: World) => string);
   /** Whether the cheat makes sense right now (e.g. Exit dungeon only in a dungeon). */
   available(world: World): boolean;
   /** Apply it; returns a one-line confirmation (in time, where it asks for something first). */
@@ -181,4 +182,68 @@ export const CHEATS: Cheat[] = [
       return `Known now: ${typed}. Other offers it from now on.`;
     },
   },
+  // Session toggles, adapted from py-exodus's F10 menu (NOFIGHT, NOHURT,
+  // FULL MP, SUPPLIES): runtime only, never saved (World.cheats is in
+  // neither SavedSettings nor a kept Quick fight's KEPT fields).
+  {
+    key: 'N',
+    label: (world) => `No fights: ${world.cheats.noFight ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.noFight = !world.cheats.noFight;
+      return `No fights ${world.cheats.noFight ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'U',
+    label: (world) => `No hurt: ${world.cheats.noHurt ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.noHurt = !world.cheats.noHurt;
+      if (world.cheats.noHurt) {
+        // Turning NOHURT on cures anyone already poisoned.
+        for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0 && world.member(m).status === 'P') world.member(m).status = 'G';
+      }
+      return `No hurt ${world.cheats.noHurt ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'P',
+    label: (world) => `Full magic: ${world.cheats.fullMp ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.fullMp = !world.cheats.fullMp;
+      if (world.cheats.fullMp) for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0) world.member(m).mana = 99;
+      return `Full magic ${world.cheats.fullMp ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'S',
+    label: (world) => `Supplies: ${world.cheats.supplies ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.supplies = !world.cheats.supplies;
+      return `Supplies ${world.cheats.supplies ? 'on' : 'off'}.`;
+    },
+  },
 ];
+
+/** Labels of the session cheat toggles that are on, in menu order (read from the flags, not label text). */
+export function activeCheats(world: World): string[] {
+  return (
+    [
+      ['No fights', world.cheats.noFight],
+      ['No hurt', world.cheats.noHurt],
+      ['Full magic', world.cheats.fullMp],
+      ['Supplies', world.cheats.supplies],
+    ] as const
+  )
+    .filter(([, on]) => on)
+    .map(([label]) => label);
+}
+
+/** Refuse to go on when any cheat toggle is on, so a fuzz or batch run can never pass as a clean one. */
+export function assertNoCheats(world: World): void {
+  const on = activeCheats(world);
+  if (on.length) throw new Error(`cheats are on (${on.join(', ')}); a clean run must have them off`);
+}

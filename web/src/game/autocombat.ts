@@ -14,24 +14,51 @@
  * The decision list, in priority order, per `AutoCombat()`:
  *  1. Nearly dead and in reach of a monster: step somewhere safe.
  *  2. Orcs and a wizard type: cast Repond once. Skeletons and a cleric
- *     type: cast Pontori once.
- *  3. A big threat and enough magic: the nameless wizard spell, or the
+ *     type: cast Pontori once. (With Balanced XP off, a lagging caster
+ *     may be left the one-shot spell's experience: item 8.)
+ *  3. A training caster under Classic XP rules (item 8), then the big
+ *     spells when the threat is big: the nameless wizard spell, or the
  *     cleric's ZXKUQYB against a bigger one.
  *  4. A cleric type with someone in real danger: a heal on whoever is
  *     nearest death (this port's rule; see `HEAL_BLOWS`).
- *  5. A ranged weapon (or a wizard's Mittar): fire at a monster in line,
- *     else step to a square that lines one up next turn.
- *  6. A hand weapon: attack an adjacent monster, else step toward the nearest.
+ *  5. Spare-bow switching: an Exotic holder readies a plain bow when no
+ *     monster can be reached, and the Exotic again when one can.
+ *  6. A ranged weapon (or a wizard's Mittar, Fulgar at sea): fire at a
+ *     monster in line, else step to a square that lines one up.
+ *  7. In a ship fight against swimmers, keep off the squares they can
+ *     strike from (the sea stand-off), rather than standing in a gap.
+ *  8. A hand weapon: attack an adjacent monster, else step toward the
+ *     nearest. With Balanced XP off, kills may be left to a lagging
+ *     member (the Classic XP rules).
  *
  * The original's "no diagonals" preference is the diagonal-moves setting
  * here: with it off, the member neither steps, attacks nor fires diagonally,
  * though it still expects monsters to.
+ *
+ * Items 3 (training), 5, 6 (the breadth-first line-up step and Fulgar at
+ * sea), 7 and 8 (the lagging-member reservation) are adapted from py-exodus
+ * (auto_combat.py; Copyright (c) 2026 John B. Fleming, MIT -- see that
+ * repository's LICENSE). They are re-based on this port's own rules --
+ * the scaled nearly-dead threshold, danger-based healing, the pooled
+ * party bag, the diagonal-moves setting and the keystroke interface --
+ * rather than py-exodus's flat thresholds and per-member packs. No text
+ * or assets were taken.
  */
 
 import { World } from './world.ts';
 import { Shape } from './tiles.ts';
 import { Key } from './io.ts';
-import { monsterAt, heaviestBlow } from './combat.ts';
+import { monsterAt, heaviestBlow, playerDamageMax } from './combat.ts';
+
+const MISSING = 255;
+/** The plain bow and the Exotic, by weapon index (actions.ts Ready letters F and P). */
+const BOW_WEAPON = 5;
+const EXOTIC_WEAPON = 15;
+/** Sea-creature shapes that swim up to a ship's hull (tiles.ts Shape). */
+const SEA_SWIMMERS = [0x1a, 0x1c]; // Serpent, Man-O-War
+const SHIP_SHAPE = 0x16;
+/** Classic XP rules: a member this many levels under the party's best may be left kills. */
+const LAG_LEVELS = 2;
 
 /**
  * "Nearly dead": under a quarter of maximum hit points, at most 50. The
@@ -112,6 +139,240 @@ class Planner {
     return this.diagonals || dx === 0 || dy === 0;
   }
 
+  /** Which spell books a member's class casts from (spells.ts spellBooks, for one member). */
+  private books(m: number): { wizard: boolean; cleric: boolean } {
+    const careers = String.fromCharCode(...this.world.resources.misc.careerTable);
+    const i = careers.indexOf(this.world.member(m).classLetter);
+    const isMulti = i === 8 || i === 10; // Druid, Ranger
+    return { wizard: i === 2 || i === 6 || i === 9 || isMulti, cleric: i === 1 || i === 4 || i === 7 || isMulti };
+  }
+
+  /** Is this member on the board (placed, not dead or absent)? */
+  private placed(m: number): boolean {
+    const p = this.c.members[m];
+    return !!p && p.x !== MISSING && p.x >= 0 && p.x <= 10;
+  }
+
+  private levelOf(m: number): number {
+    return this.world.member(m).level;
+  }
+
+  /** Total experience: the level byte is also the hundreds of experience (player.ts). */
+  private totalExperience(m: number): number {
+    const p = this.world.member(m);
+    return p.bytes[30] * 100 + p.bytes[31];
+  }
+
+  /**
+   * Who a cleric's heal is worth a turn on, and whether it wants the great
+   * heal: the living member nearest death by the danger rule at the head of
+   * this file (HEAL_BLOWS heaviest blows, or twice nearly dead), with
+   * Sanctu Mani once the wound is bigger than Sanctu can mend.
+   */
+  private healPlan(magic: number): { lowest: number; great: boolean } | null {
+    const { world } = this;
+    let worst = Infinity;
+    let lowest = -1;
+    for (let m = 0; m < 4; m++) {
+      if (!world.memberAlive(m)) continue;
+      const q = world.member(m);
+      const danger = Math.max(2 * nearlyDeadAt(q.maxHitPoints), HEAL_BLOWS * heaviestBlow(world, m));
+      const margin = q.hitPoints / danger;
+      if (q.hitPoints < danger && q.hitPoints < q.maxHitPoints && margin < worst) {
+        worst = margin;
+        lowest = m;
+      }
+    }
+    if (lowest < 0) return null;
+    const q = world.member(lowest);
+    return { lowest, great: magic >= 50 && q.maxHitPoints - q.hitPoints > GREAT_HEAL_WOUND };
+  }
+
+  /** Another living, placed member is not nearly dead, so this one may hold back (py-exodus's last-member guard). */
+  private someoneElseCanFight(): boolean {
+    return [0, 1, 2, 3].some((m) => m !== this.member && this.world.memberAlive(m) && this.placed(m) && !this.nearlyDead(m));
+  }
+
+  /**
+   * With Balanced XP off, leave a one-shot Repel spell to another caster who
+   * can use its experience better: alive, placed, below level 25, and behind
+   * this member. (Repond and Pontori cost no mana, so no mana check.)
+   */
+  private shouldDeferFreeSpell(wizardBook: boolean): boolean {
+    if (this.world.balancedXp) return false;
+    const myExp = this.totalExperience(this.member);
+    return [0, 1, 2, 3].some(
+      (m) =>
+        m !== this.member &&
+        this.world.memberAlive(m) &&
+        this.placed(m) &&
+        this.books(m)[wizardBook ? 'wizard' : 'cleric'] &&
+        this.levelOf(m) < 25 &&
+        this.totalExperience(m) < myExp,
+    );
+  }
+
+  /** The lagging member for the Classic XP rules, or null: lowest level when at least LAG_LEVELS under the best. */
+  private laggingMember(): number | null {
+    if (this.world.balancedXp) return null;
+    const living = [0, 1, 2, 3].filter((m) => this.world.memberAlive(m) && this.placed(m));
+    if (living.length < 2) return null;
+    const low = living.reduce((a, b) => (this.levelOf(b) < this.levelOf(a) ? b : a), living[0]);
+    const top = Math.max(...living.map((m) => this.levelOf(m)));
+    return top - this.levelOf(low) >= LAG_LEVELS ? low : null;
+  }
+
+  /**
+   * The monsters the lagging member may be left this round: those next to
+   * it, and of them those within its best blow. Null when the reservation
+   * should not apply at all: it is nearly dead, someone needs a heal, it
+   * would not swing a hand weapon (a missile weapon, or Mittar), or the
+   * fight is in Exodus' castle where only exotics bite.
+   */
+  private reservedKills(lag: number): { near: Set<number>; killable: Set<number> } | null {
+    const { world, c } = this;
+    const lagPos = c.members[lag];
+    const lagRecord = world.member(lag);
+    const lagWeapon = lagRecord.bytes[48];
+    const lagMittar = this.books(lag).wizard && this.world.manaOf(lag) >= 5 && !MAGIC_BOWS.includes(lagWeapon);
+    // (No separate nearly-dead gate: healPlan's danger is at least twice the nearly-dead threshold.)
+    if (this.healPlan(0) !== null || RANGED_WEAPONS.includes(lagWeapon) || lagMittar || world.inExodusCastle()) return null;
+    const near = new Set<number>();
+    for (const [dx, dy] of NEIGHBOURS) {
+      if (!this.allowed(dx, dy)) continue;
+      const slot = monsterAt(c, lagPos.x + dx, lagPos.y + dy);
+      if (slot >= 0) near.add(slot);
+    }
+    const high = playerDamageMax(world, lag);
+    return { near, killable: new Set([...near].filter((slot) => c.monsters[slot].hp <= high)) };
+  }
+
+  /**
+   * The hand-weapon swing for the Classic XP rules, or null for the ordinary
+   * adjacent attack: the lagging member itself swings at its weakest
+   * neighbour, and a member acting before it strikes a neighbour that is
+   * not reserved for it when it has one, else one the lagging member's best
+   * blow cannot kill, else passes.
+   */
+  private meleeChoice(normalDir: string): string[] | null {
+    const lag = this.laggingMember();
+    if (lag === null) return null;
+    const adj = this.adjacentList();
+    if (!adj.length) return null;
+    if (lag === this.member) {
+      const weakest = adj.reduce((a, b) => (this.c.monsters[b.slot].hp < this.c.monsters[a.slot].hp ? b : a), adj[0]);
+      return ['A', weakest.dir];
+    }
+    if (this.member > lag) return null;
+    const reserved = this.reservedKills(lag);
+    if (!reserved) return null;
+    void normalDir;
+    const free = adj.filter((a) => !reserved.near.has(a.slot));
+    if (free.length) return ['A', free[0].dir];
+    const spare = adj.filter((a) => !reserved.killable.has(a.slot));
+    if (spare.length) return ['A', spare[0].dir];
+    return [Key.Space];
+  }
+
+  /** Is (x, y) a square this member could strike a monster from (an allowed step away)? */
+  private strikeFrom(x: number, y: number): boolean {
+    return NEIGHBOURS.filter(([dx, dy]) => this.allowed(dx, dy)).some(([dx, dy]) => monsterAt(this.c, x + dx, y + dy) >= 0);
+  }
+
+  /** Breadth-first search to any square satisfying `goal`: the first step of the shortest path, or null. */
+  private bfsFirstStep(goal: (x: number, y: number) => boolean, preferSafe = false): string | null {
+    const { c } = this;
+    const me = c.members[this.member];
+    const steps = NEIGHBOURS.filter(([dx, dy]) => this.allowed(dx, dy));
+    const first = new Map<number, string>();
+    const queue: [number, number][] = [];
+    first.set(me.y * 11 + me.x, '');
+    queue.push([me.x, me.y]);
+    let firstAny: string | null = null;
+    while (queue.length) {
+      const [x, y] = queue.shift()!;
+      const via = first.get(y * 11 + x)!;
+      if (via && goal(x, y)) {
+        if (!preferSafe || !this.monsterCanAttack(x, y)) return via;
+        firstAny ??= via;
+      }
+      for (const [dx, dy] of steps) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || nx > 10 || ny < 0 || ny > 10 || this.occupied(nx, ny) || first.has(ny * 11 + nx)) continue;
+        first.set(ny * 11 + nx, via || directionKey(dx, dy)!);
+        queue.push([nx, ny]);
+      }
+    }
+    return firstAny;
+  }
+
+  /** Can a walk over free squares bring this member within striking range of a monster? */
+  private monsterInReach(): boolean {
+    const me = this.c.members[this.member];
+    if (this.strikeFrom(me.x, me.y)) return true;
+    return this.bfsFirstStep((x, y) => this.strikeFrom(x, y)) !== null;
+  }
+
+  /**
+   * Spare-bow switching (py-exodus): an Exotic holder with a plain bow in the
+   * party bag readies the bow when no monster can be reached (and not when
+   * Mittar is available, and never in Exodus' castle), and the Exotic again
+   * once a monster is next to them or the castle is entered. The two cases
+   * cannot both hold, so a member switches at most once as a fight changes.
+   * The bag is the party's in this port: the old weapon goes back in and the
+   * new one comes out (World.equip), via the Ready list's letters F and P.
+   */
+  private spareBowSwitch(canCastMittar: boolean): string[] | null {
+    if (canCastMittar) return null;
+    const { world, c } = this;
+    const p = world.member(this.member);
+    const weapon = p.bytes[48];
+    const me = c.members[this.member];
+    if (weapon === EXOTIC_WEAPON) {
+      if (world.inExodusCastle()) return null;
+      if (world.party.gear(true, BOW_WEAPON) > 0 && world.canUse(p, true, BOW_WEAPON) && !this.monsterInReach()) return ['R', 'F'];
+      return null;
+    }
+    if (weapon === BOW_WEAPON && world.party.gear(true, EXOTIC_WEAPON) > 0 && world.canUse(p, true, EXOTIC_WEAPON)) {
+      if (world.inExodusCastle() || this.monsterNearby(me.x, me.y) !== null) return ['R', 'P'];
+    }
+    return null;
+  }
+
+  /**
+   * The sea stand-off (py-exodus): aboard ship against sea creatures, when
+   * no walk brings a monster within striking range, keep off the squares a
+   * swimmer can strike -- stepping off one if standing on it, or aside for
+   * a hemmed teammate -- and otherwise pass, rather than standing in a deck
+   * gap being hit indefinitely. Null when the ordinary moves apply.
+   */
+  private seaStandOff(): string | null {
+    const { world, c } = this;
+    if (world.party.shape !== SHIP_SHAPE) return null;
+    if (!SEA_SWIMMERS.includes(c.monsterShape)) return null;
+    const me = c.members[this.member];
+    if (this.monsterNearby(me.x, me.y) !== null) return null;
+    if (this.monsterInReach()) return null;
+    const hemmed = [0, 1, 2, 3].some((m) => {
+      if (m === this.member || !world.memberAlive(m) || !this.placed(m)) return false;
+      const other = c.members[m];
+      const beside = NEIGHBOURS.filter(([dx, dy]) => this.allowed(dx, dy)).some(
+        ([dx, dy]) => me.x + dx === other.x && me.y + dy === other.y,
+      );
+      return beside && this.monsterCanAttack(other.x, other.y);
+    });
+    if (this.monsterCanAttack(me.x, me.y) || hemmed) {
+      for (const [dx, dy] of NEIGHBOURS) {
+        if (!this.allowed(dx, dy)) continue;
+        const nx = me.x + dx;
+        const ny = me.y + dy;
+        if (!this.occupied(nx, ny) && !this.monsterCanAttack(nx, ny)) return directionKey(dx, dy)!;
+      }
+    }
+    return Key.Space;
+  }
+
   /** Mirrors `AutoCombat()`: the keys to press, in the order to press them. */
   plan(): string[] {
     const { world, member, c } = this;
@@ -121,10 +382,11 @@ class Planner {
     const isMulti = classIndex === 8 || classIndex === 10; // Druid, Ranger
     const isWizard = classIndex === 2 || classIndex === 6 || classIndex === 9 || isMulti; // Wizard, Lark, Alchemist
     const isCleric = classIndex === 1 || classIndex === 4 || classIndex === 7 || isMulti; // Cleric, Paladin, Illusionist
-    const magic = p.mana;
+    const magic = world.cheats.fullMp ? 99 : p.mana;
     const me = c.members[member];
     const x = me.x;
     const y = me.y;
+    const weapon = p.bytes[48];
 
     // Multi-class members are asked "Cleric or Wizard?" after C.
     const wizardCast = (spellLetter: string) => (isMulti ? ['C', 'W', spellLetter] : ['C', spellLetter]);
@@ -140,8 +402,32 @@ class Planner {
     }
 
     // Repond against orcs, Pontori against skeletons, once per fight.
-    if (c.monsterShape === ORCS && !world.spellFlags.repond && isWizard) return wizardCast('A');
-    if (c.monsterShape === SKELETONS && !world.spellFlags.pontori && isCleric) return clericCast('A');
+    if (c.monsterShape === ORCS && !world.spellFlags.repond && isWizard && !this.shouldDeferFreeSpell(true)) return wizardCast('A');
+    if (c.monsterShape === SKELETONS && !world.spellFlags.pontori && isCleric && !this.shouldDeferFreeSpell(false)) return clericCast('A');
+
+    // Training (Classic XP only): experience goes to whoever destroys the
+    // pack, so a caster below level 25 while another is already 25 opens a
+    // fight of two or more with its strongest area spell, unless someone
+    // needs a heal first -- the danger rule, as for the heal below.
+    if (
+      !world.balancedXp &&
+      c.monsters.filter((m) => m.hp > 0).length >= 2 &&
+      this.levelOf(member) < 25 &&
+      [0, 1, 2, 3].some((m) => m !== member && world.memberAlive(m) && this.placed(m) && this.levelOf(m) >= 25) &&
+      this.healPlan(magic) === null
+    ) {
+      if (isWizard) {
+        // Unspeakable (P, 75), Necorp (O, 70), Dag Mentar (N, 65), Noxum (K, 50).
+        for (const [letter, cost] of [
+          ['P', 75],
+          ['O', 70],
+          ['N', 65],
+          ['K', 50],
+        ] as const)
+          if (magic >= cost) return wizardCast(letter);
+      }
+      if (isCleric && magic >= 70) return clericCast('O'); // ZXKUQYB
+    }
 
     // The big spells when the threat is big.
     if (magic >= 75 && isWizard && this.threatValue() > 60) return wizardCast('P');
@@ -149,42 +435,43 @@ class Planner {
 
     // A heal for whoever is nearest death, if anyone is in real danger.
     if (magic >= 10 && isCleric) {
-      let worst = Infinity;
-      let lowest = -1;
-      for (let m = 0; m < 4; m++) {
-        if (!world.memberAlive(m)) continue;
-        const q = world.member(m);
-        const danger = Math.max(2 * nearlyDeadAt(q.maxHitPoints), HEAL_BLOWS * heaviestBlow(world, m));
-        // How many dangers from death, so the nearest to it goes first whatever their maximum.
-        const margin = q.hitPoints / danger;
-        if (q.hitPoints < danger && q.hitPoints < q.maxHitPoints && margin < worst) {
-          worst = margin;
-          lowest = m;
-        }
-      }
-      if (lowest >= 0) {
-        const q = world.member(lowest);
-        const great = magic >= 50 && q.maxHitPoints - q.hitPoints > GREAT_HEAL_WOUND;
-        return [...clericCast(great ? 'K' : 'C'), String(lowest + 1)];
-      }
+      const heal = this.healPlan(magic);
+      if (heal) return [...clericCast(heal.great ? 'K' : 'C'), String(heal.lowest + 1)];
     }
 
+    // Spare-bow switching, before any missile or melee choice (but a Mittar
+    // caster never trades its bolt for a bow).
+    const castMittarNow = magic >= 5 && isWizard && !MAGIC_BOWS.includes(weapon);
+    const spare = this.spareBowSwitch(castMittarNow);
+    if (spare) return spare;
+
     // Ranged attacks: a missile weapon, or Mittar for a wizard without a magic bow.
-    const weapon = p.bytes[48];
-    const castMittar = magic >= 5 && isWizard && !MAGIC_BOWS.includes(weapon);
+    const castMittar = castMittarNow;
     if (RANGED_WEAPONS.includes(weapon) || castMittar) {
       const dir = this.monsterLinedUp(x, y);
-      if (dir !== null) return castMittar ? [...wizardCast('B'), dir] : ['A', dir];
-      if (this.nearlyDead(member)) return [Key.Space];
+      if (dir !== null) {
+        // Fulgar at sea (py-exodus): aboard ship the stronger bolt is worth its 25 mana.
+        if (castMittar && magic >= 25 && world.party.shape === SHIP_SHAPE) return [...wizardCast('F'), dir];
+        return castMittar ? [...wizardCast('B'), dir] : ['A', dir];
+      }
+      if (this.nearlyDead(member) && this.someoneElseCanFight()) return [Key.Space];
       return [this.lineUpToMonster()];
     }
 
-    // Hand to hand: strike whatever is adjacent; a wounded member who could
-    // not get away fights back rather than standing there (the Mac passed).
+    // Hand to hand: strike whatever is adjacent (subject to the Classic XP
+    // reservation); a wounded member who could not get away fights back
+    // rather than standing there (the Mac passed).
     const adjacent = this.monsterNearby(x, y);
-    if (adjacent !== null) return ['A', adjacent];
-    // A wounded member does not go looking for trouble.
-    if (this.nearlyDead(member)) return [Key.Space];
+    if (adjacent !== null) {
+      const melee = this.meleeChoice(adjacent);
+      if (melee) return melee;
+      return ['A', adjacent];
+    }
+    // Aboard ship against swimmers, keep off their striking squares.
+    const sea = this.seaStandOff();
+    if (sea !== null) return [sea];
+    // A wounded member does not go looking for trouble, unless nobody else can fight.
+    if (this.nearlyDead(member) && this.someoneElseCanFight()) return [Key.Space];
     return [this.dirToNearestMonster()];
   }
 
@@ -198,8 +485,32 @@ class Planner {
     return total;
   }
 
+  /** The monsters on the squares this member may strike from, in the order `MonsterNearby()` checks them. */
+  private adjacentList(): { dir: string; slot: number }[] {
+    const { c } = this;
+    const me = c.members[this.member];
+    const order: [number, number][] = [
+      [0, -1],
+      [-1, 0],
+      [1, 0],
+      [0, 1],
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ];
+    const out: { dir: string; slot: number }[] = [];
+    for (const [dx, dy] of order) {
+      if (!this.allowed(dx, dy)) continue;
+      const slot = monsterAt(c, me.x + dx, me.y + dy);
+      if (slot >= 0) out.push({ dir: directionKey(dx, dy)!, slot });
+    }
+    return out;
+  }
+
   /** Mirrors `MonsterNearby()`: the direction of an adjacent monster, or null. */
   monsterNearby(x: number, y: number): string | null {
+    const { c } = this;
     const order: [number, number][] = [
       [0, -1],
       [-1, 0],
@@ -212,7 +523,7 @@ class Planner {
     ];
     for (const [dx, dy] of order) {
       if (!this.allowed(dx, dy)) continue;
-      if (monsterAt(this.c, x + dx, y + dy) >= 0) return directionKey(dx, dy)!;
+      if (monsterAt(c, x + dx, y + dy) >= 0) return directionKey(dx, dy)!;
     }
     return null;
   }
@@ -286,54 +597,23 @@ class Planner {
    */
   dirToNearestMonster(): string {
     const { c } = this;
-    const me = c.members[this.member];
     const steps = NEIGHBOURS.filter(([dx, dy]) => this.allowed(dx, dy));
-    const isGoal = (x: number, y: number) => steps.some(([dx, dy]) => monsterAt(c, x + dx, y + dy) >= 0);
-    // Breadth-first search; `first` remembers the first step of the path to each square.
-    const first = new Map<number, string>();
-    const queue: [number, number][] = [];
-    first.set(me.y * 11 + me.x, '');
-    queue.push([me.x, me.y]);
-    while (queue.length) {
-      const [x, y] = queue.shift()!;
-      const via = first.get(y * 11 + x)!;
-      if (via && isGoal(x, y)) return via;
-      for (const [dx, dy] of steps) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx < 0 || nx > 10 || ny < 0 || ny > 10 || this.occupied(nx, ny) || first.has(ny * 11 + nx)) continue;
-        first.set(ny * 11 + nx, via || directionKey(dx, dy)!);
-        queue.push([nx, ny]);
-      }
-    }
-    return Key.Space;
+    const step = this.bfsFirstStep((x, y) => steps.some(([dx, dy]) => monsterAt(c, x + dx, y + dy) >= 0));
+    return step ?? Key.Space;
   }
 
   /**
-   * Mirrors `LineUpToMonster()`: step to a neighbouring square from which a
-   * monster will be in line next turn, trying the square nearer the middle
-   * of the arena first. (The original returned a step toward the monster
-   * for the diagonal squares instead of a step onto them; this port steps
-   * onto them, which is what the function's comment says it does.)
+   * Mirrors `LineUpToMonster()`, by breadth-first search (py-exodus): the
+   * first step toward the nearest square that lines a monster up on a row,
+   * column or (with diagonals) diagonal, preferring a lining square no
+   * monster can strike from. The Mac tried one step only, toward the
+   * middle of the arena first; a caster with nothing in line now walks
+   * the shortest way to a firing square. Falls back to closing with the
+   * nearest monster when no lining square can be reached.
    */
   lineUpToMonster(): string {
-    const me = this.c.members[this.member];
-    const inward = me.x < 6 ? 1 : -1;
-    const candidates: [number, number][] = [
-      [inward, 0],
-      [-inward, 0],
-      [0, -1],
-      [0, 1],
-      [inward, -1],
-      [inward, 1],
-      [-inward, -1],
-      [-inward, 1],
-    ];
-    for (const [dx, dy] of candidates) {
-      if (!this.allowed(dx, dy) || this.occupied(me.x + dx, me.y + dy)) continue;
-      if (this.monsterLinedUp(me.x + dx, me.y + dy) !== null) return directionKey(dx, dy)!;
-    }
-    return this.dirToNearestMonster();
+    const step = this.bfsFirstStep((x, y) => this.monsterLinedUp(x, y) !== null, true);
+    return step ?? this.dirToNearestMonster();
   }
 
   /**

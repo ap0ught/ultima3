@@ -14,7 +14,7 @@ import { type GameIO, Sound, inputNumber, yesNo, letterOptions, type MenuOption 
 import { PlayerRecord } from './player.ts';
 import { addGold } from './actions.ts';
 import { FOOD_MAX } from './party.ts';
-import { gearCard } from './cards.ts';
+import { gearCard, cardWrap, SHOOTS } from './cards.ts';
 import { hearClue } from './journal.ts';
 import { mostHurt, poisoned, fallen, ashes } from './whom.ts';
 
@@ -81,6 +81,163 @@ function error(io: GameIO): void {
 
 function priceOf(world: World, index: number): number {
   return parseInt(world.resources.strings.WeaponsArmour[index], 10) || 0;
+}
+
+/** The shop's exclusive top letter index for this town: Dawn (surface X = 37) sells the full range. (`opnum`) */
+function stockTop(world: World, isWeapon: boolean): number {
+  const fullStock = world.party.surfaceX === 37;
+  return isWeapon ? (fullStock ? 15 : 8) : fullStock ? 7 : 5;
+}
+
+/**
+ * A weapon's worth as a total order: damage (its index, three a step in
+ * combat) dominates, reach is a small bonus. A total order matters: the old
+ * "reach gained for a step of damage lost" rule let bow and sword each count
+ * as an upgrade on the other, and the simulated plan ping-ponged between
+ * them until its iteration cap (found by the tester audit).
+ */
+function weaponValue(index: number): number {
+  return index * 2 + (SHOOTS.includes(index) ? 1 : 0);
+}
+
+/** Is `index` a strict upgrade on what `equipped` already is, for a member who may use it? */
+function isUpgrade(world: World, member: number, isWeapon: boolean, equipped: number, index: number): boolean {
+  if (!world.canUse(world.member(member), isWeapon, index)) return false;
+  return isWeapon ? weaponValue(index) > weaponValue(equipped) : index > equipped;
+}
+
+/** How much better `index` is than `equipped`, for ordering upgrades (armour's dear tiers weigh more, as py-exodus). */
+function upgradeGain(isWeapon: boolean, equipped: number, index: number, price: number): number {
+  const gain = isWeapon ? weaponValue(index) - weaponValue(equipped) : index - equipped;
+  return !isWeapon && price >= 500 ? gain * 4 : gain;
+}
+
+/** Pure wizard classes (Wizard, Lark, Alchemist): a dagger is no purchase for them; Mittar is. */
+function pureWizard(world: World, member: number): boolean {
+  const careers = String.fromCharCode(...world.resources.misc.careerTable);
+  return [2, 6, 9].includes(careers.indexOf(world.member(member).classLetter));
+}
+
+export interface AutoUpgradeStep {
+  member: number;
+  index: number;
+  /** 0 for a free equip from the bag. */
+  price: number;
+}
+
+/**
+ * The plan behind the shops' Auto upgrade button, adapted from py-exodus's
+ * `best_shop_upgrade`/`best_owned_*` (autoplay/equipment.py) to this port's
+ * pooled bag and gold: repeatedly equip the best strict upgrade a member
+ * already owns in the bag, else buy the best affordable upgrade this shop
+ * stocks for the member with the biggest gain — an empty hand or back
+ * first, and while anyone living still lacks starter gear, only starter
+ * buys (at most 150 gp) for the member who lacks it. No gold reserve is
+ * held back: this is a button the player pressed, and the plan is shown
+ * and confirmed before anything is bought. Pure: it changes nothing.
+ */
+export function autoUpgradePlan(world: World, isWeapon: boolean): AutoUpgradeStep[] {
+  const last = stockTop(world, isWeapon);
+  const priceBase = isWeapon ? 24 : 40;
+  const inUseBase = isWeapon ? 48 : 40;
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  const simEquipped = [0, 1, 2, 3].map((m) => world.member(m).bytes[inUseBase]);
+  const simBag = Array.from({ length: 16 }, (_, i) => (i > 0 ? world.party.gear(isWeapon, i) : 0));
+  let gold = world.party.gold;
+  const steps: AutoUpgradeStep[] = [];
+
+  for (let iter = 0; iter < 128; iter++) {
+    // Starter phase (py-exodus): someone living still bare-handed or bare-backed.
+    const needsStarter = living.some((m) => simEquipped[m] === 0 && (isWeapon ? !pureWizard(world, m) : true));
+    type Cand = { member: number; index: number; price: number; empty: number; gain: number };
+    const better = (a: Cand, b: Cand | null): boolean =>
+      b === null || a.empty > b.empty || (a.empty === b.empty && (a.gain > b.gain || (a.gain === b.gain && a.price < b.price)));
+
+    // First, a free equip from the bag.
+    let bestFree: Cand | null = null;
+    for (const m of living) {
+      for (let i = 1; i <= 15; i++) {
+        if (simBag[i] < 1 || !isUpgrade(world, m, isWeapon, simEquipped[m], i)) continue;
+        if (isWeapon && i === 1 && pureWizard(world, m)) continue; // a caster's empty hand is intentional: Mittar
+        const cand: Cand = {
+          member: m,
+          index: i,
+          price: priceOf(world, priceBase + i),
+          empty: simEquipped[m] === 0 ? 1 : 0,
+          gain: upgradeGain(isWeapon, simEquipped[m], i, priceOf(world, priceBase + i)),
+        };
+        if (better(cand, bestFree)) bestFree = cand;
+      }
+    }
+    if (bestFree) {
+      steps.push({ member: bestFree.member, index: bestFree.index, price: 0 });
+      simBag[bestFree.index]--;
+      if (simEquipped[bestFree.member] > 0) simBag[simEquipped[bestFree.member]]++;
+      simEquipped[bestFree.member] = bestFree.index;
+      continue;
+    }
+
+    // Else the best purchase this shop stocks.
+    let bestBuy: Cand | null = null;
+    for (const m of living) {
+      if (needsStarter && simEquipped[m] !== 0) continue;
+      for (let i = 1; i < last; i++) {
+        const price = priceOf(world, priceBase + i);
+        if (price > gold || simBag[i] > 98) continue;
+        if (needsStarter && price > 150) continue;
+        if (isWeapon && i === 1 && pureWizard(world, m)) continue;
+        if (!isUpgrade(world, m, isWeapon, simEquipped[m], i)) continue;
+        const cand: Cand = {
+          member: m,
+          index: i,
+          price,
+          empty: simEquipped[m] === 0 ? 1 : 0,
+          gain: upgradeGain(isWeapon, simEquipped[m], i, price),
+        };
+        if (better(cand, bestBuy)) bestBuy = cand;
+      }
+    }
+    if (!bestBuy) break;
+    steps.push({ member: bestBuy.member, index: bestBuy.index, price: bestBuy.price });
+    gold -= bestBuy.price;
+    if (simEquipped[bestBuy.member] > 0) simBag[simEquipped[bestBuy.member]]++;
+    simEquipped[bestBuy.member] = bestBuy.index;
+  }
+  return steps;
+}
+
+export interface AutoSellSale {
+  index: number;
+  count: number;
+  proceeds: number;
+}
+
+/**
+ * The plan behind the shops' Auto sell spares button, adapted from
+ * py-exodus's `excess_gear`: of each stocked kind, sell the bag's surplus
+ * over demand — one per living member for whom the item is a strict
+ * upgrade (an Exotic holder also keeps one spare bow). Nothing readied
+ * or worn is ever sold: only the bag sells, as the Sell list here has
+ * always worked. Pure: it changes nothing.
+ */
+export function autoSellPlan(world: World, isWeapon: boolean): AutoSellSale[] {
+  const last = stockTop(world, isWeapon);
+  const priceBase = isWeapon ? 24 : 40;
+  const inUseBase = isWeapon ? 48 : 40;
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  const sales: AutoSellSale[] = [];
+  for (let i = 1; i < last; i++) {
+    const supply = world.party.gear(isWeapon, i);
+    if (supply < 1) continue;
+    const demand = living.filter((m) => {
+      const equipped = world.member(m).bytes[inUseBase];
+      if (isWeapon && i === 5 && equipped === 15) return true; // a spare bow for an Exotic holder, kept
+      return isUpgrade(world, m, isWeapon, equipped, i);
+    }).length;
+    const count = supply - demand;
+    if (count > 0) sales.push({ index: i, count, proceeds: count * priceOf(world, priceBase + i) });
+  }
+  return sales;
 }
 
 /** Mirrors `Shop()`. `shop` is the Y coordinate & 7; `member` is 0..3. */
@@ -242,7 +399,8 @@ const UNUSABLE = '#808080';
  * against it on a card over the party panel while it is highlighted
  * (cards.ts gearCard), and after
  * buying something better suited the shop offers to ready or wear it on the
- * spot.
+ * spot. First in each list sit the Auto upgrade and Auto sell spares
+ * buttons (autoUpgradePlan/autoSellPlan above).
  */
 async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon: boolean): Promise<void> {
   const names = world.resources.strings.WeaponsArmour;
@@ -252,7 +410,7 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
   // Ordinary shops stop at the 2-H sword and plate; Dawn (surface X = 37) sells
   // up to the +4 weapons and +2 plate. Exotics are never for sale. (`opnum`)
   const fullStock = world.party.surfaceX === 37;
-  const last = isWeapon ? (fullStock ? 15 : 8) : fullStock ? 7 : 5; // exclusive letter index
+  const last = stockTop(world, isWeapon); // exclusive letter index
   // Dawn's shops are the journal's magic arms, found (interact.ts notes it after).
   if (fullStock) world.journal[isWeapon ? 'magicWeapons' : 'magicArmour'] = true;
 
@@ -275,6 +433,69 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
   };
   const owned = (): MenuOption[] => wares(false).filter((o) => world.party.gear(isWeapon, o.key.charCodeAt(0) - 65) > 0);
   const nothing: MenuOption = { key: ' ', label: 'Nothing' };
+  // The Auto upgrade / Auto sell spares buttons (autoUpgradePlan/autoSellPlan above, adapted from py-exodus's
+  // autoplay equipment logic): first in their lists, '!' on a keyboard, a cursor choice on a controller.
+  const autoUpgradeOption: MenuOption = { key: '!', label: '! Auto upgrade' };
+  const autoSellOption: MenuOption = { key: '!', label: '! Auto sell spares' };
+
+  /** Show the Auto upgrade plan and, on yes, buy and ready/wear it all. */
+  const autoUpgrade = async (): Promise<void> => {
+    const plan = autoUpgradePlan(world, isWeapon);
+    if (!plan.length) {
+      io.print('\nNo upgrade to buy.\n');
+      return;
+    }
+    const total = plan.reduce((sum, s) => sum + s.price, 0);
+    io.print('\nAuto upgrade:\n');
+    for (const step of plan) {
+      const who = world.member(step.member).name.trim() || `Member ${step.member + 1}`;
+      const line = `${who}: ${names[nameBase + step.index]}${step.price ? ` ${step.price}gp` : ' (in pack)'}`;
+      io.print(`${cardWrap(line).join('\n')}\n`);
+    }
+    io.print(`Total ${total}gp? (Y/N)-`);
+    const sure = await yesNo(io);
+    io.print(sure ? 'Y' : 'N\n');
+    if (!sure) return;
+    for (const step of plan) {
+      if (step.price) {
+        world.party.gold -= step.price;
+        world.addGear(isWeapon, step.index);
+      }
+      world.equip(world.member(step.member), isWeapon, step.index);
+    }
+    io.printMessage(Msg.HereYouAre);
+    io.updateStats();
+  };
+
+  /** Show the Auto sell spares plan and, on yes, sell the surplus. */
+  const autoSell = async (): Promise<void> => {
+    const plan = autoSellPlan(world, isWeapon);
+    if (!plan.length) {
+      io.print('\nNo spares to sell.\n');
+      return;
+    }
+    const total = plan.reduce((sum, s) => sum + s.proceeds, 0);
+    io.print('\nAuto sell spares:\n');
+    for (const sale of plan) {
+      io.print(`${cardWrap(`${sale.count} x ${names[nameBase + sale.index]} ${sale.proceeds}gp`).join('\n')}\n`);
+    }
+    io.print(`Total ${total}gp? (Y/N)-`);
+    const sure = await yesNo(io);
+    io.print(sure ? 'Y' : 'N\n');
+    if (!sure) return;
+    for (const sale of plan) {
+      for (let n = 0; n < sale.count; n++) {
+        if (!addGold(world, priceOf(world, priceBase + sale.index), false)) {
+          io.printMessage(Msg.TooMuchGold);
+          io.updateStats();
+          return;
+        }
+        world.party.setGear(isWeapon, sale.index, world.party.gear(isWeapon, sale.index) - 1);
+      }
+    }
+    io.printMessage(Msg.ThankYou);
+    io.updateStats();
+  };
 
   // The Buy and Sell lists are menus in either input mode (this port's), with the wares and their prices, so the
   // original's "list (Y/N)?" - a price list that scrolled away before the letter was asked for - is not asked.
@@ -295,7 +516,12 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
   for (;;) {
     if (mode === 'B') {
       io.printMessage(Msg.YourInterest);
-      const k = await io.chooseListed([...wares(true), nothing], 'none', 'Buy');
+      const k = await io.chooseListed([autoUpgradeOption, ...wares(true), nothing], 'none', 'Buy');
+      if (k === '!') {
+        if (!io.showsMenus) io.print(k);
+        await autoUpgrade();
+        continue;
+      }
       const index = k.charCodeAt(0) - 'A'.charCodeAt(0);
       if (!k || k < 'B' || index >= last) break;
       if (!io.showsMenus) io.print(k); // a controller's menu shows no letters, and the question below names the ware
@@ -338,7 +564,12 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
       }
     } else {
       io.printMessage(Msg.ForSale);
-      const k = await io.chooseListed([...owned(), nothing], 'none', 'Sell');
+      const k = await io.chooseListed([autoSellOption, ...owned(), nothing], 'none', 'Sell');
+      if (k === '!') {
+        if (!io.showsMenus) io.print(k);
+        await autoSell();
+        continue;
+      }
       const index = k.charCodeAt(0) - 'A'.charCodeAt(0);
       if (!k || k < 'B' || index >= last) break;
       io.print(io.showsMenus ? `\n${names[nameBase + index]}` : k); // a controller's menu shows the name, not the letter

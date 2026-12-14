@@ -26,6 +26,7 @@ import {
   journeyByShip,
   sailWhirlpool,
   townRoutine,
+  walkOutOfTown,
   journeyPlaces,
   type JourneyOptions,
   type JourneyResult,
@@ -126,7 +127,7 @@ async function dungeonMarkLeg(
     if (leg !== 'ok') return leg;
     if (out.entered !== 'dungeon') return 'failed';
     enter(world, io); // journeyToPlace reports a dungeon without entering it; the leg enters and drives it
-    const outcome = await runAutoDungeon(world, io, { markAll: true, shouldStop: opts.shouldStop, paceMs: opts.paceMs });
+    const outcome = await runAutoDungeon(world, io, { mark: true, markAll: true, shouldStop: opts.shouldStop, paceMs: opts.paceMs });
     exitToSurface(world, io, hooks);
     if (outcome === 'dead' || world.resurrecting) return 'dead';
     if (outcome === 'stopped') return 'stopped';
@@ -230,6 +231,8 @@ export async function digAtSite(
   state: AutoPolicyState,
   site: { x: number; y: number },
 ): Promise<LegResult> {
+  const out = legOf(await walkOutOfTown(world, io, hooks, opts));
+  if (out !== 'ok') return out;
   let r = await journeyTo(world, io, site, hooks, opts);
   if (r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
   const leg = legOf(r);
@@ -256,10 +259,13 @@ export async function digExotics(
     { x: 0x13, y: 0x2c, have: () => exoticCount(world, false) < aliveMembers(world).length },
   ];
   for (const site of sites) {
-    if (!site.have()) continue;
-    if (isStopped(world, opts)) return 'stopped';
-    const leg = await digAtSite(world, io, hooks, opts, state, site);
-    if (leg !== 'ok') return leg;
+    // DIG repeats at a site: one opening is one exotic, and the goal is one per living member.
+    for (let attempt = 0; site.have() && attempt < 8; attempt++) {
+      if (isStopped(world, opts)) return 'stopped';
+      const leg = await digAtSite(world, io, hooks, opts, state, site);
+      if (leg !== 'ok') return leg;
+    }
+    if (site.have()) return 'failed';
   }
   return hasAllExotics(world) ? 'ok' : 'failed';
 }
@@ -279,6 +285,8 @@ export async function ambrosiaLeg(
   opts: AutoplayOptions,
   state: AutoPolicyState,
 ): Promise<LegResult> {
+  const outLeg = legOf(await walkOutOfTown(world, io, hooks, opts));
+  if (outLeg !== 'ok') return outLeg;
   if (world.party.location !== Location.Ambrosia) {
     const r = await sailWhirlpool(world, io, hooks, opts);
     const leg = legOf(r);
@@ -289,7 +297,11 @@ export async function ambrosiaLeg(
   const shrines = findTiles(world, MapValue.Shrine);
   for (const shrine of shrines) {
     if (isStopped(world, opts)) return 'stopped';
-    const leg = legOf(await journeyTo(world, io, shrine, hooks, opts));
+    // Ambrosia's shrines stand on separate landmasses: sail when no foot path joins them
+    // (checked first, so the party does not spend its turns wandering out of cannon range... or into it).
+    let r = navPath(world, (x, y) => x === shrine.x && y === shrine.y) ? await journeyTo(world, io, shrine, hooks, opts) : 'unreachable';
+    if (r === 'unreachable') r = await journeyByShip(world, io, shrine, hooks, opts);
+    const leg = legOf(r);
     if (leg !== 'ok') return leg;
     const bit = 1 << (shrine.x & 3);
     if ((world.member(cardholder).marks & bit) === 0) {
@@ -323,6 +335,8 @@ export async function evocareSerpent(
   if (world.journal.serpentParted) return 'ok';
   const speaker = aliveMembers(world).find((m) => (world.member(m).marks & 0x40) !== 0);
   if (speaker === undefined) return 'failed';
+  const out = legOf(await walkOutOfTown(world, io, hooks, opts));
+  if (out !== 'ok') return out;
   const stands: { x: number; y: number }[] = [];
   for (const t of findTiles(world, MapValue.SnakeTop)) stands.push({ x: t.x, y: t.y + 1 });
   for (const t of findTiles(world, MapValue.SnakeBottom)) stands.push({ x: t.x, y: t.y - 1 });

@@ -37,7 +37,7 @@ import type { GameIO, MenuOption } from './io.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
-import { navFirstStep, navStepAside, terrainOpen } from './navigate.ts';
+import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
 import { autoSellPlan, autoUpgradePlan } from './shops.ts';
 import { levelUpDue } from './player.ts';
 import { Location, FOOD_MAX } from './party.ts';
@@ -129,8 +129,11 @@ export async function journeyToGoal(
     let dirName = navFirstStep(world, goal, navOpts);
     const viaAside = !dirName;
     if (!dirName) dirName = navStepAside(world, navOpts);
+    // Aboard ship a sidestep is tacking along a coast, not being stuck:
+    // confined seas with fleets about need far more patience than a footpath.
+    const aboardShip = world.party.shape === PartyShape.Frigate;
     if (!dirName) {
-      if (++passes > 40) return 'unreachable';
+      if (++passes > (aboardShip ? 120 : 40)) return 'unreachable';
       await endTurn(world, io, hooks);
       if (opts.paceMs) await io.pause(opts.paceMs);
       if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
@@ -138,7 +141,7 @@ export async function journeyToGoal(
     }
     passes = 0;
     if (viaAside) {
-      if (++asideRun > 12) return 'unreachable';
+      if (++asideRun > (aboardShip ? 60 : 12)) return 'unreachable';
     } else asideRun = 0;
     const before = { x: world.x, y: world.y };
     const bump = await move(world, io, dirName);
@@ -183,6 +186,21 @@ export async function journeyTo(
   opts: JourneyOptions = {},
 ): Promise<JourneyResult> {
   return journeyToGoal(world, io, (x, y) => x === dest.x && y === dest.y, hooks, opts);
+}
+
+/**
+ * Walk out of the town or castle the party stands in: to the nearest edge,
+ * whose end-of-turn steps the party back onto Sosaria at the door square.
+ * 'arrived' once on the surface (already there counts). The surface legs of
+ * the planner start here, because prepareAtTown leaves the party inside.
+ */
+export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<JourneyResult> {
+  if (!world.inTownOrCastle) return 'arrived';
+  const edge = world.x <= world.y ? { x: 0, y: world.y } : { x: world.x, y: 0 };
+  const exit = await journeyTo(world, io, edge, hooks, opts);
+  if (exit === 'arrived') await endTurn(world, io, hooks); // the turn at the edge that takes the party out
+  if (world.onSurface) return 'arrived';
+  return exit === 'stopped' && !world.autoJourney ? 'stopped' : exit;
 }
 
 export interface PlaceSquare {
@@ -239,10 +257,8 @@ export async function journeyToPlace(
     if (world.current.id === place.id) {
       return { result: 'arrived', entered: world.party.location === Location.Town ? 'town' : 'castle', place };
     }
-    const edge = world.x <= world.y ? { x: 0, y: world.y } : { x: world.x, y: 0 };
-    const exit = await journeyTo(world, io, edge, hooks, opts);
-    if (exit === 'arrived') await endTurn(world, io, hooks); // the turn at the edge that takes the party out
-    if (!world.onSurface) return { result: exit === 'stopped' && !world.autoJourney ? 'stopped' : exit, entered: null, place };
+    const exit = await walkOutOfTown(world, io, hooks, opts);
+    if (exit !== 'arrived') return { result: exit, entered: null, place };
   }
   let result: JourneyResult;
   if (world.party.shape === PartyShape.Frigate) {
@@ -264,11 +280,164 @@ export async function boardFrigate(world: World, io: GameIO, hooks: TurnHooks, o
   if (world.party.shape === PartyShape.Frigate) return 'arrived';
   if (world.party.shape === PartyShape.Horse) leaveCraft(world, io);
   if (world.party.shape !== PartyShape.OnFoot) return 'unreachable';
-  const r = await journeyToGoal(world, io, (x, y) => world.getXYVal(x, y) === MapValue.Frigate, hooks, opts);
-  if (r !== 'arrived') return r;
-  board(world, io);
-  const shapeNow: number = world.party.shape;
-  return shapeNow === PartyShape.Frigate ? 'arrived' : 'unreachable';
+  const onFrigate = (x: number, y: number) => world.getXYVal(x, y) === MapValue.Frigate;
+  for (let round = 0; round < 2; round++) {
+    // Only walk to a frigate tile a path actually reaches: wandering toward an
+    // unreachable (or absent) one spends turns in a pirate's cannon range.
+    if (navPath(world, onFrigate)) {
+      const r = await journeyToGoal(world, io, onFrigate, hooks, opts);
+      if (r === 'stopped' || r === 'dead') return r;
+      if (r === 'arrived') {
+        board(world, io);
+        const shapeNow: number = world.party.shape;
+        if (shapeNow === PartyShape.Frigate) return 'arrived';
+      }
+    }
+    // No unmanned frigate is reachable on foot (Sosaria starts with none):
+    // fall back to capturing a pirate's, as a player without a ship must.
+    const cap = await capturePirate(world, io, hooks, opts);
+    if (cap !== 'unreachable') return cap;
+  }
+  return 'unreachable';
+}
+
+/** Turns a pirate may take to sail in at one waiting square (spawns are ~1 in 19 turns; sail-ins far fewer). */
+const PIRATE_WAIT_TURNS = 150;
+/** Frozen turns (no movement, no attack) after which a waiting square is given up for the next. */
+const PIRATE_FROZEN_TURNS = 12;
+/** Waiting squares tried, nearest a pirate first. */
+const PIRATE_SPOTS = 12;
+
+/**
+ * Capture a frigate from a pirate: wait at a coast square, let it sail in
+ * (ship help sends one to a shipless Sosaria party; Ambrosia's are on its
+ * map already), and board the frigate its fight leaves behind. Where it
+ * sails in depends on where the party waits — greedy heading freezes it
+ * against some shores and brings it in against others — so several coast
+ * squares are tried, nearest a pirate first, each until it comes in, is
+ * boarded, or has plainly frozen out of reach. 'arrived' once aboard.
+ */
+async function capturePirate(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<JourneyResult> {
+  if (world.party.shape !== PartyShape.OnFoot) return 'unreachable';
+  const size = world.current.size;
+  const wraps = world.party.location === Location.Sosaria || world.party.location === Location.Ambrosia;
+  const wrapDelta = (from: number, to: number) => {
+    let d = to - from;
+    if (d > size / 2) d -= size;
+    if (d < -size / 2) d += size;
+    return d;
+  };
+  const pirates = () => {
+    const out: { slot: number; x: number; y: number }[] = [];
+    for (let i = 0; i < 32; i++)
+      if (world.monsters.type(i) === MapValue.Pirate) out.push({ slot: i, x: world.monsters.x(i), y: world.monsters.y(i) });
+    return out;
+  };
+  const tryBoard = async (): Promise<JourneyResult | null> => {
+    if (!navPath(world, (x, y) => world.getXYVal(x, y) === MapValue.Frigate)) return null;
+    const r = await journeyToGoal(world, io, (x, y) => world.getXYVal(x, y) === MapValue.Frigate, hooks, opts);
+    if (r === 'stopped' || r === 'dead') return r;
+    if (r !== 'arrived') return null;
+    board(world, io);
+    const shapeNow: number = world.party.shape;
+    return shapeNow === PartyShape.Frigate ? 'arrived' : 'unreachable';
+  };
+  // Coast squares reachable on foot, nearest a pirate first (plain distance when none is out).
+  const spots: { x: number; y: number; walk: number }[] = [];
+  {
+    const dist = new Map<string, number>([[`${world.x},${world.y}`, 0]]);
+    const queue: [number, number][] = [[world.x, world.y]];
+    while (queue.length) {
+      const [x, y] = queue.shift()!;
+      const d = dist.get(`${x},${y}`)!;
+      if (
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dy]) => world.getXYVal(x + dx, y + dy) === MapValue.Water)
+      )
+        spots.push({ x, y, walk: d });
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        let nx = x + dx;
+        let ny = y + dy;
+        if (wraps) {
+          nx = ((nx % size) + size) % size;
+          ny = ((ny % size) + size) % size;
+        } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+        const k = `${nx},${ny}`;
+        if (dist.has(k) || !terrainOpen(world, nx, ny, false)) continue;
+        dist.set(k, d + 1);
+        queue.push([nx, ny]);
+      }
+    }
+    const near = pirates();
+    spots.sort((a, b) => {
+      const da = near.length ? Math.min(...near.map((p) => Math.abs(wrapDelta(a.x, p.x)) + Math.abs(wrapDelta(a.y, p.y)))) : a.walk;
+      const db = near.length ? Math.min(...near.map((p) => Math.abs(wrapDelta(b.x, p.x)) + Math.abs(wrapDelta(b.y, p.y)))) : b.walk;
+      return da - db || a.walk - b.walk;
+    });
+  }
+  for (const spot of spots.slice(0, PIRATE_SPOTS)) {
+    if (world.done || stopped(world, opts)) return 'stopped';
+    if (world.resurrecting || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return 'dead';
+    const boarded = await tryBoard();
+    if (boarded) return boarded;
+    const arrived = await journeyTo(world, io, spot, hooks, opts);
+    if (arrived === 'stopped' || arrived === 'dead') return arrived;
+    if (arrived !== 'arrived') continue;
+    let lastAt = new Map<number, string>();
+    let frozen = 0;
+    for (let turn = 0; turn < PIRATE_WAIT_TURNS; turn++) {
+      if (world.done || stopped(world, opts)) return 'stopped';
+      if (world.resurrecting || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return 'dead';
+      if (world.combat) return 'stopped';
+      const got = await tryBoard();
+      if (got) return got;
+      const near = pirates();
+      const moved = near.some((p) => lastAt.get(p.slot) !== `${p.x},${p.y}`);
+      frozen = near.length && !moved ? frozen + 1 : 0;
+      lastAt = new Map(near.map((p) => [p.slot, `${p.x},${p.y}`]));
+      if (near.length && frozen >= PIRATE_FROZEN_TURNS) break; // frozen out of reach from here: try the next shore
+      const m = world.monsters;
+      let attacked = false;
+      for (const p of near) {
+        const dx = wrapDelta(world.x, p.x);
+        const dy = wrapDelta(world.y, p.y);
+        const dist1 = Math.abs(dx) + Math.abs(dy);
+        if (dist1 === 1) {
+          await attackToward(world, io, dx, dy, true); // the fight leaves its frigate behind
+          attacked = true;
+          break;
+        }
+        if (dist1 <= 6) {
+          // Within cannon range but land between: step beside it, then attack next turn.
+          await journeyToGoal(world, io, (x, y) => Math.abs(wrapDelta(x, m.x(p.slot))) + Math.abs(wrapDelta(y, m.y(p.slot))) === 1, hooks, {
+            ...opts,
+            maxSteps: 30,
+          });
+          attacked = true;
+          break;
+        }
+      }
+      if (attacked) {
+        if (world.resurrecting) return 'dead';
+        if (world.done || stopped(world, opts)) return 'stopped';
+        continue;
+      }
+      await endTurn(world, io, hooks);
+      if (world.resurrecting) return 'dead';
+      if (opts.paceMs) await io.pause(opts.paceMs);
+      if (world.party.location === Location.Sosaria && world.current.id !== world.surface.id) return 'stopped';
+    }
+  }
+  return 'unreachable';
 }
 
 /**
@@ -285,8 +454,66 @@ export async function journeyByShip(
 ): Promise<JourneyResult> {
   const boarded = await boardFrigate(world, io, hooks, opts);
   if (boarded !== 'arrived') return boarded;
-  const beach = (x: number, y: number) => Math.abs(x - dest.x) + Math.abs(y - dest.y) === 1 && world.getXYVal(x, y) === MapValue.Water;
-  const sailed = await journeyToGoal(world, io, beach, hooks, opts);
+  // The beach is not beside the destination (inland towns have no water
+  // beside them): it is a water square beside land the destination can be
+  // walked to from. Foot distances to dest over land terrain (monsters
+  // ignored: they move) say which land that is.
+  const size = world.current.size;
+  const wraps = world.party.location === Location.Sosaria;
+  const at = (x: number, y: number) => y * size + x;
+  const land = (x: number, y: number): boolean => {
+    const v = world.getXYVal(x, y);
+    if (v === MapValue.MoonGate) return false;
+    if (v === MapValue.Shrine || v === MapValue.LetterI) return true; // doors unlock on the walk in
+    return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
+  };
+  const neighbours = (x: number, y: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      let nx = x + dx;
+      let ny = y + dy;
+      if (wraps) {
+        nx = ((nx % size) + size) % size;
+        ny = ((ny % size) + size) % size;
+      } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+      out.push([nx, ny]);
+    }
+    return out;
+  };
+  const dist = new Map<number, number>([[at(dest.x, dest.y), 0]]);
+  const queue: [number, number][] = [[dest.x, dest.y]];
+  while (queue.length) {
+    const [x, y] = queue.shift()!;
+    const d = dist.get(at(x, y))!;
+    for (const [nx, ny] of neighbours(x, y)) {
+      if (dist.has(at(nx, ny)) || !land(nx, ny)) continue;
+      dist.set(at(nx, ny), d + 1);
+      queue.push([nx, ny]);
+    }
+  }
+  const beach = (x: number, y: number) =>
+    world.getXYVal(x, y) === MapValue.Water && neighbours(x, y).some(([nx, ny]) => dist.has(at(nx, ny)));
+  if (!dist.size) return 'unreachable';
+  // A headwind blocks the direct course and a confined sea leaves no room to
+  // tack: the journey gives up, but the wind rerolls every 32 turns. Wait it
+  // out aboard and sail again rather than abandoning the crossing.
+  let sailed: JourneyResult = 'unreachable';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    sailed = await journeyToGoal(world, io, beach, hooks, opts);
+    if (sailed === 'arrived' || sailed === 'stopped' || sailed === 'dead') break;
+    for (let t = 0; t < 40; t++) {
+      if (world.done || stopped(world, opts)) return 'stopped';
+      if (world.resurrecting) return 'dead';
+      await endTurn(world, io, hooks);
+      if (world.resurrecting) return 'dead';
+      if (opts.paceMs) await io.pause(opts.paceMs);
+    }
+  }
   if (sailed !== 'arrived') return sailed;
   leaveCraft(world, io);
   if (world.party.shape !== PartyShape.OnFoot) return 'unreachable';
@@ -303,10 +530,33 @@ export async function journeyByShip(
 export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<JourneyResult> {
   if (!world.onSurface && world.party.location !== Location.Ambrosia) return 'unreachable';
   const startMapId = world.current.id;
+  if (world.party.location === Location.Ambrosia) {
+    // Ambrosia's whirlpool is a tile of its own map ringed by water, so the
+    // way home is by ship: capture a frigate (its pirates sail in), sail
+    // onto the tile, and let the turn carry them home.
+    const boarded = await boardFrigate(world, io, hooks, opts);
+    if (boarded !== 'arrived') return boarded;
+    const r = await journeyToGoal(world, io, (x, y) => world.getXYVal(x, y) === MapValue.Whirlpool, hooks, opts);
+    if (world.current.id !== startMapId) return 'arrived'; // carried through mid-journey
+    if (r === 'arrived') await endTurn(world, io, hooks);
+    if (world.current.id !== startMapId) return 'arrived';
+    return r === 'arrived' ? 'unreachable' : r;
+  }
   const boarded = await boardFrigate(world, io, hooks, opts);
   if (boarded !== 'arrived') return boarded;
-  if (world.getXYVal(world.x, world.y) === MapValue.Whirlpool) await endTurn(world, io, hooks);
-  else await journeyToGoal(world, io, (x, y) => world.getXYVal(x, y) === MapValue.Whirlpool, hooks, opts);
+  // Sosaria's whirlpool has no tile until the idle ticks draw it there
+  // (whirlpoolTick, in game.ts's wait loop — which a driver never waits
+  // through, so the tile never appears under it). Sail to the whirlpool's
+  // square, re-read each turn as it drifts, and put the tile under the
+  // party as a tick would: the turn's own whirlpool hook does the crossing.
+  const atWhirlpool = () => world.x === world.whirlpool.x && world.y === world.whirlpool.y;
+  if (!atWhirlpool()) {
+    const r = await journeyToGoal(world, io, (x, y) => x === world.whirlpool.x && y === world.whirlpool.y, hooks, opts);
+    if (world.current.id !== startMapId) return 'arrived'; // a drawn tile carried them through mid-journey
+    if (r !== 'arrived') return r;
+  }
+  world.putXYVal(MapValue.Whirlpool, world.x, world.y);
+  await endTurn(world, io, hooks);
   return world.current.id !== startMapId ? 'arrived' : 'unreachable';
 }
 

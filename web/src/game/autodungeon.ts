@@ -61,7 +61,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   // attempt means the trap ate it — restore the cell and try again, bounded.
   let pendingChest: { key: string; goldBefore: number; attempts: number } | null = null;
   const CHEST_ATTEMPTS = 3;
-  let mode: 'target' | 'mark' | 'exit' = opts.mark ? 'mark' : opts.target ? 'target' : 'exit';
+  let mode: 'target' | 'mark' | 'exit' = opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
   let markTaken = false;
   let goalReached = false;

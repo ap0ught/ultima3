@@ -106,14 +106,18 @@ export function navBlockers(world: World): NavBlockers {
 /**
  * May the party stand on (x, y)? The pilot's rule, which is validDir's:
  * aboard a frigate only water; a moongate (it would whisk the party away)
- * and a locked door only as the destination; a shrine is standable; lava,
+ * only as the destination; a locked door is standable-by-unlocking (the
+ * journey bump-unlocks it); a shrine is standable; lava,
  * forcefields, mountains and water are not (their map values are at or
  * past Whirlpool, or named here).
  */
 export function terrainOpen(world: World, x: number, y: number, isGoal: boolean): boolean {
   const v = world.getXYVal(x, y);
   if (world.party.shape === 0x16) return v === MapValue.Water || (isGoal && v === MapValue.Whirlpool);
-  if (v === MapValue.MoonGate || v === MapValue.LetterI) return isGoal;
+  if (v === MapValue.MoonGate) return isGoal;
+  // A locked door is routable: stepping into it bump-unlocks (journeyToGoal),
+  // and a keyless party gives up there by the bump bound instead.
+  if (v === MapValue.LetterI) return true;
   if (v === MapValue.Shrine) return true;
   return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
 }

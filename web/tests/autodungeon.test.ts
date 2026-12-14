@@ -77,6 +77,12 @@ describe('runAutoDungeon', () => {
     expect([0, 1, 2, 3].every((m) => (world.member(m).marks & (1 << ((5 & 3) + 4))) !== 0)).toBe(true);
   });
 
+  it('markAll alone still goes for the mark (the planner passes only markAll)', async () => {
+    const { world, io } = dungeon();
+    expect(await runAutoDungeon(world, io, { markAll: true })).toBe('mark');
+    expect([0, 1, 2, 3].every((m) => (world.member(m).marks & (1 << ((5 & 3) + 4))) !== 0)).toBe(true);
+  });
+
   it('climbs straight out when no goal is set', async () => {
     const { world, io } = dungeon();
     world.x = 3;

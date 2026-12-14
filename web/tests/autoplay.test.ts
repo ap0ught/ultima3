@@ -2,7 +2,15 @@
 // interaction legs (DIG, EVOCARE, INSERT) on synthetic maps.
 import { describe, expect, it } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
-import { nextAutoplayGoal, digAtSite, evocareSerpent, insertExodusCards, runAutoplay } from '../src/game/autoplay.ts';
+import {
+  nextAutoplayGoal,
+  digAtSite,
+  digExotics,
+  evocareSerpent,
+  ambrosiaLeg,
+  insertExodusCards,
+  runAutoplay,
+} from '../src/game/autoplay.ts';
 import { attackMonster, showBall } from '../src/game/combat.ts';
 import { bombTrap } from '../src/game/actions.ts';
 import type { TurnHooks } from '../src/game/turn.ts';
@@ -90,6 +98,105 @@ describe('interaction legs', () => {
     expect(world.journal.serpentParted).toBe(true);
     expect(world.y).toBe(13); // teleported across the serpent
   });
+
+  it('digs exotics until there is one per living member (DIG repeats at a site)', async () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    strong(world);
+    const io = new FakeIO(world.resources);
+    world.x = 0x20;
+    world.y = 0x03;
+    expect(await digExotics(world, io, hooks(world, io), {}, policyState())).toBe('ok');
+    expect(world.party.gear(true, 15)).toBeGreaterThanOrEqual(4);
+    expect(world.party.gear(false, 7)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('walks out of town before digging (the planner prepares inside a town)', async () => {
+    const world = newWorld(5);
+    world.enterMap(MapId.FirstTown);
+    world.party.location = Location.Town;
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.surface.tiles.fill(MapValue.Grass);
+    world.surface.monsters.bytes.fill(0);
+    world.returnX = 32;
+    world.returnY = 3;
+    world.x = 5;
+    world.y = 5;
+    strong(world);
+    const io = new FakeIO(world.resources);
+    expect(await digAtSite(world, io, hooks(world, io), {}, policyState(), { x: 0x21, y: 0x03 })).toBe('ok');
+    expect(world.party.location).toBe(Location.Sosaria); // dug on the surface, not in the town map
+    expect(world.party.gear(true, 15)).toBe(1);
+  });
+
+  it('walks out of town before EVOCARE (the serpent is not in the town map)', async () => {
+    const world = newWorld(5);
+    world.enterMap(MapId.FirstTown);
+    world.party.location = Location.Town;
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.surface.tiles.fill(MapValue.Grass);
+    world.surface.monsters.bytes.fill(0);
+    world.surface.tiles[11 * world.surface.size + 10] = MapValue.SnakeBottom;
+    world.returnX = 10;
+    world.returnY = 8;
+    world.x = 5;
+    world.y = 5;
+    strong(world);
+    world.member(1).bytes[14] |= 0x40;
+    const io = new FakeIO(world.resources);
+    expect(await evocareSerpent(world, io, hooks(world, io), {}, policyState())).toBe('ok');
+    expect(world.journal.serpentParted).toBe(true);
+  });
+
+  it('sails between Ambrosia\u2019s shrines, which no foot path joins', async () => {
+    const world = newWorld(5);
+    world.enterMap(MapId.Ambrosia);
+    world.party.location = Location.Ambrosia;
+    world.current.tiles.fill(MapValue.Water);
+    const island = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) world.current.tiles[y * world.current.size + x] = MapValue.Grass;
+    };
+    island(29, 35, 51, 57); // arrival island
+    island(4, 8, 4, 8);
+    island(53, 57, 25, 29);
+    island(2, 6, 34, 38);
+    island(43, 47, 50, 54);
+    for (const [x, y] of [
+      [6, 6],
+      [55, 27],
+      [4, 36],
+      [45, 52],
+    ] as const)
+      world.current.tiles[y * world.current.size + x] = MapValue.Shrine;
+    world.current.tiles[60 * world.current.size + 32] = MapValue.Whirlpool;
+    world.monsters.bytes.fill(0);
+    world.monsters.setType(0, MapValue.Pirate);
+    world.monsters.setTileUnder(0, MapValue.Water);
+    world.monsters.setPosition(0, 40, 54);
+    world.monsters.setHp(0, 0xc0);
+    world.current.tiles[54 * world.current.size + 40] = MapValue.Pirate;
+    world.windEnabled = false;
+    world.x = 32;
+    world.y = 54;
+    strong(world);
+    world.party.gold = 5000;
+    world.party.food = 1000;
+    const io = new FakeIO(world.resources);
+    const h = hooks(world, io);
+    h.goWhirlpool = async () => {
+      world.returnToSurface();
+      world.party.location = Location.Sosaria;
+      world.party.shape = 0x16;
+    };
+    const state = policyState();
+    state.shrineBudget = 1800;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    expect(world.party.location).toBe(Location.Sosaria); // sailed home through the whirlpool
+    expect(world.member(0).marks & 0x0f).toBe(0x0f); // all four cards searched for
+  }, 30000);
 
   it('INSERTs the four cards in order and destroys Exodus', async () => {
     const world = newWorld(5);

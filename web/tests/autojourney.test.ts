@@ -8,6 +8,7 @@ import {
   townRoutine,
   findCounterStand,
   journeyByShip,
+  boardFrigate,
   sailWhirlpool,
   healerNeed,
   grocerAmount,
@@ -199,6 +200,134 @@ describe('transport: frigates and the whirlpool', () => {
     };
     expect(await sailWhirlpool(world, io, h)).toBe('arrived');
     expect(world.party.location).toBe(Location.Ambrosia);
+  });
+
+  it('sails to a beach inland destinations can be walked to from', async () => {
+    const world = surface();
+    world.current.tiles.fill(MapValue.Water);
+    rect(world, 2, 6, 10, 10);
+    rect(world, 18, 24, 8, 12); // a land block: its centre is not beside water
+    world.current.tiles[10 * world.current.size + 6] = MapValue.Frigate;
+    world.windEnabled = false;
+    world.x = 3;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyByShip(world, io, { x: 21, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([21, 10]);
+  });
+
+  it('sails to the whirlpool by its square when no whirlpool tile is drawn', async () => {
+    const world = coast();
+    world.whirlpool = { x: 12, y: 10, dx: 1, dy: 0 }; // coords only: the tile is drawn by idle ticks, which a driver never waits through
+    const io = new FakeIO(world.resources);
+    const h = hooks(world, io);
+    h.goWhirlpool = async () => {
+      world.enterMap(421);
+      world.party.location = Location.Ambrosia;
+      world.party.shape = 0x7e;
+      world.x = 32;
+      world.y = 54;
+    };
+    expect(await sailWhirlpool(world, io, h)).toBe('arrived');
+    expect(world.party.location).toBe(Location.Ambrosia);
+  });
+
+  it('captures an Ambrosian pirate to sail home through its whirlpool', async () => {
+    const world = newWorld(5);
+    world.enterMap(421);
+    world.party.location = Location.Ambrosia;
+    world.current.tiles.fill(MapValue.Water);
+    rect(world, 28, 36, 50, 56); // the arrival island
+    world.current.tiles[58 * world.current.size + 32] = MapValue.Whirlpool;
+    world.monsters.bytes.fill(0);
+    const m = world.monsters;
+    m.setType(0, MapValue.Pirate);
+    m.setTileUnder(0, MapValue.Water);
+    m.setPosition(0, 38, 58);
+    m.setHp(0, 0xc0); // Attack behaviour, as Ambrosia's pirates come
+    world.current.tiles[58 * world.current.size + 38] = MapValue.Pirate;
+    world.x = 32;
+    world.y = 54;
+    for (let i = 0; i < 4; i++) {
+      const p = world.member(i);
+      p.bytes[28] = 1;
+      p.bytes[29] = 0x90;
+      p.hitPoints = 400;
+      p.bytes[48] = 6;
+      p.bytes[40] = 4;
+      p.status = 'G';
+    }
+    world.autoJourney = true;
+    world.autoCombat = true;
+    const io = new FakeIO(world.resources);
+    const h = hooks(world, io);
+    h.goWhirlpool = async () => {
+      world.returnToSurface();
+      world.party.location = Location.Sosaria;
+      world.party.shape = 0x16;
+    };
+    expect(await sailWhirlpool(world, io, h)).toBe('arrived');
+    expect(world.party.location).toBe(Location.Sosaria);
+    expect(world.party.shape).toBe(0x16);
+  });
+
+  it('waits out a headwind and sails on when the wind shifts', async () => {
+    const world = surface();
+    world.current.tiles.fill(MapValue.Water);
+    rect(world, 2, 6, 8, 12); // home shore
+    rect(world, 18, 22, 8, 12); // far shore
+    rect(world, 7, 16, 9, 9); // channel walls: no room to tack, and no walkway to the far shore
+    rect(world, 7, 16, 11, 11);
+    world.current.tiles[10 * world.current.size + 7] = MapValue.Frigate; // in the channel mouth: east is the only way out
+    world.x = 3;
+    world.y = 10;
+    world.windEnabled = true;
+    world.windDirection = 2; // east wind: the eastward crossing is against it...
+    world.windTimer = 45; // ...past one attempt's patience, inside the retry wait
+    const io = new FakeIO(world.resources);
+    expect(await journeyByShip(world, io, { x: 20, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([20, 10]);
+  });
+
+  it('beaches by a door-walled shrine and unlocks in', async () => {
+    const world = surface();
+    world.current.tiles.fill(MapValue.Water);
+    rect(world, 2, 6, 8, 12);
+    rect(world, 18, 24, 8, 12);
+    for (let y = 8; y <= 12; y++) {
+      world.current.tiles[y * world.current.size + 21] = MapValue.Wall2;
+      world.current.tiles[y * world.current.size + 25] = MapValue.Wall2;
+    }
+    for (let x = 21; x <= 25; x++) {
+      world.current.tiles[7 * world.current.size + x] = MapValue.Wall2;
+      world.current.tiles[13 * world.current.size + x] = MapValue.Wall2;
+    }
+    world.current.tiles[10 * world.current.size + 21] = MapValue.LetterI; // the shrine room's only door
+    world.current.tiles[10 * world.current.size + 6] = MapValue.Frigate;
+    world.windEnabled = false;
+    world.party.keys = 1;
+    world.x = 3;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyByShip(world, io, { x: 23, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([23, 10]);
+  });
+
+  it('captures a pirate frigate when no unmanned frigate lies on Sosaria', async () => {
+    const world = coast();
+    world.current.tiles[10 * world.current.size + 6] = MapValue.Grass; // no frigate tile anywhere
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 1;
+      p.bytes[29] = 0x90; // 400 max HP: ship help sends a pirate only past 150
+      p.hitPoints = 400;
+      p.bytes[48] = 6;
+      p.bytes[40] = 4;
+      p.status = 'G';
+    }
+    const io = new FakeIO(world.resources);
+    expect(await boardFrigate(world, io, hooks(world, io))).toBe('arrived');
+    expect(world.party.shape).toBe(0x16); // aboard the captured pirate's frigate
   });
 
   it('sails with the wind simulated: calm and following winds cross, a headwind gives up', async () => {
@@ -397,6 +526,22 @@ describe('journey bumps, wind and doors', () => {
     const io = new FakeIO(world.resources);
     expect(await journeyTo(world, io, { x: 5, y: 10 }, hooks(world, io))).toBe('unreachable');
     expect([world.x, world.y]).toEqual([4, 10]);
+  });
+
+  it('walks through a locked door on the way (keys permitting)', async () => {
+    const world = surface();
+    for (let y = 0; y < 64; y++) {
+      world.current.tiles[y * world.current.size + 5] = MapValue.Water;
+      world.current.tiles[y * world.current.size + 10] = MapValue.Water;
+    }
+    world.current.tiles[10 * world.current.size + 5] = MapValue.LetterI; // the only way into x6..9
+    world.party.keys = 1;
+    world.x = 3;
+    world.y = 10;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 8, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([8, 10]);
+    expect(world.party.keys).toBe(0); // the door took the key
   });
 
   it('cannot sail east into an east wind', async () => {

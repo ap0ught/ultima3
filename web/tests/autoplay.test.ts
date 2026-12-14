@@ -237,6 +237,31 @@ describe('prepareAtTown', () => {
     expect(world.current.id).toBe(MapId.FirstTown);
     expect(world.member(0).hitPoints).toBeGreaterThan(50);
   });
+
+  it('detours to Lord British when a level-up is due (organic XP becomes max HP)', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town;
+    world.current.tiles[18 * world.current.size + 45] = MapValue.Castle;
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0;
+      p.bytes[29] = 100;
+      p.hitPoints = 100;
+      p.bytes[30] = 1; // level 2: at 100 max HP, a rise is due
+    }
+    world.party.gold = 9999;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(await prepareAtTown(world, io, hooks(world, io), {})).toBe('ok');
+    expect(world.current.id).toBe(MapId.LordBritishCastle);
+    expect(world.member(0).maxHitPoints).toBeGreaterThan(100);
+  });
 });
 
 describe('grindUntilReady', () => {

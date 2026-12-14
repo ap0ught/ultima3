@@ -88,9 +88,24 @@ const isStopped = (world: World, opts: AutoplayOptions) => !world.autoJourney ||
 /** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed. */
 export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
   if (isStopped(world, opts)) return 'stopped';
+  // Level-ups are Lord British's alone: after the town routine, detour to his
+  // castle when anyone is due (a failed detour journey only defers the rise).
+  const maybeLordBritish = async (): Promise<LegResult> => {
+    if (!aliveMembers(world).some((m) => levelUpDue(world.member(m)))) return 'ok';
+    if (world.current.id === MapId.LordBritishCastle) return 'ok';
+    const out = await journeyToPlace(world, io, 'lordbritish', hooks, opts);
+    const leg = legOf(out.result);
+    if (leg === 'stopped' || leg === 'dead') return leg;
+    if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
+      const r = await townRoutine(world, io, hooks, opts);
+      return r.stopped ? 'stopped' : 'ok';
+    }
+    return 'ok';
+  };
   if (world.inTownOrCastle) {
     const r = await townRoutine(world, io, hooks, opts);
-    return r.stopped ? 'stopped' : 'ok';
+    if (r.stopped) return 'stopped';
+    return maybeLordBritish();
   }
   // Towns before castles: a castle's counters are few (Lord British's has no
   // guild or grocer), so a castle is a prepare stop only when a level-up is
@@ -124,7 +139,8 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   if (leg !== 'ok') return leg;
   if (out.entered === 'town' || out.entered === 'castle') {
     const r = await townRoutine(world, io, hooks, opts);
-    return r.stopped ? 'stopped' : 'ok';
+    if (r.stopped) return 'stopped';
+    return maybeLordBritish();
   }
   return 'failed';
 }

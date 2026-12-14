@@ -158,6 +158,7 @@ export async function journeyToGoal(
     if (!dirName) {
       if (++passes > (aboardShip ? 120 : 40)) return 'unreachable';
       await endTurn(world, io, hooks);
+      io.redrawMap(); // the loop internalizes Game.run's per-turn redraw; without it the view freezes while stepping
       if (opts.paceMs) await io.pause(opts.paceMs);
       if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
       continue;
@@ -193,6 +194,7 @@ export async function journeyToGoal(
     if (world.done || world.party.location === Location.Dungeon) return world.done ? 'stopped' : 'unreachable';
     await endTurn(world, io, hooks);
     if (world.resurrecting) return 'dead';
+    io.redrawMap(); // paint each step before pacing (see the pass branch above)
     if (opts.paceMs) await io.pause(opts.paceMs);
     if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
     if (bumpGiveUp) return 'unreachable';

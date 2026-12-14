@@ -64,9 +64,11 @@ describe('journeyTo', () => {
     world.x = 10;
     world.y = 10;
     const io = new FakeIO(world.resources);
+    const redrawsBefore = io.redraws;
     expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('arrived');
     expect([world.x, world.y]).toEqual([13, 10]);
     expect(world.party.moves).toBeGreaterThan(0); // turns really passed (endTurn ran)
+    expect(io.redraws - redrawsBefore).toBeGreaterThanOrEqual(3); // each step repaints (the frozen-view live bug)
   });
 
   it('stops mid-game when turned off, and resumes after manual play', async () => {

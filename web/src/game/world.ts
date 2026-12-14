@@ -22,6 +22,7 @@ import { Random } from './random.ts';
 import { MapValue } from './tiles.ts';
 import { type JournalState, emptyJournal } from './journal.ts';
 import type { Appearance } from './appearance.ts';
+import type { AutoSpeed } from './autojourney.ts';
 import { speech } from './talk.ts';
 
 /** A loaded map plus the creatures living on it. */
@@ -862,6 +863,12 @@ export class World {
    * like the flag: never saved, cleared when the journey ends or is stopped.
    */
   autoJourneyDestination: string | null = null;
+
+  /**
+   * Auto-journey pacing (autojourney.ts AUTO_PACE_MS), cycled from the Pause
+   * menu. Session state like autoJourney: never saved, always 'normal' on load.
+   */
+  autoSpeed: AutoSpeed = 'normal';
 
   /** Called when the game itself turns auto-journey off, so the page can show it. */
   onAutoJourneyChange: (() => void) | null = null;

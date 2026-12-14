@@ -43,7 +43,7 @@ import { TILE_SETS, helpPages, isModern, PAGE_ROWS, PAGE_WIDTH, tileSetLabel } f
 import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../game/journal.ts';
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
-import { journeyPlaces, autoJourneySelection } from '../game/autojourney.ts';
+import { journeyPlaces, autoJourneySelection, nextAutoSpeed, autoSpeedLabel } from '../game/autojourney.ts';
 import { inPlayWay, updateLabel, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
 import { ROSTER_SIZE } from '../game/player.ts';
@@ -1238,6 +1238,7 @@ export class Screen implements GameIO {
         ...resume,
         { key: 'A', label: `Auto combat: ${onOff(w.autoCombat)}` },
         ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
+        ...(title === 'Paused' ? [{ key: 'S', label: `Auto speed: ${autoSpeedLabel(w.autoSpeed)}` }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -1265,6 +1266,9 @@ export class Screen implements GameIO {
           break;
         case 'J':
           await this.chooseAutoJourney();
+          break;
+        case 'S':
+          w.autoSpeed = nextAutoSpeed(w.autoSpeed); // flips in place, like Auto combat; Pause-only for now (see autojourney.ts)
           break;
         case 'P':
           await this.gameplayMenu();

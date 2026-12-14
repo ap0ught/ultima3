@@ -554,7 +554,9 @@ These apply whatever tile set and sound set are chosen.
   equipment, and take Lord British's level-ups. It starts from wherever
   manual play has left the party, any keypress takes over again at once,
   and it is never saved with the game: resuming a save always starts
-  manual. "Full autoplay" in the same picker goes further: it works
+  manual. Its speed is cycled in the Pause menu (Auto speed: Slow,
+  Normal, Fast or Instant — Pause-only for now, since any keypress is a
+  takeover) and likewise starts at Normal on load. "Full autoplay" in the same picker goes further: it works
   through the milestones — the Marks in their dungeons, the exotics dug
   up, the whirlpool to Ambrosia for the Cards and shrines, the remaining
   Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'
@@ -788,7 +790,7 @@ those builds and a modern developer sensibility.
   LairWare's font had an i like a semicolon and an n and m like small
   capitals. It is set from the font's outlines at the screen's own size,
   as the Ultima V port sets it, each letter filling most of its cell; the
-  diamonds of ****VICTORY!**** stay. Remastered, PC VGA and PC Ultima V
+  diamonds of \***\*VICTORY!\*\*** stay. Remastered, PC VGA and PC Ultima V
   share it; Lairware and Macintosh B&W keep LairWare's font.
 
 #### The sound

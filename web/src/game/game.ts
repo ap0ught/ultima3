@@ -26,7 +26,7 @@ import { runDungeon } from './dungeon.ts';
 import { checkAllDead } from './death.ts';
 import { MapId } from '../data/resources.ts';
 import { inPlayNotice, wrapWords, type UpdateHook } from './updateOffer.ts';
-import { journeyToPlace, townRoutine } from './autojourney.ts';
+import { journeyToPlace, townRoutine, AUTO_PACE_MS } from './autojourney.ts';
 import { runAutoplay } from './autoplay.ts';
 
 /** How long the game waits for a key before passing the turn automatically (the original: ~5 seconds). */
@@ -179,7 +179,7 @@ export class Game {
   private async runAutoJourney(): Promise<void> {
     const { world, io } = this;
     const stop = () => !world.autoJourney;
-    const paceMs = 160;
+    const paceMs = AUTO_PACE_MS[world.autoSpeed];
     try {
       const dest = world.autoJourneyDestination;
       if (dest === '__autoplay__') {

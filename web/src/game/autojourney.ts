@@ -72,6 +72,23 @@ export function takeOverAutoJourney(world: World): boolean {
   return true;
 }
 
+/**
+ * Auto-journey pacing, cycled from the Pause menu (key S): how long the
+ * driver waits between steps while the player watches. Session-only (like
+ * autoJourney itself): never saved, so a resumed game starts at normal.
+ * Live [/] key adjustments are not offered in v1: any manual keypress is a
+ * takeover (main.ts clears autoJourney), so the keys would be eaten as one.
+ */
+export type AutoSpeed = 'slow' | 'normal' | 'fast' | 'instant';
+export const AUTO_SPEEDS: readonly AutoSpeed[] = ['slow', 'normal', 'fast', 'instant'];
+export const AUTO_PACE_MS: Record<AutoSpeed, number> = { slow: 400, normal: 160, fast: 40, instant: 0 };
+export function nextAutoSpeed(speed: AutoSpeed): AutoSpeed {
+  return AUTO_SPEEDS[(AUTO_SPEEDS.indexOf(speed) + 1) % AUTO_SPEEDS.length];
+}
+export function autoSpeedLabel(speed: AutoSpeed): string {
+  return speed.charAt(0).toUpperCase() + speed.slice(1);
+}
+
 export type AutoJourneySelection = { kind: 'off' } | { kind: 'autoplay' } | { kind: 'town' } | { kind: 'place'; name: string };
 
 /**
@@ -786,9 +803,20 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
     if (world.party.gold === goldBefore && healerNeed(world) === need) break;
   }
 
+  // Resurrection reserve: while a raising is owed and unaffordable, later
+  // stages must not spend the gold away — the healer above goes first, and
+  // fight earnings top the reserve up between routines.
+  const raisingOwed = [0, 1, 2, 3].reduce((sum, m) => {
+    if (world.party.memberSlot(m) < 0) return sum;
+    const s = world.member(m).status;
+    return sum + (s === 'A' ? HEALER_COST['4'] : s === 'D' ? HEALER_COST['3'] : 0);
+  }, 0);
+  const reserveHeld = raisingOwed > 0 && world.party.gold < raisingOwed;
+
   // Guild supplies, then food.
   if (
     !result.stopped &&
+    !reserveHeld &&
     (world.party.keys < state.keysTarget ||
       world.party.torches < state.torchesTarget ||
       world.party.powders < state.powdersTarget ||
@@ -796,11 +824,11 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
   ) {
     await visitShop(5, 'B', 'guild supplies');
   }
-  if (!result.stopped && grocerAmount(world, state.foodTarget) > 0) await visitShop(1, 'B', 'bought food');
+  if (!result.stopped && !reserveHeld && grocerAmount(world, state.foodTarget) > 0) await visitShop(1, 'B', 'bought food');
 
   // Auto-upgrade equipment, weapons then armour.
-  if (!result.stopped && autoUpgradePlan(world, true).length) await visitShop(3, 'B', 'auto-upgraded weapons');
-  if (!result.stopped && autoUpgradePlan(world, false).length) await visitShop(4, 'B', 'auto-upgraded armour');
+  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, true).length) await visitShop(3, 'B', 'auto-upgraded weapons');
+  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, false).length) await visitShop(4, 'B', 'auto-upgraded armour');
 
   // Lord British's level-ups, one audience per member due.
   const lbSlot = Array.from({ length: 32 }, (_, i) => i).find((i) => world.monsters.type(i) === MapValue.LordBritish);

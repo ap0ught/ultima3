@@ -14,6 +14,10 @@ import {
   grocerAmount,
   autoJourneySelection,
   takeOverAutoJourney,
+  AUTO_PACE_MS,
+  AUTO_SPEEDS,
+  nextAutoSpeed,
+  autoSpeedLabel,
 } from '../src/game/autojourney.ts';
 import { Game } from '../src/game/game.ts';
 import { attackMonster } from '../src/game/combat.ts';
@@ -383,6 +387,29 @@ describe('transport: frigates and the whirlpool', () => {
 });
 
 describe('townRoutine', () => {
+  it('keeps a resurrection reserve: no guild, food or upgrades while a raising is unaffordable', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(3).status = 'D';
+    world.member(3).hitPoints = 0;
+    world.autoJourney = true;
+    world.party.gold = 300; // resurrection costs 500: not yet affordable
+    world.party.keys = 0;
+    world.party.torches = 0;
+    world.party.food = 0;
+    const result = await townRoutine(world, io, hooks(world, io));
+    expect(result.stopped).toBe(false);
+    expect(world.party.gold).toBe(300); // nothing spent the reserve away
+    expect(result.actions).not.toContain('guild supplies');
+    expect(result.actions).not.toContain('bought food');
+    expect(result.actions.join(' ')).not.toContain('auto-upgraded');
+  });
+
   it('finds the counter stands by shop number', () => {
     const { world } = townScene();
     expect(findCounterStand(world, 3)).toMatchObject({ x: 10, y: 35, dx: 1, dy: 0 });
@@ -598,6 +625,25 @@ describe('picker selection and takeover', () => {
     expect(autoJourneySelection(3, true, places)).toEqual({ kind: 'place', name: 'Britain' });
     expect(autoJourneySelection(2, false, places)).toEqual({ kind: 'place', name: 'Britain' });
     expect(autoJourneySelection(9, false, places)).toBeNull();
+  });
+
+  it('auto speed cycles through strictly faster paces back to the start, defaulting to normal', () => {
+    let speed: (typeof AUTO_SPEEDS)[number] = 'slow';
+    const seen: string[] = [speed];
+    for (let i = 0; i < AUTO_SPEEDS.length; i++) {
+      speed = nextAutoSpeed(speed);
+      seen.push(speed);
+    }
+    expect(seen).toEqual(['slow', 'normal', 'fast', 'instant', 'slow']);
+    const paces = AUTO_SPEEDS.map((s) => AUTO_PACE_MS[s]);
+    expect(paces).toEqual([400, 160, 40, 0]);
+    expect(paces[0]).toBeGreaterThan(paces[1]);
+    expect(paces[1]).toBeGreaterThan(paces[2]);
+    expect(paces[2]).toBeGreaterThan(paces[3]);
+    expect(autoSpeedLabel('instant')).toBe('Instant');
+    const world = newWorld(5);
+    expect(world.autoSpeed).toBe('normal'); // session default: a resumed game starts manual-paced
+    expect(AUTO_PACE_MS[world.autoSpeed]).toBe(160); // the pace Game.runAutoJourney reads
   });
 
   it('takeover clears the flag and the callback exactly once', () => {

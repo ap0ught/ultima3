@@ -51,7 +51,7 @@ class BatchIO extends FakeIO {
   }
   private note(): void {
     if (this.boundWorld.party.moves > MAX_MOVES) throw new Stall(`moves bound ${MAX_MOVES} exceeded`);
-    if (++this.waits > 600_000) throw new Stall('wait bound exceeded');
+    if (++this.waits > 150_000) throw new Stall('wait bound exceeded');
   }
   override print(text: string): void {
     this.output = (this.output + text).slice(-8000);

@@ -577,3 +577,239 @@ describe('confirmations refused, the gold cap, a full bag, and the dead', () => 
     expect(autoSellPlan(seller, true)).toContainEqual({ index: 2, count: 1, proceeds: 30 });
   });
 });
+
+/**
+ * The shipped base party, exactly as `newWorld()` starts it — no hand-built
+ * members. Scenes that touch gold or the bag say so in their name; the
+ * members' classes and readied/worn bytes are never overridden.
+ */
+describe('the shipped base party in a real shop (newWorld() defaults)', () => {
+  const weaponsOf = (world: World) => [0, 1, 2, 3].map((m) => world.member(m).bytes[48]);
+  const armourOf = (world: World) => [0, 1, 2, 3].map((m) => world.member(m).bytes[40]);
+  const bagOf = (world: World, isWeapon: boolean, last: number) =>
+    Array.from({ length: last }, (_, i) => (i > 0 ? world.party.gear(isWeapon, i) : 0));
+  const runShop = async (world: World, shopNumber: number, member: number, keys: string[]) => {
+    const io = new FakeIO(world.resources);
+    io.keys = keys;
+    await shop(world, io, shopNumber, member);
+    return io;
+  };
+  const everyStepUsable = (world: World, isWeapon: boolean) => {
+    for (const step of autoUpgradePlan(world, isWeapon)) expect(world.canUse(world.member(step.member), isWeapon, step.index)).toBe(true);
+  };
+
+  it('ships the base party these scenarios start from: 600 pooled gold, an empty bag, all daggers and cloth', () => {
+    const world = newWorld();
+    expect(world.party.surfaceX).toBe(42); // a basic town's stock, not Dawn (37), as a new game starts
+    expect(world.party.gold).toBe(600);
+    expect(world.party.food).toBe(600);
+    expect(world.party.size).toBe(4);
+    expect([world.party.keys, world.party.torches, world.party.powders, world.party.gems]).toEqual([0, 0, 0, 0]);
+    expect(
+      [0, 1, 2, 3].map((m) => {
+        const p = world.member(m);
+        return [p.name, p.classLetter, p.status, p.bytes[48], p.bytes[40], p.gold];
+      }),
+    ).toEqual([
+      ['Tatiana', 'T', 'G', 1, 1, 0],
+      ['Roderic', 'R', 'G', 1, 1, 0],
+      ['Norric', 'C', 'G', 1, 1, 0],
+      ['Ghiselle', 'W', 'G', 1, 1, 0],
+    ]); // pooling has emptied every member's own purse into the party's 600
+    expect(bagOf(world, true, 16)).toEqual(new Array(16).fill(0));
+    expect(bagOf(world, false, 8)).toEqual(new Array(8).fill(0));
+    // The class gates the plans must respect, pinned for the base classes.
+    expect(world.canUse(world.member(0), true, 6)).toBe(true); // Thief: sword
+    expect(world.canUse(world.member(0), true, 7)).toBe(false); // Thief: not the 2-H sword
+    expect(world.canUse(world.member(0), false, 2)).toBe(true); // Thief: leather
+    expect(world.canUse(world.member(0), false, 3)).toBe(false); // Thief: not chain
+    expect(world.canUse(world.member(1), true, 7)).toBe(true); // Ranger: 2-H sword, bow, all armour
+    expect(world.canUse(world.member(2), true, 2)).toBe(true); // Cleric: mace
+    expect(world.canUse(world.member(2), true, 5)).toBe(false); // Cleric: not a bow
+    expect(world.canUse(world.member(2), false, 3)).toBe(true); // Cleric: chain
+    expect(world.canUse(world.member(3), true, 1)).toBe(true); // Wizard may ready a dagger...
+    expect(world.canUse(world.member(3), true, 2)).toBe(false); // ...but nothing else, and no armour above cloth
+    expect(world.canUse(world.member(3), false, 2)).toBe(false);
+  });
+
+  it('basic town, weapons Auto upgrade: 480 of the starting 600 is spent, the Wizard keeps his dagger', async () => {
+    const world = newWorld();
+    everyStepUsable(world, true);
+    const plan = autoUpgradePlan(world, true);
+    expect(plan).toEqual([
+      { member: 1, index: 7, price: 250 }, // Roderic the Ranger: 2-H sword
+      { member: 0, index: 6, price: 200 }, // Tatiana the Thief: sword, the best she may ready here
+      { member: 2, index: 2, price: 30 }, // Norric the Cleric: a mace he can use
+    ]); // Ghiselle the Wizard: no step — a dagger is no purchase for a pure wizard
+    const io = await runShop(world, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(io.output).toContain('Total 480gp? (Y/N)-Y');
+    expect(world.party.gold).toBe(600 - plan.reduce((sum, s) => sum + s.price, 0)); // 120 left, no reserve held back
+    expect(weaponsOf(world)).toEqual([6, 7, 2, 1]);
+    expect(world.party.gear(true, 1)).toBe(3); // the three handed-back daggers, in the bag
+    expect(bagOf(world, true, 16).filter((_, i) => i !== 1)).toEqual(new Array(15).fill(0));
+    expect(armourOf(world)).toEqual([1, 1, 1, 1]);
+    expect(world.party.food).toBe(600);
+  });
+
+  it('basic town, armour Auto upgrade alone: one 575gp chain for the Ranger leaves 25gp', async () => {
+    const world = newWorld();
+    everyStepUsable(world, false);
+    expect(autoUpgradePlan(world, false)).toEqual([{ member: 1, index: 3, price: 575 }]);
+    const io = await runShop(world, 4, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(io.output).toContain('Total 575gp? (Y/N)-Y');
+    expect(world.party.gold).toBe(25);
+    expect(armourOf(world)).toEqual([1, 3, 1, 1]);
+    expect(world.party.gear(false, 1)).toBe(1); // Roderic's handed-back cloth
+    expect(weaponsOf(world)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('basic town, Auto sell spares: the empty starting bag sells nothing and keeps every readied dagger', async () => {
+    const world = newWorld();
+    expect(autoSellPlan(world, true)).toEqual([]);
+    expect(autoSellPlan(world, false)).toEqual([]);
+    const weaponsIo = await runShop(world, 3, 0, ['S', '!', Key.Escape]);
+    const armourIo = await runShop(world, 4, 0, ['S', '!', Key.Escape]);
+    expect(weaponsIo.output).toContain('No spares to sell.');
+    expect(armourIo.output).toContain('No spares to sell.');
+    expect(world.party.gold).toBe(600);
+    expect(weaponsOf(world)).toEqual([1, 1, 1, 1]); // readied gear never sells; only the bag does, and it is empty
+    expect(armourOf(world)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('sell-then-upgrade (town order) conserves gold exactly, and weapons-first leaves armour unaffordable', async () => {
+    const world = newWorld();
+    const startGold = world.party.gold;
+    const sellProceeds = [...autoSellPlan(world, true), ...autoSellPlan(world, false)].reduce((sum, s) => sum + s.proceeds, 0);
+    await runShop(world, 3, 0, ['S', '!', Key.Escape]);
+    const afterSellWeapons = world.party.gold;
+    await runShop(world, 4, 0, ['S', '!', Key.Escape]);
+    const afterSellArmour = world.party.gold;
+    const weaponPlan = autoUpgradePlan(world, true);
+    await runShop(world, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    const afterUpgradeWeapons = world.party.gold;
+    // After the 480gp weapons plan only 120gp remains: no armour plan is even offered (leather is 195gp).
+    expect(autoUpgradePlan(world, false)).toEqual([]);
+    const armourIo = await runShop(world, 4, 0, ['B', '!', Key.Escape]);
+    const purchaseTotal = [...weaponPlan].reduce((sum, s) => sum + s.price, 0);
+    expect(armourIo.output).toContain('No upgrade to buy.');
+    expect([afterSellWeapons, afterSellArmour, afterUpgradeWeapons, world.party.gold]).toEqual([600, 600, 120, 120]);
+    expect(world.party.gold).toBe(startGold + sellProceeds - purchaseTotal); // addGold semantics, far from the cap
+    expect(weaponsOf(world)).toEqual([6, 7, 2, 1]);
+    expect(armourOf(world)).toEqual([1, 1, 1, 1]);
+    expect(world.party.gear(true, 1)).toBe(3);
+    expect(world.party.gear(false, 1)).toBe(0);
+  });
+
+  it('Dawn weapons Auto upgrade: all 600gp goes on the Ranger and Thief, the Cleric keeps his dagger', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 37; // Dawn, full stock — the only change from the shipped start
+    everyStepUsable(world, true);
+    const plan = autoUpgradePlan(world, true);
+    expect(plan).toEqual([
+      { member: 1, index: 8, price: 400 }, // Ranger: +2 Axe, the biggest gain 600gp affords at Dawn
+      { member: 0, index: 6, price: 200 }, // Thief: sword
+    ]); // no Cleric mace (30gp): the bigger gains first exhausted the purse
+    expect(plan.every((s) => s.index < 15)).toBe(true); // an Exotic is never stocked, let alone auto-bought
+    const io = await runShop(world, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(io.output).toContain('Total 600gp? (Y/N)-Y');
+    expect(world.party.gold).toBe(0); // not one gold piece is held back for food, healing, keys or torches
+    expect(weaponsOf(world)).toEqual([6, 8, 1, 1]);
+    expect(world.member(2).bytes[48]).toBe(1); // Norric the Cleric is left on his starting dagger
+    expect(world.party.gear(true, 1)).toBe(2);
+  });
+
+  it('Dawn armour Auto upgrade and auto-sell: full stock changes nothing at 600gp, and the bag is still empty', async () => {
+    const world = newWorld();
+    world.party.surfaceX = 37;
+    expect(autoSellPlan(world, true)).toEqual([]);
+    expect(autoSellPlan(world, false)).toEqual([]);
+    expect(autoUpgradePlan(world, false)).toEqual([{ member: 1, index: 3, price: 575 }]);
+    const sellIo = await runShop(world, 4, 0, ['S', '!', Key.Escape]);
+    expect(sellIo.output).toContain('No spares to sell.');
+    const io = await runShop(world, 4, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(io.output).toContain('Total 575gp? (Y/N)-Y');
+    expect(world.party.gold).toBe(25);
+    expect(armourOf(world)).toEqual([1, 3, 1, 1]);
+  });
+
+  it('gear handed back by an upgrade becomes sellable spares on the next visit, not junk kept forever', async () => {
+    const weapons = newWorld();
+    await runShop(weapons, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(autoSellPlan(weapons, true)).toEqual([{ index: 1, count: 3, proceeds: 15 }]); // no one's strict upgrade now
+    await runShop(weapons, 3, 0, ['S', '!', 'Y', Key.Escape]);
+    expect(weapons.party.gold).toBe(600 - 480 + 15);
+    expect(weapons.party.gear(true, 1)).toBe(0);
+    expect(weapons.member(3).bytes[48]).toBe(1); // the readied dagger itself never sells
+
+    const armour = newWorld();
+    await runShop(armour, 4, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(autoSellPlan(armour, false)).toEqual([{ index: 1, count: 1, proceeds: 75 }]);
+    await runShop(armour, 4, 0, ['S', '!', 'Y', Key.Escape]);
+    expect(armour.party.gold).toBe(600 - 575 + 75);
+    expect(armour.party.gear(false, 1)).toBe(0);
+    expect(armourOf(armour)).toEqual([1, 3, 1, 1]);
+  });
+
+  it('standing at the counter as member 3 (the Wizard) greys and condemns her list, yet Auto upgrade buys for the others', async () => {
+    const world = newWorld();
+    const io = await runShop(world, 3, 3, ['B', '!', 'Y', Key.Escape]); // counter member is Ghiselle
+    expect(io.output).toContain('Readied: Dagger'); // hers is what the shop announces
+    const buyList = io.listed.find((l) => l.title === 'Buy')!;
+    const sword = buyList.options.find((o) => o.key === 'G')!;
+    expect(sword.colour).toBe('#808080'); // greyed for the member at the counter...
+    expect(sword.card!.lines.map((l) => l.text)).toContain('A Wizard cannot');
+    expect(buyList.options.find((o) => o.key === 'B')!.colour).toBeUndefined();
+    // ...but the party-wide plan buys exactly what it buys for member 0 at the counter.
+    expect(weaponsOf(world)).toEqual([6, 7, 2, 1]);
+    expect(world.party.gold).toBe(120);
+    expect(io.output).toContain('Roderic:');
+    expect(io.output).toContain('Total 480gp? (Y/N)-Y');
+  });
+
+  it('bag already holding 99 of a ware (bag scene change): Auto upgrade equips it free instead of buying past the cap', async () => {
+    const world = newWorld();
+    world.party.setWeapons(7, 99); // 99 2-H swords bagged; members and gold are the untouched base party
+    expect(autoUpgradePlan(world, true)).toEqual([
+      { member: 1, index: 7, price: 0 }, // free equip from the bag, not a 250gp purchase
+      { member: 0, index: 6, price: 200 },
+      { member: 2, index: 2, price: 30 },
+    ]);
+    await runShop(world, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(world.party.gold).toBe(600 - 230);
+    expect(world.party.gear(true, 7)).toBe(98);
+    expect(world.party.gear(true, 1)).toBe(3);
+    expect(weaponsOf(world)).toEqual([6, 7, 2, 1]);
+  });
+
+  it('handed-back gear past the 99 bag cap is lost (bag scene change): 99 bagged daggers stay 99 through an upgrade', async () => {
+    const world = newWorld();
+    world.party.setWeapons(1, 99); // bag scene change only; three more daggers come back during the upgrade
+    await runShop(world, 3, 0, ['B', '!', 'Y', Key.Escape]);
+    expect(world.party.gold).toBe(120);
+    expect(world.party.gear(true, 1)).toBe(99); // the cap swallows the three returned daggers, silently
+    expect(weaponsOf(world)).toEqual([6, 7, 2, 1]);
+  });
+
+  it('gold cap on Auto sell (scene change: gold topped up, swords bagged): the sale is refused whole, bag untouched', async () => {
+    const world = newWorld();
+    world.party.gold = 99990; // scene change, flagged: the base 600gp cannot reach the cap
+    world.party.setWeapons(6, 3); // three bagged swords; the Thief and Ranger each demand one as an upgrade
+    expect(autoSellPlan(world, true)).toEqual([{ index: 6, count: 1, proceeds: 200 }]);
+    const io = await runShop(world, 3, 0, ['S', '!', 'Y', Key.Escape]);
+    expect(io.output).toContain('More gold than');
+    expect(world.party.gold).toBe(99990); // addGold(_, _, false) refuses before anything is added or removed
+    expect(world.party.gear(true, 6)).toBe(3);
+  });
+
+  it('a bare-handed pure Wizard scene: her bagged dagger is kept by Auto sell yet never auto-equipped', async () => {
+    const world = newWorld();
+    world.equip(world.member(3), true, 0); // scene change: Ghiselle's dagger goes to the bag, hands empty
+    expect(world.member(3).bytes[48]).toBe(0);
+    expect(world.party.gear(true, 1)).toBe(1);
+    expect(autoUpgradePlan(world, true).filter((s) => s.member === 3)).toEqual([]); // a pure wizard's empty hand is intentional
+    expect(autoSellPlan(world, true)).toEqual([]); // ...yet sell demand still counts the dagger as her strict upgrade
+    const io = await runShop(world, 3, 3, ['S', '!', Key.Escape]);
+    expect(io.output).toContain('No spares to sell.');
+    expect(world.party.gear(true, 1)).toBe(1);
+  });
+});

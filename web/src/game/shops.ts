@@ -132,9 +132,12 @@ export interface AutoUpgradeStep {
  * already owns in the bag, else buy the best affordable upgrade this shop
  * stocks for the member with the biggest gain — an empty hand or back
  * first, and while anyone living still lacks starter gear, only starter
- * buys (at most 150 gp) for the member who lacks it. No gold reserve is
- * held back: this is a button the player pressed, and the plan is shown
- * and confirmed before anything is bought. Pure: it changes nothing.
+ * buys (at most 150 gp) for the member who lacks it. Once anyone living
+ * is level 3+, a 500 gp reserve is held back (py-exodus's rule): the purse
+ * must still afford a resurrection, so purchases stop at the reserve —
+ * free equips from the bag are unaffected. Below level 3 (the starter
+ * phase) the whole purse may go on gear. The plan is shown and confirmed
+ * before anything is bought. Pure: it changes nothing.
  */
 export function autoUpgradePlan(world: World, isWeapon: boolean): AutoUpgradeStep[] {
   const last = stockTop(world, isWeapon);
@@ -143,7 +146,8 @@ export function autoUpgradePlan(world: World, isWeapon: boolean): AutoUpgradeSte
   const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
   const simEquipped = [0, 1, 2, 3].map((m) => world.member(m).bytes[inUseBase]);
   const simBag = Array.from({ length: 16 }, (_, i) => (i > 0 ? world.party.gear(isWeapon, i) : 0));
-  let gold = world.party.gold;
+  const reserve = living.some((m) => world.member(m).level >= 3) ? 500 : 0; // keep a raising affordable (see header)
+  let gold = Math.max(0, world.party.gold - reserve);
   const steps: AutoUpgradeStep[] = [];
 
   for (let iter = 0; iter < 128; iter++) {

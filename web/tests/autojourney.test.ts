@@ -573,6 +573,73 @@ describe('journey bumps, wind and doors', () => {
     expect(world.party.keys).toBe(0); // the door took the key
   });
 
+  it('detours to loot the chest a bumped monster leaves behind', async () => {
+    const world = surface();
+    party(world, [
+      ['F', 6, 4],
+      ['F', 6, 4],
+      ['C', 2, 4],
+      ['W', 1, 4],
+    ]);
+    for (let x = 0; x < 64; x++) {
+      world.current.tiles[9 * world.current.size + x] = MapValue.Water; // a one-wide corridor
+      world.current.tiles[11 * world.current.size + x] = MapValue.Water;
+    }
+    for (let y = 0; y < 64; y++) world.current.tiles[y * world.current.size + 5] = MapValue.Water; // no wrap-around escape
+    const m = world.monsters;
+    m.setType(0, MapValue.Orc);
+    m.setTileUnder(0, MapValue.Grass);
+    m.setPosition(0, 13, 10);
+    m.setHp(0, 0xc0);
+    world.x = 12;
+    world.y = 10;
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect([world.x, world.y]).toEqual([16, 10]);
+    const left = world.getXYVal(13, 10);
+    expect(left < MapValue.Chest || left > MapValue.Chest + 3).toBe(true); // the chest was opened
+    expect(world.party.gold).toBeGreaterThan(goldBefore); // and looted (>=30 gold; a bomb trap is seed-dependent but rare)
+  });
+
+  it('loots a chest tile stepped on along the way', async () => {
+    const world = surface();
+    party(world, [
+      ['F', 6, 4],
+      ['F', 6, 4],
+      ['C', 2, 4],
+      ['W', 1, 4],
+    ]);
+    world.current.tiles[10 * world.current.size + 13] = MapValue.Chest;
+    world.x = 10;
+    world.y = 10;
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    const left = world.getXYVal(13, 10);
+    expect(left < MapValue.Chest || left > MapValue.Chest + 3).toBe(true);
+    expect(world.party.gold).toBeGreaterThan(goldBefore);
+  });
+
+  it('skips a chest while the party is too hurt for its trap (60% gate)', async () => {
+    const world = surface();
+    party(world, [
+      ['F', 6, 4],
+      ['F', 6, 4],
+      ['C', 2, 4],
+      ['W', 1, 4],
+    ]);
+    world.member(0).hitPoints = 50; // of 100: the trap could kill the opener
+    world.current.tiles[10 * world.current.size + 13] = MapValue.Chest;
+    world.x = 10;
+    world.y = 10;
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect(world.getXYVal(13, 10)).toBe(MapValue.Chest); // left shut for this journey
+    expect(world.party.gold).toBe(goldBefore);
+  });
+
   it('cannot sail east into an east wind', async () => {
     const world = surface();
     world.current.tiles.fill(MapValue.Water);

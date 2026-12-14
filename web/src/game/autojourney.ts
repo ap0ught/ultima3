@@ -40,6 +40,7 @@ import { attackToward, transactToward, unlockToward } from './interact.ts';
 import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
 import { autoSellPlan, autoUpgradePlan } from './shops.ts';
 import { levelUpDue } from './player.ts';
+import { getChest } from './actions.ts';
 import { Location, FOOD_MAX } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
 
@@ -51,6 +52,13 @@ export interface JourneyOptions {
   shouldStop?: () => boolean;
   /** Real-time pacing between steps (ms), for a driver the player watches; 0 in tests. */
   paceMs?: number;
+  /**
+   * Loot chest tiles stepped on (and the chest a bumped monster leaves) by
+   * detour, when every living member is at 60%+ health — a trap could hurt
+   * the opener. Default true; pass false for journeys that must not stop.
+   * Each square is harvested at most once per journey.
+   */
+  harvestChests?: boolean;
 }
 
 const keyOf = (x: number, y: number) => `${x},${y}`;
@@ -136,6 +144,15 @@ export async function journeyToGoal(
   const recent: string[] = [];
   const blocked = new Set<string>();
   const bumpCounts = new Map<string, number>();
+  const harvestChests = opts.harvestChests ?? true;
+  const harvested = new Set<string>();
+  let detour: { x: number; y: number } | null = null;
+  let fieldIo: GameIO | null = null;
+  const onChestTile = (x: number, y: number) => {
+    const v = world.getXYVal(x, y);
+    return v >= MapValue.Chest && v <= MapValue.Chest + 3;
+  };
+  const effectiveGoal = (x: number, y: number) => (detour ? x === detour.x && y === detour.y : goal(x, y));
   let bumpGiveUp = false;
   let passes = 0;
   let noProgress = 0;
@@ -144,12 +161,47 @@ export async function journeyToGoal(
     if (world.done || stopped(world, opts)) return 'stopped';
     if (world.resurrecting) return 'dead';
     if (world.combat) return 'stopped';
-    if (goal(world.x, world.y)) return 'arrived';
+    // A detour whose chest was walked off by a later monster (its tileUnder
+    // restored over the chest) is spent: resume the real goal. A monster
+    // standing on the square keeps the detour — fighting it re-leaves the chest.
+    if (detour && !onChestTile(detour.x, detour.y) && world.monsters.at(detour.x, detour.y) < 0) detour = null;
+    // A fight the monster started (during endTurn) leaves its chest on a
+    // square beside the party with no bump to notice: claim it from here.
+    if (harvestChests && !detour) {
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = world.constrain(world.x + dx);
+        const ny = world.constrain(world.y + dy);
+        if (onChestTile(nx, ny) && !harvested.has(keyOf(nx, ny))) {
+          detour = { x: nx, y: ny };
+          break;
+        }
+      }
+    }
+    // Chest harvest (surface): a chest tile underfoot — pre-placed, or the
+    // detour square a bumped monster left its chest on — is opened once per
+    // journey, unless someone alive is below 60% health for its trap.
+    if (harvestChests && onChestTile(world.x, world.y) && !harvested.has(keyOf(world.x, world.y))) {
+      harvested.add(keyOf(world.x, world.y));
+      const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
+      const sound = alive.length > 0 && alive.every((m) => world.member(m).hitPoints * 5 >= world.member(m).maxHitPoints * 3);
+      if (sound) {
+        fieldIo ??= makeFieldPolicyIo(world, io);
+        await getChest(world, fieldIo, 0, 'command');
+      }
+      if (detour && detour.x === world.x && detour.y === world.y) detour = null;
+      continue; // loop top re-checks stop/dead/combat after the opening
+    }
+    if (effectiveGoal(world.x, world.y)) return 'arrived';
     recent.push(keyOf(world.x, world.y));
     if (recent.length > 8) recent.shift();
     const tabu = new Set([...recent.slice(0, -1), ...blocked]);
     const navOpts = { tabu, avoidEdges: world.inTownOrCastle };
-    let dirName = navFirstStep(world, goal, navOpts);
+    let dirName = navFirstStep(world, effectiveGoal, navOpts);
     const viaAside = !dirName;
     if (!dirName) dirName = navStepAside(world, navOpts);
     // Aboard ship a sidestep is tacking along a coast, not being stuck:
@@ -174,6 +226,14 @@ export async function journeyToGoal(
     if (bump?.kind === 'monster') {
       io.print('Attack\n');
       await attackToward(world, io, bump.dx, bump.dy, true);
+      // The fight leaves a chest on the monster's square (attackMonster):
+      // detour to loot it before resuming the real goal. Step onto it now,
+      // before this turn's endTurn monster movement walks the chest away
+      // (a monster stepping off the square restores its grass under-tile).
+      if (harvestChests && !world.resurrecting && onChestTile(target.x, target.y) && !harvested.has(keyOf(target.x, target.y))) {
+        detour = target;
+        await move(world, io, dirName);
+      }
     } else if (bump?.kind === 'door') {
       await unlockToward(world, io, bump.dx, bump.dy);
       const n = (bumpCounts.get(keyOf(target.x, target.y)) ?? 0) + 1;
@@ -736,6 +796,24 @@ function policyIo(world: World, io: GameIO, state: PolicyState): GameIO {
       numbersOnly ? String(grocerAmount(world, state.foodTarget)) : io.inputText(maxChars, numbersOnly, words),
   });
   return policy as unknown as GameIO;
+}
+
+/**
+ * The field policy IO for journey-time prompts outside shops (chest
+ * opening): the town policy wrapper with zeroed shop targets, so its
+ * chooseMember honours the caller's preferred/only (the nimblest opener for
+ * a chest) and everything else delegates to the real IO.
+ */
+export function makeFieldPolicyIo(world: World, io: GameIO): GameIO {
+  return policyIo(world, io, {
+    shopMode: 'B',
+    autoPressed: false,
+    foodTarget: 0,
+    keysTarget: 0,
+    torchesTarget: 0,
+    powdersTarget: 0,
+    gemsTarget: 0,
+  });
 }
 
 export interface TownRoutineOptions extends JourneyOptions {

@@ -401,7 +401,7 @@ describe('townRoutine', () => {
     world.party.gold = 300; // resurrection costs 500: not yet affordable
     world.party.keys = 0;
     world.party.torches = 0;
-    world.party.food = 0;
+    world.party.food = 150; // fed enough that the reserve (not hunger) governs the grocer
     const result = await townRoutine(world, io, hooks(world, io));
     expect(result.stopped).toBe(false);
     expect(world.party.gold).toBe(300); // nothing spent the reserve away
@@ -600,6 +600,10 @@ describe('town policy helpers', () => {
     expect(healerNeed(world)).toBe('1');
     world.member(0).status = 'G';
     expect(healerNeed(world)).toBe('2');
+    world.member(3).hitPoints = Math.floor(world.member(3).maxHitPoints * 0.6); // below the 70% heal line
+    expect(healerNeed(world)).toBe('2');
+    world.member(3).hitPoints = Math.floor(world.member(3).maxHitPoints * 0.8); // above it: no mend owed
+    expect(healerNeed(world)).toBeNull();
     world.member(3).hitPoints = world.member(3).maxHitPoints;
     expect(healerNeed(world)).toBeNull();
   });

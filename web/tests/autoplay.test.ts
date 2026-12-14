@@ -10,6 +10,7 @@ import {
   ambrosiaLeg,
   insertExodusCards,
   grindUntilReady,
+  prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
 import { attackMonster, showBall } from '../src/game/combat.ts';
@@ -214,6 +215,27 @@ describe('interaction legs', () => {
     expect(await insertExodusCards(world, io, hooks(world, io), {}, policyState())).toBe('ok');
     expect(world.party.bytes[15]).toBe(1);
     expect(world.lastCard).toBe(0x22);
+  });
+});
+
+describe('prepareAtTown', () => {
+  it('prefers the town over the castle on a tie (the castle has no guild/grocer counters)', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB, 2 steps east
+    world.current.tiles[18 * world.current.size + 45] = MapValue.Castle; // Lord British, 2 steps NE
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    world.member(0).hitPoints = 50; // hurt: a town heals, the castle mostly does not
+    world.party.gold = 9999;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(await prepareAtTown(world, io, hooks(world, io), {})).toBe('ok');
+    expect(world.current.id).toBe(MapId.FirstTown);
+    expect(world.member(0).hitPoints).toBeGreaterThan(50);
   });
 });
 

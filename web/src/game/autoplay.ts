@@ -50,6 +50,9 @@ export interface AutoplayOptions extends JourneyOptions {
   shrineBudgetGold?: number;
   /** Rations to top the party's food up to at the grocer (town routine). */
   foodTarget?: number;
+  /** Guild stock targets (town routine); the grind buys leaner while levelling. */
+  keysTarget?: number;
+  torchesTarget?: number;
 }
 
 type LegResult = 'ok' | 'stopped' | 'dead' | 'failed';
@@ -83,29 +86,40 @@ export function nextAutoplayGoal(world: World): AutoplayGoalId {
 const isStopped = (world: World, opts: AutoplayOptions) => !world.autoJourney || opts.shouldStop?.() === true;
 
 /** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed. */
-async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
+export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
   if (isStopped(world, opts)) return 'stopped';
   if (world.inTownOrCastle) {
     const r = await townRoutine(world, io, hooks, opts);
     return r.stopped ? 'stopped' : 'ok';
   }
-  let best: { name: string; len: number } | null = null;
-  let nearest: { name: string; dist: number } | null = null;
+  // Towns before castles: a castle's counters are few (Lord British's has no
+  // guild or grocer), so a castle is a prepare stop only when a level-up is
+  // due there. Foot-nearest within each kind, Manhattan-nearest as fallback.
+  let bestTown: { name: string; len: number } | null = null;
+  let bestCastle: { name: string; len: number } | null = null;
+  let nearestTown: { name: string; dist: number } | null = null;
+  let nearestCastle: { name: string; dist: number } | null = null;
   for (const p of journeyPlaces(world)) {
     const tile = world.getXYVal(p.x, p.y) >> 1;
     if (tile !== Shape.Town && tile !== Shape.Castle) continue;
     const path = navPath(world, (x, y) => x === p.x && y === p.y);
-    if (path && (!best || path.length < best.len)) best = { name: p.name, len: path.length };
     const size = world.current.size;
     const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
     const dist = d(world.x, p.x) + d(world.y, p.y);
-    if (!nearest || dist < nearest.dist) nearest = { name: p.name, dist };
+    if (tile === Shape.Town) {
+      if (path && (!bestTown || path.length < bestTown.len)) bestTown = { name: p.name, len: path.length };
+      if (!nearestTown || dist < nearestTown.dist) nearestTown = { name: p.name, dist };
+    } else {
+      if (path && (!bestCastle || path.length < bestCastle.len)) bestCastle = { name: p.name, len: path.length };
+      if (!nearestCastle || dist < nearestCastle.dist) nearestCastle = { name: p.name, dist };
+    }
   }
+  const levelUpDueAny = aliveMembers(world).some((m) => levelUpDue(world.member(m)));
+  const best = bestTown ?? (levelUpDueAny ? bestCastle : null);
   // No foot route (aboard ship, say): journeyToPlace sails to the nearest town instead.
-  const targetName = best?.name ?? nearest?.name;
+  const targetName = best?.name ?? nearestTown?.name ?? nearestCastle?.name;
   if (!targetName) return 'failed';
-  best = { name: targetName, len: best?.len ?? 0 };
-  const out = await journeyToPlace(world, io, best.name, hooks, opts);
+  const out = await journeyToPlace(world, io, targetName, hooks, opts);
   const leg = legOf(out.result);
   if (leg !== 'ok') return leg;
   if (out.entered === 'town' || out.entered === 'castle') {
@@ -140,7 +154,12 @@ export async function grindUntilReady(
     if (partyReady(world, wantMaxHp)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
     if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
-    let prepared = await prepareAtTown(world, io, hooks, { ...opts, foodTarget: Math.max(opts.foodTarget ?? 0, 400) });
+    let prepared = await prepareAtTown(world, io, hooks, {
+      ...opts,
+      foodTarget: Math.max(opts.foodTarget ?? 0, 400),
+      keysTarget: Math.min(opts.keysTarget ?? 2, 2),
+      torchesTarget: Math.min(opts.torchesTarget ?? 3, 3),
+    });
     if (prepared === 'stopped' || prepared === 'dead') return prepared;
     // Level-ups are Lord British's alone: detour to his castle when any are due.
     if (prepared === 'ok' && aliveMembers(world).some((m) => levelUpDue(world.member(m)))) {
@@ -162,7 +181,7 @@ export async function grindUntilReady(
     if (out !== 'ok') return out;
     // Hunt by seeking: walk to a square beside a roaming monster (bumping it
     // fights, as on any journey) rather than waiting for the spawn pipeline
-    // to march in. Legs between checks; retreat at half health.
+    // to march in. Legs between HP checks; retreat at half health.
     const besideMonster = (x: number, y: number) => {
       const m = world.monsters;
       for (let i = 0; i < 32; i++) {
@@ -176,8 +195,8 @@ export async function grindUntilReady(
       if (partyReady(world, wantMaxHp)) return 'ok';
       if (isStopped(world, opts)) return 'stopped';
       if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
-      if (aliveMembers(world).some((m) => world.member(m).hitPoints * 5 < world.member(m).maxHitPoints * 3)) break; // retreat and mend
-      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 35 });
+      if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break; // retreat and mend (the healer mends at this same line)
+      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60 });
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
       if (hunt === 'unreachable') {
@@ -501,7 +520,10 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     goals.push(goal);
     // Level gate before the legs that fight: bounded hunting when under-levelled
     // (bounds exhausted still attempts the leg; stopped/dead stop the run).
-    const wantHp = goal === 'exotics' ? 0 : goal === 'kings' ? 600 : 800;
+    // Exotics wants 200: ship help only sends a pirate (the only frigate
+    // source) once some member's max HP has passed 150. Kings brands at 200
+    // on most seeds; the deeper legs want more.
+    const wantHp = goal === 'kings' || goal === 'exotics' ? 200 : goal === 'ambrosia' ? 400 : 600;
     if (wantHp > 0 && !partyReady(world, wantHp)) {
       const ground = await grindUntilReady(world, io, hooks, opts, wantHp);
       if (ground === 'stopped') return { goals, outcome: 'stopped' };

@@ -665,7 +665,9 @@ export function healerNeed(world: World): string | null {
   if (members.some((m) => world.member(m).status === 'A')) return '4'; // Recalling
   if (members.some((m) => world.member(m).status === 'D')) return '3'; // Resurrection
   if (members.some((m) => world.member(m).status === 'P')) return '1'; // Curing
-  if (members.some((m) => world.memberAlive(m) && world.member(m).hitPoints * 2 < world.member(m).maxHitPoints)) return '2'; // Healing
+  // Heal below 70%: the grind retreats at the same line (autoplay.ts), so a
+  // routine that only mends below half sends hunters back out still hurt.
+  if (members.some((m) => world.memberAlive(m) && world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) return '2'; // Healing
   return null;
 }
 
@@ -830,7 +832,10 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
   ) {
     await visitShop(5, 'B', 'guild supplies');
   }
-  if (!result.stopped && !reserveHeld && grocerAmount(world, state.foodTarget) > 0) await visitShop(1, 'B', 'bought food');
+  // Food is survival before reserve: a starving party pinned at half health
+  // earns nothing to top the reserve up. Below 100 rations the grocer goes anyway.
+  if (!result.stopped && (!reserveHeld || world.party.food < 100) && grocerAmount(world, state.foodTarget) > 0)
+    await visitShop(1, 'B', 'bought food');
 
   // Auto-upgrade equipment, weapons then armour.
   if (!result.stopped && !reserveHeld && autoUpgradePlan(world, true).length) await visitShop(3, 'B', 'auto-upgraded weapons');

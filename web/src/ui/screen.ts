@@ -2897,8 +2897,6 @@ export class Screen implements GameIO {
       cell + (Math.floor(i / size) - ring) * tile + Math.round((by.y - camera.y) * tile),
     ];
     // Whether a square drawn at (dx, dy) shows at all: any of it inside the map's window. One only partly in (the ring
-    // sliding in on the side the party walks toward) must be drawn, or what was there before stays.
-    // Whether a square drawn at (dx, dy) shows at all: any of it inside the map's window. One only partly in (the ring
     // sliding in or out at an edge) must be drawn, or what was there before stays.
     const shown = ([dx, dy]: [number, number]) => dx + tile > cell && dy + tile > cell && dx < 23 * cell && dy < 23 * cell;
     ctx.save();

@@ -3,7 +3,7 @@
  *
  * NPC-aware navigation over the current 2D map (surface, Ambrosia and the
  * towns/castles), for the pilot bot (tools/pilot/bot.js, through the
- * window.u3 hook) and for a future autoplay driver. Dungeons are first
+ * window.u3 hook) and for the autoplay driver (autojourney.ts). Dungeons are first
  * person and out of scope here, as they are for the pilot.
  *
  * The problem it solves is townsfolk: they wander stochastically while you

@@ -244,7 +244,7 @@ export async function whirlpoolTick(world: World, io: GameIO, hooks: TurnHooks):
 export interface TurnHooks extends MonsterHooks {
   /** The party has been swallowed by the whirlpool. (`GoWhirlPool`) */
   goWhirlpool(): Promise<void>;
-  /** Dungeon turn processing; not yet ported. */
+  /** Dungeon turns are processed inside runDungeon() (dungeon.ts); this hook is a deliberate no-op kept so endTurn's dungeon branch stays explicit. */
   dungeonTurn(): Promise<void>;
   /** Save the game at a door (this port's autosave). Return true if saved. */
   save?(): boolean;

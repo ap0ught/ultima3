@@ -858,9 +858,10 @@ export class World {
   autoJourney = false;
 
   /**
-   * Where auto-journey is headed: a place name (journeyToPlace), or
-   * '__town__' for the town routine where the party stands. Session state
-   * like the flag: never saved, cleared when the journey ends or is stopped.
+   * Where auto-journey is headed: a place name (journeyToPlace), '__town__'
+   * for the town routine where the party stands, or '__autoplay__' for the
+   * full milestone planner (runAutoplay). Session state like the flag:
+   * never saved, cleared when the journey ends or is stopped.
    */
   autoJourneyDestination: string | null = null;
 

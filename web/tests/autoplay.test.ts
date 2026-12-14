@@ -1,7 +1,7 @@
 // Milestone planner (autoplay.ts): goal selection from live state, and the
 // interaction legs (DIG, EVOCARE, INSERT) on synthetic maps.
 import { describe, expect, it } from 'vitest';
-import { newWorld, FakeIO } from './helpers.ts';
+import { newWorld, FakeIO, makeHooks } from './helpers.ts';
 import {
   nextAutoplayGoal,
   digAtSite,
@@ -13,24 +13,12 @@ import {
   prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
-import { attackMonster, showBall } from '../src/game/combat.ts';
-import { bombTrap } from '../src/game/actions.ts';
-import type { TurnHooks } from '../src/game/turn.ts';
-import { MapValue, Shape } from '../src/game/tiles.ts';
+import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
 import type { World } from '../src/game/world.ts';
 
-function hooks(world: World, io: FakeIO): TurnHooks {
-  return {
-    attack: (i) => attackMonster(world, io, i, true),
-    bombTrap: () => bombTrap(world, io),
-    showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
-    goWhirlpool: async () => {},
-    dungeonTurn: async () => {},
-    save: () => true,
-  };
-}
+const hooks = makeHooks;
 
 const policyState = () => ({ word: '', dirKey: '', cardLetter: '', memberOverride: null, shrine: false, shrineBudget: 0 });
 

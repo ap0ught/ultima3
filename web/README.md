@@ -271,7 +271,9 @@ names it in its doc comment.
 tools/extract-resources.ts   Mac resource fork + plists + images -> public/
 src/data/resources.ts        typed access to the extracted data
 
-src/game/   pure game logic, no DOM, unit tested
+src/game/   pure game logic, no DOM (save.ts's storage wrapper excepted: it
+            reads/writes localStorage directly; automap.ts's pluggable store is
+            the same seam done cleaner), unit tested
   tiles.ts        the three tile numbering schemes (map value, shape, tile index)
   player.ts       64-byte character record, with the byte layout documented
   party.ts        64-byte party record
@@ -287,7 +289,7 @@ src/game/   pure game logic, no DOM, unit tested
   context.ts      which commands fit the surroundings (controller menu order)
   combat.ts       tactical combat
   autocombat.ts   the auto-combat planner (returns the keys to press)
-  navigate.ts     NPC-aware 2D navigation for the pilot bot and a future autoplay driver:
+  navigate.ts     NPC-aware 2D navigation for the pilot bot and the autoplay driver:
                   fixed townsfolk routed around, wanderers' next squares penalized, sidestep when boxed in
   autojourney.ts  Level-2 autoplay driver: journeys on the surface/towns (navigate.ts + the game's own
                   move/endTurn), entering places, transport by frigate and the whirlpool, and the town
@@ -314,8 +316,18 @@ src/game/   pure game logic, no DOM, unit tested
   names.ts        stock of names for the "random name" option
   game.ts         the main loop (Game) and command dispatch
   io.ts           the GameIO interface: how logic talks to screen/keys/sound
-  save.ts         save-game serialisation
+  save.ts         save-game serialisation (and its localStorage wrapper)
   random.ts       seedable RNG (RandNum)
+  appearance.ts   per-character looks for the Remastered tiles
+  cards.ts        gear/spell cards drawn over the party panel
+  devStarts.ts    development starts (placed parties for testing)
+  pirates.ts      ship help: pirates sent to a shipless party, ships kept
+  quickFights.ts  quick fights: trial-played wandering fights, kept when whole
+  snap.ts         snap targets: the foe a member last struck, struck with X
+  talk.ts         town/castle speech text
+  tips.ts         rotating gameplay tips
+  updateOffer.ts  newer-version offer notices (desktop builds)
+  whom.ts         member pickers and casters for spells/commands
 
 src/ui/     browser only
   graphics.ts     tile sheet, mask, font and UI sheet; tile animation

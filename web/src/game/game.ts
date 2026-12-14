@@ -172,9 +172,11 @@ export class Game {
   /**
    * One auto-journey task, run from the loop while `world.autoJourney` is on (the Pause menu's
    * Auto journey entry sets the flag and the destination): the town routine here, or travel to the
-   * chosen place and — in a town or castle — the routine there. A manual takeover
-   * (main.ts clears the flag on any keypress) stops it at the next turn boundary. Always ends with
-   * the flag off; manual play resumes at the next loop iteration.
+   * chosen place and — in a town or castle — the routine there. Destination '__autoplay__' runs
+   * the full milestone planner (runAutoplay) instead; a dungeon place alone is only travelled to
+   * (dungeon driving lives in the planner). A manual takeover (main.ts clears the flag on any
+   * keypress while running) stops it at the next turn boundary. Always ends with the flag off;
+   * manual play resumes at the next loop iteration.
    */
   private async runAutoJourney(): Promise<void> {
     const { world, io } = this;
@@ -223,7 +225,7 @@ export class Game {
         this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : `Auto journey done at ${out.place?.name ?? dest}.`);
         return;
       }
-      this.autoJourneyDone('Auto journey: driving there comes later.');
+      this.autoJourneyDone(`Auto journey: ${dest} is a dungeon — Full autoplay drives those.`);
     } catch {
       // A driver failure must never take the game loop with it.
       if (world.autoJourney) this.autoJourneyDone('Auto journey stopped.');

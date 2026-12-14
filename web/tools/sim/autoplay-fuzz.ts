@@ -20,18 +20,16 @@
  *   (or npm run autoplay-fuzz -- seeds=5 seed=1 log)
  */
 
-import { newWorld, FakeIO } from '../../tests/helpers.ts';
+import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World } from '../../src/game/world.ts';
 import { DungeonCell } from '../../src/game/world.ts';
-import { MapValue, Shape } from '../../src/game/tiles.ts';
+import { MapValue } from '../../src/game/tiles.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapId } from '../../src/data/resources.ts';
 import { journeyTo, townRoutine } from '../../src/game/autojourney.ts';
 import { runAutoDungeon } from '../../src/game/autodungeon.ts';
 import { digAtSite } from '../../src/game/autoplay.ts';
-import { attackMonster, showBall } from '../../src/game/combat.ts';
-import { bombTrap } from '../../src/game/actions.ts';
-import { endTurn, type TurnHooks } from '../../src/game/turn.ts';
+import { endTurn } from '../../src/game/turn.ts';
 import { UnseenIO, trialWorld } from '../../src/game/quickFights.ts';
 import { combat } from '../../src/game/combat.ts';
 
@@ -52,16 +50,7 @@ function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer!));
 }
 
-function hooks(world: World, io: FakeIO): TurnHooks {
-  return {
-    attack: (i) => attackMonster(world, io, i, true),
-    bombTrap: () => bombTrap(world, io),
-    showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
-    goWhirlpool: async () => {},
-    dungeonTurn: async () => {},
-    save: () => true,
-  };
-}
+const hooks = makeHooks;
 
 function strong(world: World): void {
   for (let m = 0; m < 4; m++) {

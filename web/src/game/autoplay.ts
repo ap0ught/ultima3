@@ -14,7 +14,7 @@
  * first incomplete milestone. It stops between legs (and inside legs, via
  * the drivers' own checks) on `world.autoJourney` / `shouldStop`, exactly
  * as autojourney does. Each leg re-prepares in the nearest town first
- * (sell, heal, supplies, upgrades, level-ups), barrelled like py-exodus's
+ * (sell, heal, supplies, upgrades, level-ups), restocked between trips like py-exodus's
  * restock loops between trips.
  */
 

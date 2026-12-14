@@ -1,7 +1,7 @@
 // Level-2 autoplay driver (autojourney.ts): surface journeys, starting and
 // stopping mid-game at turn boundaries, and the town routine.
 import { describe, expect, it } from 'vitest';
-import { newWorld, FakeIO } from './helpers.ts';
+import { newWorld, FakeIO, makeHooks } from './helpers.ts';
 import {
   journeyTo,
   journeyToPlace,
@@ -20,8 +20,6 @@ import {
   autoSpeedLabel,
 } from '../src/game/autojourney.ts';
 import { Game } from '../src/game/game.ts';
-import { attackMonster } from '../src/game/combat.ts';
-import { bombTrap } from '../src/game/actions.ts';
 import { move } from '../src/game/commands.ts';
 import { whirlpoolTick, type TurnHooks } from '../src/game/turn.ts';
 import { MapValue } from '../src/game/tiles.ts';
@@ -29,16 +27,7 @@ import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
 import type { World } from '../src/game/world.ts';
 
-function hooks(world: World, io: FakeIO): TurnHooks {
-  return {
-    attack: (i) => attackMonster(world, io, i, true),
-    bombTrap: () => bombTrap(world, io),
-    showBall: async () => {},
-    goWhirlpool: async () => {},
-    dungeonTurn: async () => {},
-    save: () => true,
-  };
-}
+const hooks = (world: World, io: FakeIO): TurnHooks => makeHooks(world, io, { showBall: async () => {} });
 
 function carve(world: World, x: number, y: number): void {
   world.current.tiles[y * world.current.size + x] = MapValue.Grass;

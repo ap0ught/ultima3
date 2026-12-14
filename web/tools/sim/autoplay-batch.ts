@@ -19,15 +19,13 @@
  *   (or npm run autoplay-batch -- seeds=10 seed=1)
  */
 
-import { newWorld, FakeIO } from '../../tests/helpers.ts';
+import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World } from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
-import { MapValue, Shape } from '../../src/game/tiles.ts';
+import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
 import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
-import { attackMonster, showBall } from '../../src/game/combat.ts';
-import { bombTrap } from '../../src/game/actions.ts';
 import { PartyShape } from '../../src/game/commands.ts';
 import type { TurnHooks } from '../../src/game/turn.ts';
 
@@ -134,14 +132,7 @@ function goWhirlpoolHook(world: World, io: BatchIO): () => Promise<void> {
 }
 
 function hooks(world: World, io: BatchIO): TurnHooks {
-  return {
-    attack: (i) => attackMonster(world, io, i, true),
-    bombTrap: () => bombTrap(world, io),
-    showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
-    goWhirlpool: goWhirlpoolHook(world, io),
-    dungeonTurn: async () => {},
-    save: () => true,
-  };
+  return makeHooks(world, io, { goWhirlpool: goWhirlpoolHook(world, io) });
 }
 
 /** The standard party: Thief / Fighter / Cleric / Wizard, fresh level 1, explicit stats and arms. */

@@ -1,7 +1,9 @@
 /**
  * autojourney.ts
  *
- * Level-2 autoplay: a turn-level driver that walks the party across the
+ * Level-2 autoplay (surface/town journeys; 2B drives dungeons in
+ * autodungeon.ts, 2C chains the milestones in autoplay.ts): a turn-level
+ * driver that walks the party across the
  * surface (and around a town) with the actual game commands, enters places,
  * and runs a town routine — sell spares, heal, buy supplies and food,
  * auto-upgrade equipment, level up at Lord British. It is the first slice
@@ -28,8 +30,9 @@
  *   ordinary manual command. Auto-combat stays the player's own toggle,
  *   as in py-exodus.
  *
- * Dungeons (first-person movement) and shrines are not driven yet: entering
- * one returns from `enter` and the caller owns those loops, as in game.ts.
+ * Dungeons and shrines are driven by their own loops (autodungeon.ts,
+ * autoplay.ts's Ambrosia leg): entering one returns from `enter` and the
+ * caller owns those loops, as in game.ts — this file only travels.
  */
 
 import type { World } from './world.ts';

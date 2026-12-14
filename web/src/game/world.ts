@@ -870,6 +870,14 @@ export class World {
    */
   autoSpeed: AutoSpeed = 'normal';
 
+  /**
+   * Whether a journey is actually running right now (Game.runAutoJourney),
+   * as opposed to merely armed from the Pause picker. Manual takeover only
+   * fires while running: menu keypresses that arm or navigate the picker
+   * must not disarm the journey they just started.
+   */
+  autoJourneyRunning = false;
+
   /** Called when the game itself turns auto-journey off, so the page can show it. */
   onAutoJourneyChange: (() => void) | null = null;
 

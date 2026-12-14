@@ -180,6 +180,10 @@ export class Game {
     const { world, io } = this;
     const stop = () => !world.autoJourney;
     const paceMs = AUTO_PACE_MS[world.autoSpeed];
+    // Mark the journey actually running (takeOverAutoJourney's gate): the
+    // flag alone is set by the Pause picker while its menu is still open,
+    // and menu keypresses there must not disarm what they just armed.
+    world.autoJourneyRunning = true;
     try {
       const dest = world.autoJourneyDestination;
       if (dest === '__autoplay__') {
@@ -223,6 +227,8 @@ export class Game {
     } catch {
       // A driver failure must never take the game loop with it.
       if (world.autoJourney) this.autoJourneyDone('Auto journey stopped.');
+    } finally {
+      world.autoJourneyRunning = false;
     }
   }
 

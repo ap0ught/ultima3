@@ -62,11 +62,17 @@ const stopped = (world: World, opts: JourneyOptions) => !world.autoJourney || op
  * turn boundary. The pressed key itself usually stays queued for the next
  * manual prompt — subject to the keyboard queue's own staleness window
  * (input.ts drops presses older than 300 ms), so a takeover during a long
- * fight may simply resume manual play at the next prompt. Returns whether
- * it took over.
+ * fight may simply resume manual play at the next prompt. A keypress while
+ * the journey is merely armed in the Pause menu (not yet running) is not a
+ * takeover: the picker is still open and its keys are menu keys. Returns
+ * whether it took over.
  */
 export function takeOverAutoJourney(world: World): boolean {
-  if (!world.autoJourney) return false;
+  // Armed is not running: the Pause picker sets autoJourney while its menu
+  // is still open, and the keypresses that pick, navigate or Resume there
+  // must not disarm the journey they just started. Only a keypress while
+  // Game.runAutoJourney is actually driving counts as a takeover.
+  if (!world.autoJourney || !world.autoJourneyRunning) return false;
   world.autoJourney = false;
   world.onAutoJourneyChange?.();
   return true;

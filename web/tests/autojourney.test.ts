@@ -646,16 +646,51 @@ describe('picker selection and takeover', () => {
     expect(AUTO_PACE_MS[world.autoSpeed]).toBe(160); // the pace Game.runAutoJourney reads
   });
 
-  it('takeover clears the flag and the callback exactly once', () => {
+  it('takeover clears the flag and the callback exactly once, only while running', () => {
     const world = newWorld(5);
     let calls = 0;
     world.onAutoJourneyChange = () => calls++;
     expect(takeOverAutoJourney(world)).toBe(false);
-    world.autoJourney = true;
+    world.autoJourney = true; // armed from the Pause picker, menu still open: not a journey yet
+    expect(takeOverAutoJourney(world)).toBe(false);
+    expect(world.autoJourney).toBe(true);
+    expect(calls).toBe(0);
+    world.autoJourneyRunning = true; // Game.runAutoJourney is driving now
     expect(takeOverAutoJourney(world)).toBe(true);
     expect(world.autoJourney).toBe(false);
     expect(calls).toBe(1);
     expect(takeOverAutoJourney(world)).toBe(false);
     expect(calls).toBe(1);
+  });
+
+  it('a picker-armed journey survives menu keypresses, runs marked, and unmarks after', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(3).status = 'P'; // poisoned: the healer stage journeys (and paces) for certain
+    world.party.gold = 1000;
+    world.party.food = 10;
+    world.autoJourney = true;
+    world.autoJourneyDestination = '__town__';
+    expect(world.autoJourneyRunning).toBe(false);
+    expect(takeOverAutoJourney(world)).toBe(false); // the picker's own keypresses: not a takeover
+    expect(world.autoJourney).toBe(true);
+    let sawRunning = false;
+    let tookOver = false;
+    const pause = io.pause.bind(io);
+    io.pause = async () => {
+      sawRunning ||= world.autoJourneyRunning;
+      if (!tookOver) tookOver = takeOverAutoJourney(world); // a real mid-journey keypress
+      await pause();
+    };
+    const game = new Game(world, io);
+    await (game as unknown as { runAutoJourney(): Promise<void> }).runAutoJourney();
+    expect(sawRunning).toBe(true); // marked running while driving
+    expect(tookOver).toBe(true); // and a keypress then does take over
+    expect(world.autoJourneyRunning).toBe(false); // unmarked when the run ends
   });
 });

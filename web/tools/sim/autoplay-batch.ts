@@ -181,7 +181,8 @@ interface RunOutcome {
 const snapshot = (world: World): string => {
   const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m)).length;
   const marks = [0, 1, 2, 3].map((m) => world.member(m).marks.toString(16)).join('/');
-  return `map ${world.current.id} loc ${world.party.location} at ${world.x},${world.y} shape ${world.party.shape.toString(16)} gold ${world.party.gold} food ${world.party.food} alive ${alive} marks ${marks} goal ${nextAutoplayGoal(world)}`;
+  const hp = [0, 1, 2, 3].map((m) => `${world.member(m).status}${world.member(m).hitPoints}/${world.member(m).maxHitPoints}`).join(' ');
+  return `map ${world.current.id} loc ${world.party.location} at ${world.x},${world.y} shape ${world.party.shape.toString(16)} gold ${world.party.gold} food ${world.party.food} alive ${alive} hp[${hp}] marks ${marks} goal ${nextAutoplayGoal(world)}`;
 };
 
 async function playSeed(seed: number): Promise<RunOutcome> {

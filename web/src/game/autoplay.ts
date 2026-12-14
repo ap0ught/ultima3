@@ -22,6 +22,7 @@ import type { World } from './world.ts';
 import { type GameIO, type MenuOption } from './io.ts';
 import {
   journeyTo,
+  journeyToGoal,
   journeyToPlace,
   journeyByShip,
   sailWhirlpool,
@@ -33,7 +34,9 @@ import {
 } from './autojourney.ts';
 import { runAutoDungeon } from './autodungeon.ts';
 import { otherCommand, enterShrine } from './interact.ts';
-import { exitToSurface, type TurnHooks } from './turn.ts';
+import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
+import { levelUpDue } from './player.ts';
+import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
 import { navPath, terrainOpen } from './navigate.ts';
 import { Location } from './party.ts';
@@ -45,6 +48,8 @@ export type AutoplayOutcome = 'won' | 'stopped' | 'dead' | 'failed';
 export interface AutoplayOptions extends JourneyOptions {
   /** Gold to spend across all shrine visits on this run. */
   shrineBudgetGold?: number;
+  /** Rations to top the party's food up to at the grocer (town routine). */
+  foodTarget?: number;
 }
 
 type LegResult = 'ok' | 'stopped' | 'dead' | 'failed';
@@ -108,6 +113,81 @@ async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: A
     return r.stopped ? 'stopped' : 'ok';
   }
   return 'failed';
+}
+
+/** Every living member at or past the max-HP threshold a leg wants before it sets out. */
+export function partyReady(world: World, wantMaxHp: number): boolean {
+  const alive = aliveMembers(world);
+  return alive.length > 0 && alive.every((m) => world.member(m).maxHitPoints >= wantMaxHp);
+}
+
+/**
+ * Level the party by hunting: prepare in town (heal, resurrect, stock,
+ * upgrade, and Lord British's level-ups when due — his castle when the
+ * nearest town has none), walk out to grass, and pass turns there while
+ * wandering monsters come and fight (auto-combat, as on any journey),
+ * retreating to town at half health. Bounded; 'failed' means the bounds
+ * ran out first (callers attempt their leg anyway), never a hang.
+ */
+export async function grindUntilReady(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  wantMaxHp: number,
+): Promise<LegResult> {
+  for (let round = 0; round < 30; round++) {
+    if (partyReady(world, wantMaxHp)) return 'ok';
+    if (isStopped(world, opts)) return 'stopped';
+    if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
+    let prepared = await prepareAtTown(world, io, hooks, { ...opts, foodTarget: Math.max(opts.foodTarget ?? 0, 400) });
+    if (prepared === 'stopped' || prepared === 'dead') return prepared;
+    // Level-ups are Lord British's alone: detour to his castle when any are due.
+    if (prepared === 'ok' && aliveMembers(world).some((m) => levelUpDue(world.member(m)))) {
+      const atLb = world.current.id === MapId.LordBritishCastle;
+      if (!atLb) {
+        const out = await journeyToPlace(world, io, 'lordbritish', hooks, opts);
+        const leg = legOf(out.result);
+        if (leg === 'stopped' || leg === 'dead') return leg;
+        if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
+          const r = await townRoutine(world, io, hooks, opts);
+          if (r.stopped) return 'stopped';
+          prepared = 'ok';
+        }
+      }
+    }
+    if (prepared !== 'ok') return 'failed';
+    if (partyReady(world, wantMaxHp)) return 'ok';
+    const out = legOf(await walkOutOfTown(world, io, hooks, opts));
+    if (out !== 'ok') return out;
+    // Hunt by seeking: walk to a square beside a roaming monster (bumping it
+    // fights, as on any journey) rather than waiting for the spawn pipeline
+    // to march in. Legs between checks; retreat at half health.
+    const besideMonster = (x: number, y: number) => {
+      const m = world.monsters;
+      for (let i = 0; i < 32; i++) {
+        if (m.type(i) < MapValue.Serpent || m.type(i) === MapValue.Pirate) continue;
+        if (Math.abs(m.x(i) - x) + Math.abs(m.y(i) - y) <= 1) return true;
+      }
+      return false;
+    };
+    let idleLegs = 0;
+    for (let legTurn = 0; legTurn < 36; legTurn++) {
+      if (partyReady(world, wantMaxHp)) return 'ok';
+      if (isStopped(world, opts)) return 'stopped';
+      if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
+      if (aliveMembers(world).some((m) => world.member(m).hitPoints * 5 < world.member(m).maxHitPoints * 3)) break; // retreat and mend
+      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 35 });
+      if (hunt === 'stopped') return 'stopped';
+      if (hunt === 'dead') return 'dead';
+      if (hunt === 'unreachable') {
+        // Nothing roaming within reach: pass turns for spawns to come.
+        if (++idleLegs > 3) break;
+        for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
+      } else idleLegs = 0;
+    }
+  }
+  return partyReady(world, wantMaxHp) ? 'ok' : 'failed';
 }
 
 /** One dungeon mark leg: travel there, drive it branding every living member, climb out to the surface. */
@@ -419,6 +499,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };
     goals.push(goal);
+    // Level gate before the legs that fight: bounded hunting when under-levelled
+    // (bounds exhausted still attempts the leg; stopped/dead stop the run).
+    const wantHp = goal === 'exotics' ? 0 : goal === 'kings' ? 600 : 800;
+    if (wantHp > 0 && !partyReady(world, wantHp)) {
+      const ground = await grindUntilReady(world, io, hooks, opts, wantHp);
+      if (ground === 'stopped') return { goals, outcome: 'stopped' };
+      if (ground === 'dead') return { goals, outcome: 'dead' };
+    }
     let leg: LegResult;
     switch (goal) {
       case 'kings':

@@ -1,3 +1,6 @@
 node_modules/
 dist/
 videos/
+
+# Scratch probes (never commit)
+tools/sim/_probe*.ts

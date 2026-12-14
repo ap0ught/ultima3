@@ -9,6 +9,7 @@ import {
   evocareSerpent,
   ambrosiaLeg,
   insertExodusCards,
+  grindUntilReady,
   runAutoplay,
 } from '../src/game/autoplay.ts';
 import { attackMonster, showBall } from '../src/game/combat.ts';
@@ -214,6 +215,34 @@ describe('interaction legs', () => {
     expect(world.party.bytes[15]).toBe(1);
     expect(world.lastCard).toBe(0x22);
   });
+});
+
+describe('grindUntilReady', () => {
+  it('hunts monsters and levels at Lord British until the party is ready', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB's square
+    world.current.tiles[18 * world.current.size + 45] = MapValue.Castle; // Lord British's square
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    // strong() set 400 HP already; a fresh party's 100 is the honest start.
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0;
+      p.bytes[29] = 100;
+      p.hitPoints = 100;
+      p.bytes[30] = 0;
+      p.bytes[31] = 0;
+    }
+    world.party.gold = 9999;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(await grindUntilReady(world, io, hooks(world, io), {}, 200)).toBe('ok');
+    expect([0, 1, 2, 3].every((m) => world.member(m).maxHitPoints >= 200)).toBe(true);
+  }, 60000);
 });
 
 describe('runAutoplay', () => {

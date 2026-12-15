@@ -64,6 +64,14 @@ export interface JourneyOptions {
    */
   harvestChests?: boolean;
   /**
+   * Bound chest DETOURS to a wrap-manhattan diamond around a center: detour
+   * steps onto loot chests only inside it (patrol hunts: bumped-orc chests
+   * fund the grind, but detour chains otherwise walk the party out of the
+   * patrol ground one chest at a time — measured to the orc stack). The
+   * underfoot harvest and the journey goal itself are unaffected.
+   */
+  harvestRadius?: { x: number; y: number; radius: number };
+  /**
    * Stop 'hurt' before stepping while any living member is under this % of
    * max HP (batch-measured: fights entered below 50% kill at ~64% per fight
    * vs ~2% at full, from chained engagements). Off by default; travel legs
@@ -201,6 +209,13 @@ export async function journeyToGoal(
     return v >= MapValue.Chest && v <= MapValue.Chest + 3;
   };
   const effectiveGoal = (x: number, y: number) => (detour ? x === detour.x && y === detour.y : goal(x, y));
+  const detourAllowed = (x: number, y: number) => {
+    const hr = opts.harvestRadius;
+    if (!hr) return true;
+    const size = world.current.size;
+    const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+    return d(x, hr.x) + d(y, hr.y) <= hr.radius;
+  };
   let bumpGiveUp = false;
   let passes = 0;
   let noProgress = 0;
@@ -224,7 +239,7 @@ export async function journeyToGoal(
       ] as const) {
         const nx = world.constrain(world.x + dx);
         const ny = world.constrain(world.y + dy);
-        if (onChestTile(nx, ny) && !harvested.has(keyOf(nx, ny))) {
+        if (onChestTile(nx, ny) && !harvested.has(keyOf(nx, ny)) && detourAllowed(nx, ny)) {
           detour = { x: nx, y: ny };
           break;
         }
@@ -285,7 +300,13 @@ export async function journeyToGoal(
       // detour to loot it before resuming the real goal. Step onto it now,
       // before this turn's endTurn monster movement walks the chest away
       // (a monster stepping off the square restores its grass under-tile).
-      if (harvestChests && !world.resurrecting && onChestTile(target.x, target.y) && !harvested.has(keyOf(target.x, target.y))) {
+      if (
+        harvestChests &&
+        !world.resurrecting &&
+        onChestTile(target.x, target.y) &&
+        !harvested.has(keyOf(target.x, target.y)) &&
+        detourAllowed(target.x, target.y)
+      ) {
         detour = target;
         await move(world, io, dirName);
       }

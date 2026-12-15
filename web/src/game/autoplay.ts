@@ -217,6 +217,13 @@ export async function grindUntilReady(
   let xpAtRoundStart = totalXp();
   const PATROL_RADIUS = 14;
   let anchor = { x: world.returnX, y: world.returnY };
+  // Dry-round escalation: monster greedy heading wedges spawns against
+  // terrain (and slots fill with them), so a fixed radius can starve —
+  // measured batch seed 1: 30+ rounds at xp+0 waiting for a march that
+  // never comes. Each xp-less round widens the hunt ground (+6, cap 38;
+  // +12/cap64 A/B'd on seeds 11-30: same progress, one more death) until
+  // seeking by path finds the wedged packs again; any XP gained resets.
+  let dryRounds = 0;
   for (let round = 0; round < 45; round++) {
     if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
@@ -247,19 +254,21 @@ export async function grindUntilReady(
     const preWalk = { x: world.x, y: world.y, inTown: world.inTownOrCastle };
     const out = legOf(await walkOutOfTown(world, io, hooks, opts));
     if (out !== 'ok') return out;
-    // Patrol from town: hunts stay within PATROL_RADIUS of the anchor
-    // (py-exodus patrols beside Castle British with rest cycles), instead of
-    // seeking monsters map-wide into spawn country and chained fights far
-    // from the healer. Monsters march to the party regardless.
+    // Patrol from town: hunts stay within the (escalating) patrol radius of
+    // the anchor (py-exodus patrols beside Castle British with rest
+    // cycles), instead of seeking monsters map-wide into spawn country and
+    // chained fights far from the healer. Monsters march to the party
+    // regardless — until they wedge, which the escalation answers.
     // Anchor stays at the prepare town's doorstep: rounds that start in the
     // field keep the last anchor instead of re-anchoring wherever the last
     // hunt ended (measured ratchet: the patrol centre crept 39 squares west
     // after the orcs over 3 rounds in the patrol test scene).
     if (preWalk.inTown) anchor = { x: world.returnX, y: world.returnY };
+    const radiusNow = Math.min(PATROL_RADIUS + dryRounds * 6, 38);
     const withinPatrol = (x: number, y: number) => {
       const size = world.current.size;
       const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
-      return d(x, anchor.x) + d(y, anchor.y) <= PATROL_RADIUS;
+      return d(x, anchor.x) + d(y, anchor.y) <= radiusNow;
     };
     // Hunt by seeking Orcs: measured, an Orc pack costs a full-HP party
     // 5-16 HP against 41-72 for Thieves, so Orcs are the XP that does not
@@ -300,11 +309,12 @@ export async function grindUntilReady(
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
       // A previous leg's nav detour (danger/tabu costs) can overshoot the
       // diamond: walk back inside before hunting again, so rounds begin —
-      // and the trace shows — on patrol ground. All three patrol journeys
-      // pass harvestChests:false: a bumped monster's loot chest becomes a
-      // journey detour, and detour chains walk the party clean out of the
-      // diamond (measured: west to the orc stack at (8,20) in the patrol
-      // scene, chest by chest).
+      // and the trace shows — on patrol ground. Hunt/chest journeys keep
+      // chest harvest (bumped-orc loot funds the grind) but bound DETOUR
+      // steps to the diamond via harvestRadius: unbounded detour chains
+      // walked the party clean out of patrol to the orc stack at (8,20),
+      // chest by chest (measured), while no harvest at all starved the
+      // purse (batch seed 1: gold frozen at 38, deaths unaffordable).
       if (!withinPatrol(world.x, world.y)) {
         const back = await journeyToGoal(world, io, (x, y) => withinPatrol(x, y), hooks, {
           ...opts,
@@ -324,10 +334,15 @@ export async function grindUntilReady(
       let orcNear = false;
       for (let i = 0; i < 32 && !orcNear; i++) {
         if (world.monsters.type(i) !== MapValue.Orc) continue;
-        orcNear = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= PATROL_RADIUS + 1;
+        orcNear = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= radiusNow + 1;
       }
       const hunt = orcNear
-        ? await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70, harvestChests: false })
+        ? await journeyToGoal(world, io, besideMonster, hooks, {
+            ...opts,
+            maxSteps: 60,
+            stopWhenHurtBelow: 70,
+            harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow },
+          })
         : 'unreachable';
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
@@ -367,7 +382,12 @@ export async function grindUntilReady(
                 return v >= MapValue.Chest && v <= MapValue.Chest + 3;
               },
               hooks,
-              { ...opts, maxSteps: 60, harvestChests: false },
+              // Harvest ON here: the goal tile is itself a chest within the
+              // patrol ground, and journeyToGoal's harvest is what consumes
+              // it — with harvest off the party "arrives" on its own tile
+              // forever, passing no turns at all (measured: 45 rounds frozen
+              // at (43,7) in batch seed 1). Detours stay diamond-bound.
+              { ...opts, maxSteps: 60, harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow } },
             )
           : 'unreachable';
         if (chest === 'stopped') return 'stopped';
@@ -390,6 +410,7 @@ export async function grindUntilReady(
         `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.party.gold} at ${world.x},${world.y} map${world.current.id}`,
       );
     }
+    dryRounds = xpNow > xpAtRoundStart ? 0 : dryRounds + 1;
     xpAtRoundStart = xpNow;
   }
   return ready(world) ? 'ok' : 'failed';

@@ -23,6 +23,8 @@ npm run fuzz      # the game played headless at random, checked after every key 
 npm run autoplay-fuzz  # the drivers played headlessly against progress: journeys, dungeon, town, dig,
                        # whirlpool and fight legs per seed, with moves bounds and a leg timeout so a stall
                        # reports as broken/endless instead of passing silently (tools/sim/autoplay-fuzz.ts)
+npm run autoplay-batch # whole games by the milestone planner from a standard party, per seed: win rate,
+                       # median moves-to-win and a failure histogram by goal (tools/sim/autoplay-batch.ts)
 ```
 
 The last Help page in the game shows `Build <hash>`, the short commit hash

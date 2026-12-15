@@ -104,27 +104,6 @@ describe('interaction legs', () => {
     expect(world.party.gear(false, 7)).toBeGreaterThanOrEqual(4);
   });
 
-  it('sails to a dig site with no foot route instead of wasting turns on the foot attempt', async () => {
-    const world = newWorld(5);
-    world.current.tiles.fill(MapValue.Water);
-    for (let y = 0; y <= 6; y++) {
-      for (let x = 2; x <= 19; x++) world.current.tiles[y * world.current.size + x] = MapValue.Grass;
-      for (let x = 21; x <= 49; x++) world.current.tiles[y * world.current.size + x] = MapValue.Grass;
-    }
-    world.current.tiles[3 * world.current.size + 19] = MapValue.Frigate; // at the channel mouth
-    world.monsters.bytes.fill(0);
-    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
-    world.windEnabled = false;
-    world.x = 10;
-    world.y = 3;
-    strong(world);
-    const io = new FakeIO(world.resources);
-    const movesBefore = world.party.moves;
-    expect(await digAtSite(world, io, hooks(world, io), {}, policyState(), { x: 0x21, y: 0x03 })).toBe('ok');
-    expect(world.party.gear(true, 15)).toBe(1);
-    expect(world.party.moves - movesBefore).toBeLessThan(100); // no wasted foot attempt against the water (pre-fix: 140)
-  });
-
   it('walks out of town before digging (the planner prepares inside a town)', async () => {
     const world = newWorld(5);
     world.enterMap(MapId.FirstTown);

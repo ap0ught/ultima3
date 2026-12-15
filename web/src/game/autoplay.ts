@@ -406,13 +406,8 @@ export async function digAtSite(
 ): Promise<LegResult> {
   const out = legOf(await walkOutOfTown(world, io, hooks, opts));
   if (out !== 'ok') return out;
-  // Long foot routes cross spawn country (the batch's dig-travel deaths);
-  // sail when the walk is long or nonexistent, walk only short hops.
-  const footLen = navPath(world, (x, y) => x === site.x && y === site.y)?.length;
-  const byFootFirst = footLen !== undefined && footLen <= 60;
-  let r = byFootFirst ? await journeyTo(world, io, site, hooks, opts) : await journeyByShip(world, io, site, hooks, opts);
-  if (r === 'unreachable')
-    r = byFootFirst ? await journeyByShip(world, io, site, hooks, opts) : await journeyTo(world, io, site, hooks, opts);
+  let r = await journeyTo(world, io, site, hooks, opts);
+  if (r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
   const leg = legOf(r);
   if (leg !== 'ok') return leg;
   const policy = autoplayPolicyIo(world, io, state);

@@ -537,6 +537,11 @@ async function scriptTurn(world: World, io: GameIO, member: number): Promise<voi
 
 async function memberTurn(world: World, io: GameIO, member: number): Promise<void> {
   const c = world.combat!;
+  // Cancelled casts re-ask (a player backing out); bound the re-asks per
+  // turn so a scripted cast that keeps cancelling (all spells unaffordable
+  // or pointless in this state, measured: 31k iterations printing menus in
+  // the Snake-dungeon probe) passes instead of spinning the turn forever.
+  let castCancels = 0;
   for (;;) {
     world.commandCancelled = false;
     io.printMessage(Msg.PlayerTurnPrefix);
@@ -590,12 +595,14 @@ async function memberTurn(world: World, io: GameIO, member: number): Promise<voi
         io.printMessage(Msg.CastSpell);
         if (await cast(world, io, member)) return;
         io.print(' ');
+        if (++castCancels > 3) return; // cancelled repeatedly: pass the turn
         continue; // cancelled: ask again
       case QUICK_CAST_KEY:
         io.printMessage(Msg.CastSpell);
         if (!(await quickCast(world, io, member))) {
           io.printMessage(Msg.NotUsable);
           io.sound(Sound.Error2);
+          if (++castCancels > 3) return;
           continue;
         }
         if (world.takeCancelled()) continue; // backed out at the spell's direction, the mana given back
@@ -606,6 +613,7 @@ async function memberTurn(world: World, io: GameIO, member: number): Promise<voi
         if (!(await repelCast(world, io, member))) {
           io.printMessage(Msg.NotUsable);
           io.sound(Sound.Error2);
+          if (++castCancels > 3) return;
           continue;
         }
         return;

@@ -420,6 +420,10 @@ async function dungeonMarkLeg(
       paceMs: opts.paceMs,
     });
     exitToSurface(world, io, hooks);
+    // Marks survive a wipe-and-resurrect (probe: Snake HP600 seed1 branded
+    // all four, wiped climbing out, resurrected at the gate with marks
+    // intact): the leg's goal is the marks, so count it achieved.
+    if ((outcome === 'dead' || world.resurrecting) && everyAliveHas(world, bit) && aliveMembers(world).length) return 'ok';
     if (outcome === 'dead' || world.resurrecting) return 'dead';
     if (outcome === 'stopped') return 'stopped';
   }

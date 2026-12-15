@@ -29,13 +29,14 @@ import {
   townRoutine,
   walkOutOfTown,
   journeyPlaces,
+  delegateIo,
   type JourneyOptions,
   type JourneyResult,
 } from './autojourney.ts';
 import { runAutoDungeon } from './autodungeon.ts';
 import { otherCommand, enterShrine } from './interact.ts';
 import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
-import { levelUpDue } from './player.ts';
+import { levelUpDue, PlayerOffset, MarkBit } from './player.ts';
 import { healPlan, quickHeal, spellBooks } from './spells.ts';
 import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
@@ -69,8 +70,9 @@ const everyAliveHas = (world: World, bit: number) => {
 };
 /** Exotic weapons/armour in all: equipped, plus the pooled bag's. One per living member is the goal. */
 const exoticCount = (world: World, isWeapon: boolean) =>
-  aliveMembers(world).filter((m) => world.member(m).bytes[isWeapon ? 48 : 40] === (isWeapon ? 15 : 7)).length +
-  world.party.gear(isWeapon, isWeapon ? 15 : 7);
+  aliveMembers(world).filter(
+    (m) => world.member(m).bytes[isWeapon ? PlayerOffset.WeaponReadied : PlayerOffset.ArmourWorn] === (isWeapon ? 15 : 7),
+  ).length + world.party.gear(isWeapon, isWeapon ? 15 : 7);
 const hasAllExotics = (world: World) =>
   exoticCount(world, true) >= aliveMembers(world).length && exoticCount(world, false) >= aliveMembers(world).length;
 const cardsHeld = (world: World) =>
@@ -79,10 +81,10 @@ const cardsHeld = (world: World) =>
 /** The first incomplete milestone, read from live party state alone. */
 export function nextAutoplayGoal(world: World): AutoplayGoalId {
   if (world.party.exodusDestroyed) return 'done';
-  if (!everyAliveHas(world, 0x80)) return 'kings';
+  if (!everyAliveHas(world, MarkBit.Kings)) return 'kings';
   if (!hasAllExotics(world)) return 'exotics';
   if (cardsHeld(world) !== 0x0f) return 'ambrosia';
-  if (!everyAliveHas(world, 0x20) || !everyAliveHas(world, 0x10) || !everyAliveHas(world, 0x40)) return 'marks';
+  if (!everyAliveHas(world, MarkBit.Fire) || !everyAliveHas(world, MarkBit.Force) || !everyAliveHas(world, MarkBit.Snake)) return 'marks';
   if (!world.journal.serpentParted) return 'serpent';
   return 'exodus';
 }
@@ -329,42 +331,13 @@ interface AutoPolicyState {
 }
 
 function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): GameIO {
-  const policy = Object.create(io) as Record<string, unknown>;
+  const policy = delegateIo(io) as unknown as Record<string, unknown>;
   const firstLiving = () => [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
   const shrineMember = () => {
     const offset = [18, 19, 20, 21][world.x & 3];
     return aliveMembers(world).reduce((a, b) => (world.member(b).bytes[offset] < world.member(a).bytes[offset] ? b : a), firstLiving());
   };
   Object.assign(policy, {
-    print: (t: string) => io.print(t),
-    printMessage: (n: number) => io.printMessage(n),
-    prompt: () => io.prompt(),
-    music: (t: number) => io.music(t),
-    fadeMusic: (s: number) => io.fadeMusic(s),
-    sound: (n: string) => io.sound(n),
-    redrawMap: () => io.redrawMap(),
-    flashTiles: () => io.flashTiles(),
-    flashMember: (m: number) => io.flashMember(m),
-    flashMembers: (ms: number[]) => io.flashMembers(ms),
-    highlightMember: (m: number, on: boolean) => io.highlightMember(m, on),
-    updateStats: (f?: boolean) => io.updateStats(f),
-    showWind: () => io.showWind(),
-    showMoons: () => io.showMoons(),
-    clearTiles: () => io.clearTiles(),
-    showImage: (n: string) => io.showImage(n),
-    showMiniMap: () => io.showMiniMap(),
-    showMiniDungeon: () => io.showMiniDungeon(),
-    playEnding: () => io.playEnding(),
-    pause: (ms: number) => io.pause(ms),
-    flushKeys: () => io.flushKeys(),
-    queueKeys: (keys: string[]) => io.queueKeys(keys),
-    waitKey: () => io.waitKey(),
-    waitKeyOrTimeout: (ms: number) => io.waitKeyOrTimeout(ms),
-    showsMenus: io.showsMenus,
-    lastSource: io.lastSource,
-    showPause: () => io.showPause(),
-    showJournal: () => io.showJournal(),
-    showMap: () => io.showMap(),
     chooseMember: async (only?: number[], preferred?: number) => {
       if (world.combat) return io.chooseMember(only, preferred);
       if (state.memberOverride !== null) return state.memberOverride;
@@ -512,7 +485,7 @@ export async function evocareSerpent(
   state: AutoPolicyState,
 ): Promise<LegResult> {
   if (world.journal.serpentParted) return 'ok';
-  const speaker = aliveMembers(world).find((m) => (world.member(m).marks & 0x40) !== 0);
+  const speaker = aliveMembers(world).find((m) => (world.member(m).marks & MarkBit.Snake) !== 0);
   if (speaker === undefined) return 'failed';
   const out = legOf(await walkOutOfTown(world, io, hooks, opts));
   if (out !== 'ok') return out;
@@ -686,7 +659,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     let leg: LegResult;
     switch (goal) {
       case 'kings':
-        leg = await dungeonMarkLeg(world, io, 'dardin', 0x80, hooks, travelOpts);
+        leg = await dungeonMarkLeg(world, io, 'dardin', MarkBit.Kings, hooks, travelOpts);
         break;
       case 'exotics':
         leg = await digExotics(world, io, hooks, travelOpts, state);
@@ -697,9 +670,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       case 'marks': {
         leg = 'ok';
         for (const [bit, place] of [
-          [0x20, 'fires'],
-          [0x10, 'fires'],
-          [0x40, 'snake'],
+          [MarkBit.Fire, 'fires'],
+          [MarkBit.Force, 'fires'],
+          [MarkBit.Snake, 'snake'],
         ] as const) {
           if (everyAliveHas(world, bit)) continue;
           leg = await dungeonMarkLeg(world, io, place, bit, hooks, travelOpts);

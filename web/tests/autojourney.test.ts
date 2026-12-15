@@ -527,7 +527,7 @@ describe('townRoutine', () => {
     world.party.food = 10;
     world.party.setWeapons(6, 3);
     world.autoJourney = true;
-    world.autoJourneyDestination = '__town__';
+    world.autoJourneyDestination = { kind: 'town' };
     io.keyProvider = () => {
       world.done = true;
       return ' ';
@@ -766,7 +766,7 @@ describe('picker selection and takeover', () => {
     world.party.gold = 1000;
     world.party.food = 10;
     world.autoJourney = true;
-    world.autoJourneyDestination = '__town__';
+    world.autoJourneyDestination = { kind: 'town' };
     expect(world.autoJourneyRunning).toBe(false);
     expect(takeOverAutoJourney(world)).toBe(false); // the picker's own keypresses: not a takeover
     expect(world.autoJourney).toBe(true);

@@ -109,7 +109,7 @@ describe('chained scenarios from showcase saves', () => {
 
   it('interrupted chain: takeover while armed does not cancel; mid-run takeover stops, resume continues', async () => {
     const { world, io, hooks } = importShowcase('05-frigate.json');
-    world.autoJourneyDestination = '__town__';
+    world.autoJourneyDestination = { kind: 'town' };
     expect(takeOverAutoJourney(world)).toBe(false); // armed in menu: not a takeover
     expect(world.autoJourney).toBe(true);
     world.autoJourneyRunning = true;

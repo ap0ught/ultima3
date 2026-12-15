@@ -36,7 +36,8 @@
  */
 
 import type { World } from './world.ts';
-import type { GameIO, MenuOption } from './io.ts';
+import type { GameIO, MenuOption, MenuPlacement, SpellFlash, AdjustRow, CommandScope } from './io.ts';
+import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
@@ -121,6 +122,9 @@ export function autoSpeedLabel(speed: AutoSpeed): string {
 }
 
 export type AutoJourneySelection = { kind: 'off' } | { kind: 'autoplay' } | { kind: 'town' } | { kind: 'place'; name: string };
+
+/** Where an armed auto journey is headed (World.autoJourneyDestination; session state, never saved). */
+export type AutoJourneyDestination = { kind: 'town' } | { kind: 'autoplay' } | { kind: 'place'; name: string };
 
 /**
  * The destination picker's index arithmetic, pure for testing: entries are
@@ -872,33 +876,85 @@ export function grocerAmount(world: World, target: number): number {
   return Math.max(0, Math.min(want, world.party.gold, FOOD_MAX - world.party.food));
 }
 
-function policyIo(world: World, io: GameIO, state: PolicyState): GameIO {
-  const policy = Object.create(io) as Record<string, unknown>;
-  const firstLiving = () => [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
-  Object.assign(policy, {
-    print: (t: string) => io.print(t),
-    printMessage: (n: number) => io.printMessage(n),
+/**
+ * The shared delegate base for every policy IO (town, dungeon, planner):
+ * every GameIO member arrow-bound to the real io, so `this` is always the
+ * real screen even for methods a policy does not override. (The old
+ * Object.create(io) wrappers fell through to the prototype with the policy
+ * as `this` for unlisted methods — reads worked via inheritance, writes
+ * shadowed onto the wrapper.) The GameIO return type makes completeness
+ * compile-checked: add a member to GameIO and this literal stops compiling.
+ * showsMenus/lastSource are copied by value at construction, as before.
+ */
+export function delegateIo(io: GameIO): GameIO {
+  return {
+    print: (t) => io.print(t),
+    printMessage: (n) => io.printMessage(n),
     prompt: () => io.prompt(),
-    music: (t: number) => io.music(t),
-    fadeMusic: (s: number) => io.fadeMusic(s),
-    sound: (n: string) => io.sound(n),
+    waitKey: () => io.waitKey(),
+    waitKeyOrTimeout: (ms) => io.waitKeyOrTimeout(ms),
+    flushKeys: () => io.flushKeys(),
+    queueKeys: (keys) => io.queueKeys(keys),
+    waitCommand: (scope: CommandScope, timeoutMs?: number) => io.waitCommand(scope, timeoutMs),
+    chooseMember: (only?: number[], preferred?: number, spell?: boolean) => io.chooseMember(only, preferred, spell),
+    chooseDirection: (allowNone: boolean, allowDiagonal: boolean) => io.chooseDirection(allowNone, allowDiagonal),
+    aimSnap: () => io.aimSnap(),
+    chooseOption: (options: MenuOption[], echo: 'none' | 'key' | 'line', place?: MenuPlacement) => io.chooseOption(options, echo, place),
+    chooseListed: (options: MenuOption[], echo: 'none' | 'key' | 'line', title: string) => io.chooseListed(options, echo, title),
+    showsMenus: io.showsMenus,
+    lastSource: io.lastSource,
+    showSettings: () => io.showSettings(),
+    showPause: () => io.showPause(),
+    showJournal: () => io.showJournal(),
+    showMap: () => io.showMap(),
+    showText: (title: string, text: string[]) => io.showText(title, text),
+    chooseFromList: (options: MenuOption[], place?: MenuPlacement) => io.chooseFromList(options, place),
+    allocatePoints: (labels: string[], total: number, min: number, max: number, place: MenuPlacement) =>
+      io.allocatePoints(labels, total, min, max, place),
+    adjustRows: (
+      rows: AdjustRow[],
+      start: number[],
+      place: MenuPlacement,
+      changed: (values: number[]) => void,
+      surprise?: () => number[],
+      actions?: { label: string; act: (values: number[]) => Promise<void> }[],
+    ) => io.adjustRows(rows, start, place, changed, surprise, actions),
+    inputText: (maxChars: number, numbersOnly: boolean, words?: string[]) => io.inputText(maxChars, numbersOnly, words),
+    sound: (n) => io.sound(n),
+    music: (t) => io.music(t),
+    fadeMusic: (t) => io.fadeMusic(t),
     redrawMap: () => io.redrawMap(),
     flashTiles: () => io.flashTiles(),
-    flashMember: (m: number) => io.flashMember(m),
-    flashMembers: (ms: number[]) => io.flashMembers(ms),
-    highlightMember: (m: number, on: boolean) => io.highlightMember(m, on),
+    flashSpell: (kind: SpellFlash, member: number, sound: string) => io.flashSpell(kind, member, sound),
+    flashMember: (m) => io.flashMember(m),
+    flashMembers: (ms) => io.flashMembers(ms),
+    highlightMember: (m, on) => io.highlightMember(m, on),
     updateStats: (f?: boolean) => io.updateStats(f),
     showWind: () => io.showWind(),
     showMoons: () => io.showMoons(),
     clearTiles: () => io.clearTiles(),
-    showImage: (n: string) => io.showImage(n),
-    pause: (ms: number) => io.pause(ms),
-    waitKey: () => io.waitKey(),
-    waitKeyOrTimeout: (ms: number) => io.waitKeyOrTimeout(ms),
-    flushKeys: () => io.flushKeys(),
-    queueKeys: (keys: string[]) => io.queueKeys(keys),
-    showsMenus: io.showsMenus,
-    lastSource: io.lastSource,
+    showImage: (n) => io.showImage(n),
+    showMiniMap: () => io.showMiniMap(),
+    showMiniDungeon: () => io.showMiniDungeon(),
+    playEnding: () => io.playEnding(),
+    pause: (ms) => io.pause(ms),
+    showTitle: () => io.showTitle(),
+    showGameFrame: () => io.showGameFrame(),
+    showSheet: () => io.showSheet(),
+    customisable: () => io.customisable(),
+    drawCharacter: (classLetter: string, sex: string, look: Appearance | null, x: number, y: number, cells: number) =>
+      io.drawCharacter(classLetter, sex, look, x, y, cells),
+    clearBottom: () => io.clearBottom(),
+    textAt: (x: number, y: number, text: string) => io.textAt(x, y, text),
+    centreText: (y: number, text: string) => io.centreText(y, text),
+    inputTextAt: (x: number, y: number, maxChars: number, numbersOnly: boolean) => io.inputTextAt(x, y, maxChars, numbersOnly),
+  };
+}
+
+function policyIo(world: World, io: GameIO, state: PolicyState): GameIO {
+  const policy = delegateIo(io) as unknown as Record<string, unknown>;
+  const firstLiving = () => [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
+  Object.assign(policy, {
     chooseMember: async (only?: number[], preferred?: number) => (only?.length ? only[0] + 1 : (preferred ?? firstLiving()) + 1),
     chooseOption: async (options: MenuOption[], echo: 'none' | 'key' | 'line', place?: Parameters<GameIO['chooseOption']>[2]) => {
       const keys = options.map((o) => o.key);

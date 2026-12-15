@@ -2046,13 +2046,13 @@ export class Screen implements GameIO {
       w.autoJourney = false;
       w.autoJourneyDestination = null;
     } else if (sel.kind === 'autoplay') {
-      w.autoJourneyDestination = '__autoplay__';
+      w.autoJourneyDestination = { kind: 'autoplay' };
       w.autoJourney = true;
     } else if (sel.kind === 'town') {
-      w.autoJourneyDestination = '__town__';
+      w.autoJourneyDestination = { kind: 'town' };
       w.autoJourney = true;
     } else {
-      w.autoJourneyDestination = sel.name;
+      w.autoJourneyDestination = { kind: 'place', name: sel.name };
       w.autoJourney = true;
     }
     w.onAutoJourneyChange?.();

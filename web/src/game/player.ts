@@ -37,6 +37,9 @@
  * port uses 0-based slots; `Party.memberSlot()` performs the conversion.
  */
 
+/** Mark bits in the marks byte (PlayerOffset.Marks): Force, Fire, Snake, Kings. */
+export const MarkBit = { Force: 0x10, Fire: 0x20, Snake: 0x40, Kings: 0x80 } as const;
+
 export const PLAYER_RECORD_SIZE = 64;
 export const ROSTER_SIZE = 20;
 

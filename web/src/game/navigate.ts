@@ -31,6 +31,7 @@
 import type { World } from './world.ts';
 import { MapValue } from './tiles.ts';
 import { Behaviour } from './monsterTable.ts';
+import { PartyShape } from './commands.ts';
 import { Location } from './party.ts';
 
 export type NavDir = 'north' | 'south' | 'east' | 'west';
@@ -113,7 +114,7 @@ export function navBlockers(world: World): NavBlockers {
  */
 export function terrainOpen(world: World, x: number, y: number, isGoal: boolean): boolean {
   const v = world.getXYVal(x, y);
-  if (world.party.shape === 0x16) return v === MapValue.Water || (isGoal && v === MapValue.Whirlpool);
+  if (world.party.shape === PartyShape.Frigate) return v === MapValue.Water || (isGoal && v === MapValue.Whirlpool);
   if (v === MapValue.MoonGate) return isGoal;
   // A locked door is routable: stepping into it bump-unlocks (journeyToGoal),
   // and a keyless party gives up there by the bump bound instead.

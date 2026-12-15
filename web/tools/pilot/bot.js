@@ -129,6 +129,9 @@
    * last few squares as tabu, so a wandering townsman cannot set up an oscillation. With no way
    * there this turn, sidestep out of the wanderers' way (yielding lets them pass the doorway, where
    * merely passing in place may not), and only then pass a turn, `patience` times before giving up.
+   * Patience deliberately diverges from journeyToGoal's bounds (40 passes / 12 sidesteps): the
+   * bot is watched live, so its default 3 keeps tours snappy; callers that must wait out a
+   * doorway crowd pass 12 (or 30 to exit a passage), matching the driver's own limits.
    */
   async function walkUntil(done, most = 400, patience = 3, arrived = done) {
     let stuck = 0;

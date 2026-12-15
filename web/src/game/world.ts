@@ -22,7 +22,7 @@ import { Random } from './random.ts';
 import { MapValue } from './tiles.ts';
 import { type JournalState, emptyJournal } from './journal.ts';
 import type { Appearance } from './appearance.ts';
-import type { AutoSpeed } from './autojourney.ts';
+import type { AutoSpeed, AutoJourneyDestination } from './autojourney.ts';
 import { speech } from './talk.ts';
 
 /** A loaded map plus the creatures living on it. */
@@ -858,12 +858,11 @@ export class World {
   autoJourney = false;
 
   /**
-   * Where auto-journey is headed: a place name (journeyToPlace), '__town__'
-   * for the town routine where the party stands, or '__autoplay__' for the
-   * full milestone planner (runAutoplay). Session state like the flag:
-   * never saved, cleared when the journey ends or is stopped.
+   * Where auto-journey is headed: a place (journeyToPlace), the town routine
+   * here, or the full milestone planner (runAutoplay). Session state like
+   * the flag: never saved, cleared when the journey ends or is stopped.
    */
-  autoJourneyDestination: string | null = null;
+  autoJourneyDestination: AutoJourneyDestination | null = null;
 
   /**
    * Auto-journey pacing (autojourney.ts AUTO_PACE_MS), cycled from the Pause

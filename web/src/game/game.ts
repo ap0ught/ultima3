@@ -172,7 +172,7 @@ export class Game {
   /**
    * One auto-journey task, run from the loop while `world.autoJourney` is on (the Pause menu's
    * Auto journey entry sets the flag and the destination): the town routine here, or travel to the
-   * chosen place and — in a town or castle — the routine there. Destination '__autoplay__' runs
+   * chosen place and — in a town or castle — the routine there. An autoplay destination runs
    * the full milestone planner (runAutoplay) instead; a dungeon place alone is only travelled to
    * (dungeon driving lives in the planner). A manual takeover (main.ts clears the flag on any
    * keypress while running) stops it at the next turn boundary. Always ends with the flag off;
@@ -188,7 +188,7 @@ export class Game {
     world.autoJourneyRunning = true;
     try {
       const dest = world.autoJourneyDestination;
-      if (dest === '__autoplay__') {
+      if (dest?.kind === 'autoplay') {
         const r = await runAutoplay(world, io, this.hooks, { shouldStop: stop, paceMs });
         this.autoJourneyDone(
           r.outcome === 'won'
@@ -199,7 +199,7 @@ export class Game {
         );
         return;
       }
-      if (dest === '__town__' || (!dest && world.inTownOrCastle)) {
+      if (dest?.kind === 'town' || (!dest && world.inTownOrCastle)) {
         const r = await townRoutine(world, io, this.hooks, { shouldStop: stop, paceMs });
         this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : 'Town routine done.');
         return;
@@ -209,7 +209,7 @@ export class Game {
         world.onAutoJourneyChange?.();
         return;
       }
-      const out = await journeyToPlace(world, io, dest, this.hooks, { shouldStop: stop, paceMs });
+      const out = await journeyToPlace(world, io, dest.name, this.hooks, { shouldStop: stop, paceMs });
       if (out.result === 'stopped') {
         // Taken over manually: the flag is already off; say nothing, the player's key is next.
         world.autoJourneyDestination = null;
@@ -217,15 +217,15 @@ export class Game {
         return;
       }
       if (out.result !== 'arrived') {
-        this.autoJourneyDone(`Auto journey: could not reach ${dest}.`);
+        this.autoJourneyDone(`Auto journey: could not reach ${dest.name}.`);
         return;
       }
       if (out.entered === 'town' || out.entered === 'castle') {
         const r = await townRoutine(world, io, this.hooks, { shouldStop: stop, paceMs });
-        this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : `Auto journey done at ${out.place?.name ?? dest}.`);
+        this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : `Auto journey done at ${out.place?.name ?? dest.name}.`);
         return;
       }
-      this.autoJourneyDone(`Auto journey: ${dest} is a dungeon — Full autoplay drives those.`);
+      this.autoJourneyDone(`Auto journey: ${dest.name} is a dungeon — Full autoplay drives those.`);
     } catch {
       // A driver failure must never take the game loop with it.
       if (world.autoJourney) this.autoJourneyDone('Auto journey stopped.');

@@ -26,6 +26,7 @@ import type { World } from './world.ts';
 import { DungeonCell } from './world.ts';
 import { type GameIO, Key, type MenuOption } from './io.ts';
 import { runDungeon } from './dungeon.ts';
+import { delegateIo } from './autojourney.ts';
 import { Location, GOLD_MAX } from './party.ts';
 import { QUICK_CAST_KEY, SAFE_CHEST_KEY } from './context.ts';
 import { healPlan, safeChestCaster, spellBooks } from './spells.ts';
@@ -198,33 +199,8 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
     return Key.Space;
   };
 
-  const policy = Object.create(io) as Record<string, unknown>;
+  const policy = delegateIo(io) as unknown as Record<string, unknown>;
   Object.assign(policy, {
-    print: (t: string) => io.print(t),
-    printMessage: (n: number) => io.printMessage(n),
-    prompt: () => io.prompt(),
-    music: (t: number) => io.music(t),
-    fadeMusic: (s: number) => io.fadeMusic(s),
-    sound: (n: string) => io.sound(n),
-    redrawMap: () => io.redrawMap(),
-    flashTiles: () => io.flashTiles(),
-    flashMember: (m: number) => io.flashMember(m),
-    flashMembers: (ms: number[]) => io.flashMembers(ms),
-    highlightMember: (m: number, on: boolean) => io.highlightMember(m, on),
-    updateStats: (f?: boolean) => io.updateStats(f),
-    showWind: () => io.showWind(),
-    showMoons: () => io.showMoons(),
-    clearTiles: () => io.clearTiles(),
-    showImage: (n: string) => io.showImage(n),
-    showMiniMap: () => io.showMiniMap(),
-    showMiniDungeon: () => io.showMiniDungeon(),
-    playEnding: () => io.playEnding(),
-    pause: (ms: number) => io.pause(ms),
-    flushKeys: () => io.flushKeys(),
-    queueKeys: (keys: string[]) => io.queueKeys(keys),
-    waitKeyOrTimeout: (ms: number) => io.waitKeyOrTimeout(ms),
-    showsMenus: io.showsMenus,
-    lastSource: io.lastSource,
     waitCommand: (scope: string, timeoutMs?: number) => nextKey(scope, timeoutMs),
     // Raw waits are the Time Lord's pause and the wipe prompt's beat: pass them.
     waitKey: async () => Key.Space,

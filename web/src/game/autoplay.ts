@@ -655,6 +655,25 @@ export async function ambrosiaLeg(
   // The planner re-evaluates the ambrosia goal from cardsHeld each
   // iteration and re-prepares in town between legs, so returning home
   // after one shrine is the loop's normal rhythm, not a failure.
+  // Bail home on shrine-leg failure: returning 'hurt'/'failed' while still
+  // ON Ambrosia strands the planner (its re-prepare cannot reach a town
+  // from here — measured seed 2 of the ambbatch probe: hurt at 70 HP in the
+  // west forest, prepare failed, run over). Sail home first (no hurt-stop:
+  // boarding legs deadlock below any line), then report the original leg.
+  // A user takeover ('stopped') never sails: the driver is off.
+  const bailHome = async (fallback: LegResult): Promise<LegResult> => {
+    if (fallback === 'stopped' || world.party.location !== Location.Ambrosia) return fallback;
+    // Viability gate: sailing into a capture fight at a few HP trades a
+    // stranded-but-alive party for a wipe (measured seed 2: bail at ~70 HP
+    // got all hands killed on the home capture). Below 15% for any living
+    // member, stay put and report the leg — a human (or a later retry with
+    // healed state) can still rescue a stranded party; not a dead one.
+    if (aliveMembers(world).some((m) => world.member(m).hitPoints * 100 < world.member(m).maxHitPoints * 15)) return fallback;
+    const healed = await fieldHeal();
+    if (healed === 'dead') return 'dead';
+    const r = await sailWhirlpool(world, io, hooks, { ...legOpts, stopWhenHurtBelow: 0 });
+    return legOf(r) === 'dead' ? 'dead' : fallback;
+  };
   const bitOf = (x: number) => 1 << (x & 3);
   const heldByAlive = (bit: number) => aliveMembers(world).some((m) => (world.member(m).marks & bit) !== 0);
   const shrines = findTiles(world, MapValue.Shrine).filter((s) => !heldByAlive(bitOf(s.x)));
@@ -690,7 +709,7 @@ export async function ambrosiaLeg(
       // Top up whenever mana allows (casts pass no turns).
       {
         const healed = await fieldHeal();
-        if (healed !== 'ok') return healed;
+        if (healed !== 'ok') return bailHome(healed);
       }
       // Attempt order by terrain reachability (monster-ignoring): a sealed
       // shrine sails first (foot-first there only aside-wanders at the shore
@@ -712,12 +731,12 @@ export async function ambrosiaLeg(
       if (leg === 'ok') break;
       if (leg === 'hurt') {
         const healed = await fieldHeal();
-        if (healed !== 'ok') return healed;
+        if (healed !== 'ok') return bailHome(healed);
         continue;
       }
-      return leg;
+      return bailHome(leg);
     }
-    if (leg !== 'ok') return leg;
+    if (leg !== 'ok') return bailHome(leg);
     const bit = bitOf(shrine.x);
     // SEARCH speaker re-picked per shrine (a fixed cardholder who falls
     // mid-entry would speak for nobody): first living member who gains it.
@@ -728,18 +747,18 @@ export async function ambrosiaLeg(
         await otherCommand(world, policy);
         state.word = '';
         state.memberOverride = null;
-        if (world.resurrecting) return 'dead';
+        if (world.resurrecting) return bailHome('dead');
         if ((world.member(speaker).marks & bit) !== 0) break;
       }
     }
     state.shrine = true;
     await enterShrine(world, policy);
     state.shrine = false;
-    if (world.resurrecting || aliveMembers(world).length === 0) return 'dead';
+    if (world.resurrecting || aliveMembers(world).length === 0) return bailHome('dead');
     // Mend at the shrine before the sail home (casts pass no turns).
     {
       const healed = await fieldHeal();
-      if (healed !== 'ok') return healed;
+      if (healed !== 'ok') return bailHome(healed);
     }
   }
   if (world.party.location === Location.Ambrosia) {

@@ -576,16 +576,25 @@ export async function insertExodusCards(
     }
     const leg = legOf(await journeyTo(world, io, stand, hooks, opts));
     if (leg !== 'ok') return leg;
+    // The holder may have fallen en route (guards/fireballs): re-pick at the
+    // panel and retry the slot until lastCard actually advances — advancing
+    // blindly would insert the NEXT card into this slot (fatal wrong order).
     const policy = autoplayPolicyIo(world, io, state);
-    state.word = 'INSERT';
-    state.dirKey = '8'; // north, into the panel
-    state.cardLetter = letters[i];
-    state.memberOverride = holder + 1;
-    await otherCommand(world, policy);
-    state.word = '';
-    state.dirKey = '';
-    state.cardLetter = '';
-    state.memberOverride = null;
+    for (let attempt = 0; attempt < 3 && world.lastCard === 0x1e + i; attempt++) {
+      const holderNow = aliveMembers(world).find((m) => (world.member(m).marks & (1 << i)) !== 0);
+      if (holderNow === undefined) return 'failed';
+      state.word = 'INSERT';
+      state.dirKey = '8'; // north, into the panel
+      state.cardLetter = letters[i];
+      state.memberOverride = holderNow + 1;
+      await otherCommand(world, policy);
+      state.word = '';
+      state.dirKey = '';
+      state.cardLetter = '';
+      state.memberOverride = null;
+      if (world.resurrecting) return 'dead';
+    }
+    if (world.lastCard !== 0x1e + i + 1 && !world.party.exodusDestroyed) return 'failed';
   }
   return world.party.exodusDestroyed ? 'ok' : 'failed';
 }

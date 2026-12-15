@@ -69,6 +69,13 @@ export interface JourneyOptions {
    * in the planner pass 50, grind hunts 70 (break to prepare).
    */
   stopWhenHurtBelow?: number;
+  /**
+   * Where this journey is ultimately headed (capture hint): pirate capture
+   * prefers pirates sailing the destination's own water component —
+   * Ambrosia's lakes are disconnected, and a frigate captured in the wrong
+   * lake cannot sail out of it.
+   */
+  destHint?: { x: number; y: number };
 }
 
 const keyOf = (x: number, y: number) => `${x},${y}`;
@@ -480,10 +487,86 @@ async function capturePirate(world: World, io: GameIO, hooks: TurnHooks, opts: J
       }
     }
     const near = pirates();
+    // Destination-aware ordering: pirates in the destination's own water
+    // component first (disconnected lakes would trap a wrong-lake frigate).
+    const waterComponent = (sx: number, sy: number): Set<string> => {
+      const seen = new Set<string>([`${sx},${sy}`]);
+      const q: [number, number][] = [[sx, sy]];
+      while (q.length) {
+        const [x, y] = q.shift()!;
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          let nx = x + dx;
+          let ny = y + dy;
+          if (wraps) {
+            nx = ((nx % size) + size) % size;
+            ny = ((ny % size) + size) % size;
+          } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+          const k = `${nx},${ny}`;
+          if (seen.has(k) || world.getXYVal(nx, ny) !== MapValue.Water) continue;
+          seen.add(k);
+          q.push([nx, ny]);
+        }
+      }
+      return seen;
+    };
+    let destComp: Set<string> | null = null;
+    if (opts.destHint) {
+      // The destination's beach waters: every water square beside land the
+      // destination can be walked to from (same field journeyByShip sails
+      // to). A pirate in any of those lakes can complete the crossing; one
+      // in a disconnected lake cannot, however near he sails.
+      const land = (x: number, y: number): boolean => {
+        const v = world.getXYVal(x, y);
+        if (v === MapValue.MoonGate) return false;
+        if (v === MapValue.Shrine || v === MapValue.LetterI) return true;
+        return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
+      };
+      const reach = new Set<string>([`${opts.destHint.x},${opts.destHint.y}`]);
+      const q: [number, number][] = [[opts.destHint.x, opts.destHint.y]];
+      while (q.length) {
+        const [x, y] = q.shift()!;
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          let nx = x + dx;
+          let ny = y + dy;
+          if (wraps) {
+            nx = ((nx % size) + size) % size;
+            ny = ((ny % size) + size) % size;
+          } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+          const k = `${nx},${ny}`;
+          if (reach.has(k) || !land(nx, ny)) continue;
+          reach.add(k);
+          q.push([nx, ny]);
+        }
+      }
+      destComp = new Set<string>();
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          if (world.getXYVal(x, y) !== MapValue.Water) continue;
+          const beachSide = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].some(([dx, dy]) => reach.has(`${x + dx},${y + dy}`));
+          if (beachSide) for (const k of waterComponent(x, y)) destComp.add(k);
+        }
+      if (!destComp.size) destComp = null;
+    }
+    const pirateKey = (p: { x: number; y: number }) => (destComp && !destComp.has(`${p.x},${p.y}`) ? 10000 : 0);
     spots.sort((a, b) => {
-      const da = near.length ? Math.min(...near.map((p) => Math.abs(wrapDelta(a.x, p.x)) + Math.abs(wrapDelta(a.y, p.y)))) : a.walk;
-      const db = near.length ? Math.min(...near.map((p) => Math.abs(wrapDelta(b.x, p.x)) + Math.abs(wrapDelta(b.y, p.y)))) : b.walk;
-      return da - db || a.walk - b.walk;
+      const score = (s: { x: number; y: number; walk: number }) =>
+        near.length ? Math.min(...near.map((p) => pirateKey(p) + Math.abs(wrapDelta(s.x, p.x)) + Math.abs(wrapDelta(s.y, p.y)))) : s.walk;
+      return score(a) - score(b) || a.walk - b.walk;
     });
   }
   for (const spot of spots.slice(0, PIRATE_SPOTS)) {
@@ -554,17 +637,17 @@ export async function journeyByShip(
   hooks: TurnHooks,
   opts: JourneyOptions = {},
 ): Promise<JourneyResult> {
-  const boarded = await boardFrigate(world, io, hooks, opts);
+  const boarded = await boardFrigate(world, io, hooks, { ...opts, destHint: dest });
   if (boarded !== 'arrived') return boarded;
   // A water destination (e.g. the serpent stand south of SnakeTop) is sailed
   // to directly and disembarked on: the foot-distance beach logic below
   // would otherwise accept the boarding square itself as a beach.
   if (world.getXYVal(dest.x, dest.y) === MapValue.Water) {
     let sailed: JourneyResult = 'unreachable';
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 6; attempt++) {
       sailed = await journeyToGoal(world, io, (x, y) => x === dest.x && y === dest.y, hooks, opts);
       if (sailed === 'arrived' || sailed === 'stopped' || sailed === 'dead' || sailed === 'hurt') break;
-      for (let t = 0; t < 40; t++) {
+      for (let t = 0; t < 64; t++) {
         if (world.done || stopped(world, opts)) return 'stopped';
         if (world.resurrecting) return 'dead';
         await endTurn(world, io, hooks);
@@ -625,10 +708,10 @@ export async function journeyByShip(
   // tack: the journey gives up, but the wind rerolls every 32 turns. Wait it
   // out aboard and sail again rather than abandoning the crossing.
   let sailed: JourneyResult = 'unreachable';
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     sailed = await journeyToGoal(world, io, beach, hooks, opts);
     if (sailed === 'arrived' || sailed === 'stopped' || sailed === 'dead') break;
-    for (let t = 0; t < 40; t++) {
+    for (let t = 0; t < 64; t++) {
       if (world.done || stopped(world, opts)) return 'stopped';
       if (world.resurrecting) return 'dead';
       await endTurn(world, io, hooks);
@@ -656,7 +739,11 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
     // Ambrosia's whirlpool is a tile of its own map ringed by water, so the
     // way home is by ship: capture a frigate (its pirates sail in), sail
     // onto the tile, and let the turn carry them home.
-    const boarded = await boardFrigate(world, io, hooks, opts);
+    let whirlpoolTile: { x: number; y: number } | undefined;
+    for (let i = 0; i < world.current.tiles.length; i++)
+      if (world.current.tiles[i] === MapValue.Whirlpool)
+        whirlpoolTile = { x: i % world.current.size, y: Math.floor(i / world.current.size) };
+    const boarded = await boardFrigate(world, io, hooks, { ...opts, destHint: whirlpoolTile });
     if (boarded !== 'arrived') return boarded;
     const r = await journeyToGoal(world, io, (x, y) => world.getXYVal(x, y) === MapValue.Whirlpool, hooks, opts);
     if (world.current.id !== startMapId) return 'arrived'; // carried through mid-journey

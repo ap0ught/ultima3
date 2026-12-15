@@ -36,7 +36,7 @@ import { runAutoDungeon } from './autodungeon.ts';
 import { otherCommand, enterShrine } from './interact.ts';
 import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
 import { levelUpDue } from './player.ts';
-import { healPlan, quickHeal } from './spells.ts';
+import { healPlan, quickHeal, spellBooks } from './spells.ts';
 import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
 import { navPath, terrainOpen } from './navigate.ts';
@@ -219,12 +219,20 @@ export async function grindUntilReady(
       if (ready(world)) return 'ok';
       if (isStopped(world, opts)) return 'stopped';
       if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
-      if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break; // retreat and mend (the healer mends at this same line)
       // Spell-heal in the field before the next leg (Sanctu/Great heal via the
       // quick cast): cheaper than a town trip per scratch, mana permitting.
-      for (let cast = 0; cast < 6 && healPlan(world) !== null; cast++) {
+      // Short of mana but a cleric lives: pass turns while it regenerates
+      // (bounded) instead of breaking the round to a healer the purse may
+      // not afford — the spin this replaces burned 40+ rounds at 61% HP.
+      let healWait = 0;
+      for (let cast = 0; cast < 6; cast++) {
         if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
-        await quickHeal(world, io);
+        if (healPlan(world) !== null) {
+          await quickHeal(world, io);
+          healWait = 0;
+        } else if (aliveMembers(world).some((m) => spellBooks(world, m).cleric) && ++healWait <= 30) {
+          await endTurn(world, io, hooks);
+        } else break;
         if (world.resurrecting) return 'dead';
         if (opts.paceMs) await io.pause(opts.paceMs);
       }

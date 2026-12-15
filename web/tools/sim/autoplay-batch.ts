@@ -26,6 +26,7 @@ import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
 import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
+import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
 import type { TurnHooks } from '../../src/game/turn.ts';
 
@@ -131,8 +132,24 @@ function goWhirlpoolHook(world: World, io: BatchIO): () => Promise<void> {
   };
 }
 
-function hooks(world: World, io: BatchIO): TurnHooks {
-  return makeHooks(world, io, { goWhirlpool: goWhirlpoolHook(world, io) });
+function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
+  return makeHooks(world, io, {
+    goWhirlpool: goWhirlpoolHook(world, io),
+    // Fight-start trace (which fights kill, at what party HP%): the blocker-2 diagnosis feed.
+    attack: async (i) => {
+      const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
+      const minPct = alive.length
+        ? Math.min(...alive.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
+        : 0;
+      const type = world.resources.strings.Tiles[world.monsters.type(i) >> 1] ?? '?';
+      trace.push(
+        `fight ${type} variant${world.monsters.variant(i)} at moves ${world.party.moves} minHP ${minPct}% alive ${alive.length} maxHP ${alive
+          .map((m) => world.member(m).maxHitPoints)
+          .join(',')}`,
+      );
+      return attackMonster(world, io, i, true);
+    },
+  });
 }
 
 /** The standard party: Thief / Fighter / Cleric / Wizard, fresh level 1, explicit stats and arms. */
@@ -167,6 +184,7 @@ interface RunOutcome {
   goals: string[];
   detail: string;
   tail: string;
+  trace: string[];
 }
 
 const snapshot = (world: World): string => {
@@ -181,12 +199,13 @@ async function playSeed(seed: number): Promise<RunOutcome> {
   standardParty(world);
   const io = new BatchIO(world, world.resources);
   const started = Date.now();
+  const trace: string[] = [];
   const shouldStop = () => world.party.moves > MAX_MOVES || Date.now() - started > MAX_MS;
   let end: RunOutcome['end'];
   let goals: string[] = [];
   let detail: string;
   try {
-    const r = await runAutoplay(world, io, hooks(world, io), { shouldStop });
+    const r = await runAutoplay(world, io, hooks(world, io, trace), { shouldStop, onProgress: (line) => trace.push(line) });
     goals = r.goals;
     end = r.outcome === 'won' ? 'won' : r.outcome;
     if (end === 'stopped' && shouldStop()) end = 'stalled';
@@ -204,6 +223,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     goals,
     detail: `${detail}; ${snapshot(world)}`,
     tail: io.output.slice(-1200),
+    trace,
   };
 }
 
@@ -213,7 +233,11 @@ for (let i = 0; i < SEEDS; i++) {
   const o = await playSeed(FIRST + i);
   outcomes.push(o);
   console.log(`seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}`);
-  if (LOG && o.end !== 'won') console.log(`  tail:\n${o.tail.replace(/^/gm, '    | ')}`);
+  if (LOG && o.end !== 'won') {
+    if (o.trace.length)
+      console.log(`  trace (last ${Math.min(o.trace.length, 60)}):\n${o.trace.slice(-60).join('\n').replace(/^/gm, '    | ')}`);
+    console.log(`  tail:\n${o.tail.replace(/^/gm, '    | ')}`);
+  }
 }
 const wins = outcomes.filter((o) => o.end === 'won');
 const winMoves = wins.map((o) => o.moves).sort((a, b) => a - b);

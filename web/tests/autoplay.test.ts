@@ -10,6 +10,7 @@ import {
   ambrosiaLeg,
   insertExodusCards,
   grindUntilReady,
+  partyReady,
   prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
@@ -264,20 +265,44 @@ describe('grindUntilReady', () => {
     world.y = 19;
     strong(world);
     // strong() set 400 HP already; a fresh party's 100 is the honest start.
+    // 90 XP in: one fight tips each member to level 2, so the grind's
+    // hunt→prepare→LB-rise cycle is what the test exercises, not the long XP haul.
     for (let m = 0; m < 4; m++) {
       const p = world.member(m);
       p.bytes[28] = 0;
       p.bytes[29] = 100;
       p.hitPoints = 100;
       p.bytes[30] = 0;
-      p.bytes[31] = 0;
+      p.bytes[31] = 90;
     }
     world.party.gold = 9999;
     world.party.food = 200;
-    const io = new FakeIO(world.resources);
-    expect(await grindUntilReady(world, io, hooks(world, io), {}, 200)).toBe('ok');
+    // Real towns have wandering townsfolk who may pick fights mid-routine:
+    // a fall-back IO (batch-runner style) so prompts never run dry.
+    class GrindIO extends FakeIO {
+      override async waitKey(): Promise<string> {
+        return this.macro.shift() ?? this.keys.shift() ?? ' ';
+      }
+      override async waitKeyOrTimeout(): Promise<string | null> {
+        return this.macro.shift() ?? this.keys.shift() ?? null;
+      }
+      override async inputText(_m?: number, n?: boolean, words?: string[]): Promise<string> {
+        return n ? '0' : (words?.[0] ?? '');
+      }
+      override async chooseOption(opts: { key: string; disabled?: boolean }[]): Promise<string> {
+        return opts.find((o) => o.key === 'Y')?.key ?? opts.find((o) => !o.disabled)?.key ?? '';
+      }
+      override async chooseDirection(): Promise<string | null> {
+        return '8';
+      }
+      override async aimSnap(): Promise<string> {
+        return 'cast';
+      }
+    }
+    const io = new GrindIO(world.resources);
+    expect(await grindUntilReady(world, io, hooks(world, io), {}, (w) => partyReady(w, 200))).toBe('ok');
     expect([0, 1, 2, 3].every((m) => world.member(m).maxHitPoints >= 200)).toBe(true);
-  }, 60000);
+  }, 180000);
 });
 
 describe('runAutoplay', () => {

@@ -54,6 +54,8 @@ export interface AutoplayOptions extends JourneyOptions {
   /** Guild stock targets (town routine); the grind buys leaner while levelling. */
   keysTarget?: number;
   torchesTarget?: number;
+  /** Progress trace sink (batch runner, diagnostics): grind rounds and fight starts. */
+  onProgress?: (line: string) => void;
 }
 
 type LegResult = 'ok' | 'stopped' | 'dead' | 'failed';
@@ -153,22 +155,28 @@ export function partyReady(world: World, wantMaxHp: number): boolean {
 }
 
 /**
- * Level the party by hunting: prepare in town when hurt, short of food,
- * carrying a dead member, or due a level-up (prepareAtTown detours to Lord
- * British then), otherwise stay in the field — hunt legs seek roaming
- * monsters (auto-combat, as on any journey), spell-heal between legs, and
- * retreat to town below 70% health (the healer's line). Bounded; 'failed'
- * means the bounds ran out first (callers attempt their leg anyway).
+ * Level the party by hunting until `ready` (a per-leg goal predicate — see
+ * the gate rationale in runAutoplay): prepare in town when hurt, short of
+ * food, carrying a dead member, or due a level-up (prepareAtTown detours
+ * to Lord British then), otherwise stay in the field — hunt legs seek
+ * roaming Orcs (auto-combat, as on any journey), spell-heal between legs,
+ * and retreat to town below 70% health (the healer's line). Bounded;
+ * 'failed' means the bounds ran out first (callers attempt their leg
+ * anyway). Progress toward the goal is traced per round via onProgress:
+ * rounds, XP gained that round, max-HP range, lowest HP% — a round that
+ * gains no XP and risks a wipe is wasted motion, and the trace says so.
  */
 export async function grindUntilReady(
   world: World,
   io: GameIO,
   hooks: TurnHooks,
   opts: AutoplayOptions,
-  wantMaxHp: number,
+  ready: (world: World) => boolean,
 ): Promise<LegResult> {
+  const totalXp = () => aliveMembers(world).reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
+  let xpAtRoundStart = totalXp();
   for (let round = 0; round < 45; round++) {
-    if (partyReady(world, wantMaxHp)) return 'ok';
+    if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
     if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
     // Town only when it buys something: hurt, hungry, a death to mend, or a
@@ -190,7 +198,7 @@ export async function grindUntilReady(
       if (prepared === 'stopped' || prepared === 'dead') return prepared;
       if (prepared !== 'ok') return 'failed';
     }
-    if (partyReady(world, wantMaxHp)) return 'ok';
+    if (ready(world)) return 'ok';
     const out = legOf(await walkOutOfTown(world, io, hooks, opts));
     if (out !== 'ok') return out;
     // Hunt by seeking Orcs: measured, an Orc pack costs a full-HP party
@@ -208,7 +216,7 @@ export async function grindUntilReady(
     };
     let idleLegs = 0;
     for (let legTurn = 0; legTurn < 36; legTurn++) {
-      if (partyReady(world, wantMaxHp)) return 'ok';
+      if (ready(world)) return 'ok';
       if (isStopped(world, opts)) return 'stopped';
       if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break; // retreat and mend (the healer mends at this same line)
@@ -236,8 +244,20 @@ export async function grindUntilReady(
         for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
       } else idleLegs = 0;
     }
+    const aliveNow = aliveMembers(world);
+    const xpNow = totalXp();
+    if (opts.onProgress) {
+      const maxHps = aliveNow.map((m) => world.member(m).maxHitPoints);
+      const minPct = aliveNow.length
+        ? Math.min(...aliveNow.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
+        : 0;
+      opts.onProgress(
+        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.party.gold}`,
+      );
+    }
+    xpAtRoundStart = xpNow;
   }
-  return partyReady(world, wantMaxHp) ? 'ok' : 'failed';
+  return ready(world) ? 'ok' : 'failed';
 }
 
 /** One dungeon mark leg: travel there, drive it branding every living member, climb out to the surface. */
@@ -549,16 +569,36 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };
     goals.push(goal);
-    // Level gate before the legs that fight: bounded hunting when under-levelled
-    // (bounds exhausted still attempts the leg; stopped/dead stop the run).
-    // No gate for Kings: measured, level-1 parties brand there as often as
-    // gated ones, and grinding hunts at 100 HP wipe more parties than the
-    // dungeon does (organic dungeon XP + the LB detour in prepareAtTown
-    // still level the party between legs). Exotics wants 200: ship help
-    // only sends a pirate (the only frigate source) past 150 max HP.
-    const wantHp = goal === 'kings' ? 0 : goal === 'exotics' ? 200 : goal === 'ambrosia' ? 400 : 600;
-    if (wantHp > 0 && !partyReady(world, wantHp)) {
-      const ground = await grindUntilReady(world, io, hooks, opts, wantHp);
+    // Grind gates, per leg — what each grind is FOR (numbers measured in the
+    // seeded batch; see grindUntilReady's trace for per-round progress):
+    // - kings: NO gate. Level-1 parties brand Dardin 20/20 seeds ungated;
+    //   a 200 gate made it worse (HP-100 hunts wipe more parties than the
+    //   dungeon). Organic dungeon XP + the LB detour in prepareAtTown level
+    //   the party between legs instead.
+    // - exotics: SOME member past 150 max HP. Ship help sends a pirate only
+    //   then (pirates.ts pirateDue: every maxHP<=150 blocks), and pirates
+    //   are the only frigate source (Sosaria starts with none; capture in
+    //   boardFrigate). One LB rise (100->200) anywhere satisfies it — the
+    //   old all-members-200 gate was stricter than the unlock needs.
+    // - ambrosia: ALL at 400. Survival margin for the pirate-capture fight
+    //   plus sea-monster ambushes on the shrine sails (a 400-HP party held
+    //   ~450 HP of losses across capture+tour in probes; 100-HP parties
+    //   wiped in the same fights).
+    // - marks/serpent/exodus: ALL at 600. Deeper dungeon encounter tiers
+    //   (Fires/Snake branding runs) and Exodus-castle fireball attrition;
+    //   extrapolating the 400->800 probe survival curve, 600 is the floor
+    //   that kept 800-HP probes alive through Kings+Exotics legs.
+    // Bounds exhausted still attempts the leg (Kings evidence); stopped/dead stop.
+    const grindReady: ((w: World) => boolean) | null =
+      goal === 'kings'
+        ? null
+        : goal === 'exotics'
+          ? (w) => aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
+          : goal === 'ambrosia'
+            ? (w) => partyReady(w, 400)
+            : (w) => partyReady(w, 600);
+    if (grindReady && !grindReady(world)) {
+      const ground = await grindUntilReady(world, io, hooks, opts, grindReady);
       if (ground === 'stopped') return { goals, outcome: 'stopped' };
       if (ground === 'dead') return { goals, outcome: 'dead' };
     }

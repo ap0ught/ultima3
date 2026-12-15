@@ -205,7 +205,13 @@ async function playSeed(seed: number): Promise<RunOutcome> {
   let goals: string[] = [];
   let detail: string;
   try {
-    const r = await runAutoplay(world, io, hooks(world, io, trace), { shouldStop, onProgress: (line) => trace.push(line) });
+    const r = await runAutoplay(world, io, hooks(world, io, trace), {
+      shouldStop,
+      onProgress: (line) => {
+        trace.push(line);
+        if (LOG) console.log(`  trace: ${line}`);
+      },
+    });
     goals = r.goals;
     end = r.outcome === 'won' ? 'won' : r.outcome;
     if (end === 'stopped' && shouldStop()) end = 'stalled';

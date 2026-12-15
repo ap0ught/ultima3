@@ -11,6 +11,7 @@ import {
   insertExodusCards,
   grindUntilReady,
   partyReady,
+  ambrosiaProceedable,
   prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
@@ -204,6 +205,24 @@ describe('interaction legs', () => {
     expect(await insertExodusCards(world, io, hooks(world, io), {}, policyState())).toBe('ok');
     expect(world.party.bytes[15]).toBe(1);
     expect(world.lastCard).toBe(0x22);
+  });
+});
+
+describe('ambrosiaProceedable', () => {
+  it('needs a living member at 300+ max HP (200 HP parties die in Ambrosia)', () => {
+    const world = newWorld(5);
+    const setMax = (m: number, hp: number) => {
+      world.member(m).bytes[28] = hp >> 8;
+      world.member(m).bytes[29] = hp % 256;
+      world.member(m).status = 'G';
+    };
+    [0, 1, 2, 3].forEach((m) => setMax(m, 200));
+    expect(ambrosiaProceedable(world)).toBe(false);
+    setMax(2, 300);
+    expect(ambrosiaProceedable(world)).toBe(true);
+    world.member(2).status = 'D'; // a dead 300 does not carry the party in
+    [0, 1, 3].forEach((m) => setMax(m, 200));
+    expect(ambrosiaProceedable(world)).toBe(false);
   });
 });
 

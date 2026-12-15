@@ -148,6 +148,19 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   return 'failed';
 }
 
+/**
+ * Ambrosia proceedable: some living member at 300+ max HP. Measured in the
+ * batch: HP-200 parties die in Ambrosia (pirate capture + sea fights) 6/6
+ * arrivals; the synthetic 400-HP capture survives. Below the line the leg
+ * fails fast and honestly instead of feeding the party to the pirates
+ * (grind bounds-exhausted proceed-anyway is still right for Kings/dig
+ * travel, where HP-100 parties demonstrably brand/dig — Ambrosia's ship
+ * fights are the different case).
+ */
+export function ambrosiaProceedable(world: World): boolean {
+  return aliveMembers(world).some((m) => world.member(m).maxHitPoints >= 300);
+}
+
 /** Every living member at or past the max-HP threshold a leg wants before it sets out. */
 export function partyReady(world: World, wantMaxHp: number): boolean {
   const alive = aliveMembers(world);
@@ -619,7 +632,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         leg = await digExotics(world, io, hooks, opts, state);
         break;
       case 'ambrosia':
-        leg = await ambrosiaLeg(world, io, hooks, opts, state);
+        leg = ambrosiaProceedable(world) ? await ambrosiaLeg(world, io, hooks, opts, state) : 'failed';
         break;
       case 'marks': {
         leg = 'ok';

@@ -547,23 +547,27 @@ These apply whatever tile set and sound set are chosen.
   reached and the Exotic again when one can. With Balanced XP off (the
   Classic preset), kills and the one-shot Repel spells may be left to a
   lagging member, and a training caster opens a fight with an area spell.
-- Auto journey, off by default (Pause): choose a place to travel to — or
-  "Town routine here" in a town — and the party walks/sails there by
-  itself (fighting with auto combat if that is on), then runs the town
-  routine there: sell spares, heal, buy supplies and food, auto-upgrade
-  equipment, and take Lord British's level-ups. It starts from wherever
-  manual play has left the party, any keypress takes over again at once,
-  and it is never saved with the game: resuming a save always starts
+- Auto journey, off by default (Pause): the picker offers Off, "Full
+  autoplay", "Town routine here" (in a town) and every place to travel
+  to, and the party walks/sails there by itself (fighting with auto
+  combat if that is on), detouring to open chests it steps on (or a
+  bumped monster leaves) while everyone is at 60%+ health, then runs
+  the town routine there: sell spares, heal, buy supplies and food,
+  auto-upgrade equipment, and take Lord British's level-ups. It starts
+  from wherever manual play has left the party; any key but the live
+  [ ] speed keys takes over again at the next turn boundary, and it is
+  never saved with the game: resuming a save always starts
   manual. Its speed is cycled in the Pause menu (Auto speed: Slow,
   Normal, Fast or Instant) and likewise starts at Normal on load; during
   a journey [ and ] change the speed live, and each milestone leg names
-  itself in the message area as it begins. "Full autoplay" in the same picker goes further: it works
+  itself in the message area as it begins. "Full autoplay" goes further: it works
   through the milestones — the Marks in their dungeons, the exotics dug
   up, the whirlpool to Ambrosia for the Cards and shrines, the remaining
   Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'
-  castle — re-preparing in town between legs, and stopping cleanly
-  whenever it is turned off. (Its long-haul reliability is still being
-  tuned: expect it to need rescuing occasionally, and say so.)
+  castle — re-preparing in town between legs (its travel legs stop to
+  re-prepare below half health, its grind hunts below 70%), and stopping
+  cleanly whenever it is turned off. (Its long-haul reliability is still
+  being tuned: expect it to need rescuing occasionally, and say so.)
 - Save at a death, off by default (Gameplay): with it on, a member's
   death saves the game as it then stands — on Sosaria, as every save here
   restores — so the death cannot be undone by reloading the door save. A

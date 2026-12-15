@@ -14,6 +14,10 @@
  * (attackMonster, bombTrap, showBall, and a goWhirlpool copying game.ts's
  * map change). The IO never runs dry: unscripted prompts get a benign
  * answer (pass / first option) and a wait bound throws instead of hanging.
+ * Outcome taxonomy (RunOutcome.end): won | dead | failed (planner gave
+ * up) | stopped | stalled (moves/wall bound, or a Stall thrown from a
+ * prompt the moves check cannot reach; a bound-fired 'stopped' is
+ * re-labelled 'stalled' in playSeed) | crash (any other throw).
  *
  *   node --import ./tools/node-ts.mjs tools/sim/autoplay-batch.ts [seeds=10] [seed=1] [maxMoves=400000] [maxMs=180000] [log]
  *   (or npm run autoplay-batch -- seeds=10 seed=1)

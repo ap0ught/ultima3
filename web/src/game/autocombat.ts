@@ -30,6 +30,9 @@
  *  8. A hand weapon: attack an adjacent monster, else step toward the
  *     nearest. With Balanced XP off, kills may be left to a lagging
  *     member (the Classic XP rules).
+ *  There is no distance-maximising flee: item 1 steps one square out of
+ *  reach, and a nearly-dead member otherwise passes (if another can
+ *  fight) or fights on; it does not retreat to gain distance.
  *
  * The original's "no diagonals" preference is the diagonal-moves setting
  * here: with it off, the member neither steps, attacks nor fires diagonally,
@@ -64,6 +67,8 @@ const LAG_LEVELS = 2;
  * "Nearly dead": under a quarter of maximum hit points, at most 50. The
  * Mac used a flat 50, written for parties with hundreds of hit points; a
  * new character has 100, and would have spent half the fight running.
+ * py-exodus keeps the flat line: NEARLY_DEAD_HP = 50 absolute
+ * (combat/auto_combat.py), whatever the member's maximum.
  */
 function nearlyDeadAt(maxHitPoints: number): number {
   return Math.min(50, Math.max(15, Math.floor(maxHitPoints / 4)));
@@ -73,6 +78,8 @@ function nearlyDeadAt(maxHitPoints: number): number {
  * (a round can bring several), or twice "nearly dead", whichever is more. Not a share of their maximum: Sanctu heals
  * 10 to 30, and a party with a thousand hit points spent its fights on it, a cleric at half healing a few points a
  * turn and never fighting. The Mac healed anyone under 75.
+ * py-exodus keeps that Mac rule flat too: Sanctu only (never Sanctu Mani
+ * in combat), and only for a member under 75 HP absolute (SANCTU_BELOW_HP).
  */
 const HEAL_BLOWS = 4;
 /** Sanctu Mani (20 to 100, 50 mana) in place of Sanctu (10 to 30, 10 mana) once the wound is bigger than this. */
@@ -437,6 +444,12 @@ class Planner {
     // The big spells when the threat is big. A wizard drained below
     // Unspeakable's 75 by Mittar spam still casts the best area spell
     // affordable (Noxum at 50) rather than none at all.
+    // Ceiling: mana caps at intelligence/wisdom (turn.ts ageChars) and the
+    // cheapest area spell here is Noxum at 50, so a caster whose INT/WIS
+    // is under 50 can never afford one, however big the threat — Mittar,
+    // heals or melee only. (Multi-class caps are half-stat, lower still.)
+    // The >60 / >80 threat lines themselves are py-exodus's too
+    // (combat/auto_combat.py: Unspeakable/ZXKUQYB on the same totals).
     if (isWizard && this.threatValue() > 60) {
       for (const [letter, cost] of [
         ['P', 75],

@@ -84,6 +84,9 @@ function priceOf(world: World, index: number): number {
 }
 
 /** The shop's exclusive top letter index for this town: Dawn (surface X = 37) sells the full range. (`opnum`) */
+// A fresh game starts at surfaceX 42 (basic stock), so this is false until
+// the party reaches Dawn itself. shops.test.ts characterizes the shipped
+// base party (600gp pooled, empty bag, all daggers and cloth) against both.
 function stockTop(world: World, isWeapon: boolean): number {
   const fullStock = world.party.surfaceX === 37;
   return isWeapon ? (fullStock ? 15 : 8) : fullStock ? 7 : 5;

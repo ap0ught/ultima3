@@ -12,6 +12,11 @@
  * fountains are declined). The map is read whole (the level layouts are
  * known data, as py-exodus's dungeon navigation also uses them); torches
  * are lit when dark and supplies last.
+ * (py-exodus stocks a deep trip at TORCHES_DEEP_TRIP = 30, from its batch
+ * p95 burn of 22-24; the planner here stocks 12 for deep trips — see
+ * autoplay.ts's prepare stocks.)
+ * (Taxonomy: Level-2 surface journeys, 2B here, 2C planner — defined
+ * once in autojourney.ts's header, referenced here rather than re-derived.)
  *
  * Start/stop follows autojourney.ts: `world.autoJourney` (and an optional
  * `shouldStop`) is honoured between turns. Turning it off hands manual
@@ -164,6 +169,9 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
       // at 1 HP, regen creep pinned by poison damage — stalls the run (batch
       // seeds 3/16): spell-heal them over the line first, or climb out and
       // let the caller's town prepare mend them for the next attempt.
+      // py-exodus gates harder: rod_safe needs HP-50 >= max HP/2, else a
+      // heal/wait/exit plan (planner.py rod_plan). Ours relies on the
+      // caller's max-HP grind gate instead of a per-touch line.
       const brandable = unmarkedAlive.some((m) => world.member(m).hitPoints > ROD_BURN);
       if (brandable) return Key.Space; // pass: the encounter brands now (one more with markAll)
       if (!unmarkedAlive.length) {

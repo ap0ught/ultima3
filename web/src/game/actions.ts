@@ -102,6 +102,9 @@ export function addGold(world: World, gold: number, overflow: boolean): boolean 
 }
 
 /** Mirrors `AddItem()`: item counts are capped at 99. */
+// No caller in src/, tests/ or tools/ as of this pass: defined is not
+// wired (see doWind in turn.ts). Item counts are raised elsewhere
+// (party.setGear and kin); wire this only with a caller, or delete it.
 export function addItem(p: PlayerRecord, offset: number, amount: number): void {
   p.bytes[offset] = Math.min(99, p.bytes[offset] + amount);
 }

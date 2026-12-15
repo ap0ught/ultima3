@@ -113,6 +113,8 @@ describe('the seeded fight matrix', () => {
       // Classify the ending exactly: victory (foes down, XP gained), a wipe
       // the unseen IO could not answer (GivenUp at checkAllDead's prompt),
       // or a resurrection return. Anything else is a failure, not a pass.
+      // ('asked' is that unanswered prompt; 'bound' is 20,000 waits with
+      // no termination — either counts only with every member dead.)
       let outcome: string;
       if (thrown) {
         expect(['asked', 'bound']).toContain((thrown as Error).message);

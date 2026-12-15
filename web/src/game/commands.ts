@@ -225,6 +225,10 @@ export function counterWithMerchant(world: World, xs: number, ys: number, dx: nu
   const tile = world.getXYVal(xs, ys);
   // Counters come as Wall (0x8c, e.g. LCB's healer counter) and Wall2/letter
   // tiles alike; the Merchant tile beyond is what makes it a counter.
+  // The floor is Wall, not Wall2: with Wall2 the plain-Wall healer counter
+  // never matched, so transactToward (and every town routine through it)
+  // silently never healed in a real town — synthetic Wall2 counters in
+  // tests passed regardless, which is why this stayed hidden.
   if (tile < MapValue.Wall || tile >= MapValue.SnakeBottom) return false;
   return world.getXYVal(xs + dx, ys + dy) === MapValue.Merchant;
 }

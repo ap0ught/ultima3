@@ -92,6 +92,12 @@ export async function handleMoonStep(world: World, io: GameIO): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /** Mirrors `DoWind()`: every 32 turns pick a new wind direction. */
+// The trap this function fell into: defined (and exported) is not wired —
+// endTurn never called it, so the wind stayed permanently calm (direction
+// 0, timer never rerolled) and sailing into it was never exercised. It is
+// called from endTurn now; autoplay-fuzz's wind leg guards the wiring
+// (one endTurn must leave timer 32 and a non-zero direction). Grep for
+// callers before trusting any other exported helper as live.
 export function doWind(world: World, io: GameIO): void {
   if (world.party.location === Location.Dungeon) return;
   world.windTimer--;

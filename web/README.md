@@ -22,7 +22,7 @@ npm run saves     # writes ../showcase/, the showcase saves (tools/saves/showcas
 npm run fuzz      # the game played headless at random, checked after every key (tools/sim/fuzz.ts)
 npm run autoplay-fuzz  # the drivers played headlessly against progress: journeys, dungeon, town, dig,
                        # whirlpool and fight legs per seed, with moves bounds and a leg timeout so a stall
-                       # reports as broken/endless instead of passing silently (tools/sim/autoplay-fuzz.ts)
+                       # reports as broken/endless (wrong answer vs timed out) instead of passing silently (tools/sim/autoplay-fuzz.ts)
 npm run autoplay-batch # whole games by the milestone planner from a standard party, per seed: win rate,
                        # median moves-to-win and a failure histogram by goal (tools/sim/autoplay-batch.ts)
 ```
@@ -121,7 +121,8 @@ contains except the pooled gold, food and gear.
   own: a member closing to melee follows a breadth-first path to the
   nearest square they can strike from, round comrades and walls;
   "nearly dead" is a quarter of maximum hit points, at most 50; a wounded
-  member who cannot get away fights back; and a cleric heals only someone
+  member who cannot get away fights back, melee focuses the weakest
+  adjacent foe, and a cleric heals only someone
   in real danger (a few heaviest blows from death), with Sanctu Mani for
   a big wound. Adapted from py-exodus (MIT, see `autocombat.ts`): the
   breadth-first line-up step to a lining square, Fulgar aboard ship, the
@@ -298,14 +299,14 @@ src/game/   pure game logic, no DOM (save.ts's storage wrapper excepted: it
                   routine (sell spares, healer, guild, grocer, auto-upgrade, Lord British) through a
                   policy IO. Start/stop is the session flag World.autoJourney, honoured between turns:
                   the Pause menu picks a destination, Game.run drives while it is on, and any manual
-                  keypress takes over again (main.ts). Pacing is the session level World.autoSpeed
+                  keypress but [ ] takes over again (main.ts). Pacing is the session level World.autoSpeed
                   (Pause-menu Auto speed, cycled in place; slow 400ms to instant, never saved;
                   [ ] adjust it live during a run). The milestone planner (autoplay.ts) names
                   each leg in the message area as it begins
-  autodungeon.ts  the dungeon driver: the real runDungeon loop under a policy IO, breadth-first over
+  autodungeon.ts  Level-2B, the dungeon driver: the real runDungeon loop under a policy IO, breadth-first over
                   (x, y, level, heading) in full-map mode — chests looted, marks branded (all members
                   with markAll), ladders climbed out
-  autoplay.ts     the milestone planner (kings → exotics → Ambrosia cards/shrines → remaining marks →
+  autoplay.ts     Level-2C, the milestone planner (kings → exotics → Ambrosia cards/shrines → remaining marks →
                   the serpent → INSERT in Exodus' castle), re-preparing in town between legs; resumable
                   from live party state, stoppable between legs like the journey driver
   spells.ts       Cast and the spell effects
@@ -359,6 +360,55 @@ tiles.html, src/tiles.ts   the tile test page (below)
 debug.html                 the development starts, linked (dev server only)
 tools/chip-sfx.ts          renders the Standard sound effects (npm run sfx)
 ```
+
+### Autoplay: a measured py-exodus reference run
+
+`autoplay.ts`'s milestone shape follows py-exodus's Full Autoplay — its
+`planner.py` `Goal` enum and `evaluate_goal` there, re-derived here as
+`nextAutoplayGoal` from this port's own party state. The numbers below are a
+fresh small batch measured 2026-12-15 in a py-exodus checkout (traces are
+that project's JSONL schema, `py_exodus/autoplay/tracer.py`; summarised with
+its `scripts/autoplay_atlas.py`), not the published 484/500. Reproduce
+commands are in `DEVELOPMENT.md`'s tools section.
+
+- Command: `uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir /tmp/opencode/pybatch-doc`
+  (canonical Thief/Fighter/Cleric/Wizard party, fresh per seed; ~200 s CPU
+  per finished run).
+- Outcome: 4/5 won — seeds 0, 2, 3, 4 at 83,265 / 85,254 / 81,389 / 80,844
+  steps; seed 1 wiped at step 1,896 (level 1, combat: thief, while buying
+  food).
+- Goal time (atlas, pooled over the 5 runs, combat included):
+  GRIND_AND_LEVEL 71%, GET_REMAINING_MARKS 7%, BUY_TORCHES 4%,
+  AMBROSIA_CARDS_SHRINES 4%, DIG_EXOTICS 2%, BUY_FOOD 2%, SAIL_WHIRLPOOL /
+  CONQUER_EXODUS / BUY_KEYS 1% each, OUTFIT_BRITAIN under 1%. Per win the
+  grind leg is 56-78% (seed 2's remaining-marks leg, 24%, is the outlier).
+- Milestones (all 4 wins): Kings branded at steps 10,926-12,156 at levels
+  [5,5,3,5] — the Cleric trails, since past level 5 needs the mark — with
+  HP 256-487 and gold 736-2,043; all 8 exotics dug next at steps
+  12,971-15,551 at the same levels, HP about 317-550. First Ambrosia entry
+  at steps 16,455-20,107 at levels [7-8, 7-8, 4, 8] carrying 4,702-9,377
+  gold; the 4 cards were in hand about 1,000-1,200 steps later with gold
+  spent down to 176-1,112. Deep marks completed at Cleric level 7, the
+  others 9-15. All level 25 at steps 79,732-84,246; castle entry was
+  546-588 steps before the win (the whole CONQUER_EXODUS goal, travel and
+  readying included, is about 1,000 steps). Final state per win: all
+  level 25, max HP 2,550 each, 435-469 combats, 7,853-34,065 gold unspent.
+  Ambrosia was entered 5-7 times per win — repeated stat expeditions
+  interleaved with the grind and the deep marks, not a single tour.
+
+How the two drivers differ today (ultima3 refs are current-tree locations;
+the files marked dirty by other work may move them):
+
+| Behaviour           | py-exodus (code + this run)                                                                                                                                                                                                                                                                                                                                        | ultima3 today                                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Goal order          | Outfit first (goal from step 1: gold 600 spent to 25 in ~100 steps), grind/Lord British to [5,5,3,5], Kings, dig, Ambrosia cards + first shrines, remaining marks, stat return trips, grind to 25, conquer (`planner.py evaluate_goal`)                                                                                                                            | Linear first-incomplete scan kings → exotics → ambrosia → marks → serpent → exodus (`nextAutoplayGoal`, `autoplay.ts`); no outfit goal — `townRoutine` auto-upgrades inside prepare                                              |
+| Outfit & gold       | `best_shop_upgrade` is a goal until starter gear is complete; gold oscillates (0 to ~3,000 pre-Kings, raids toward the 9,000 cap, Ambrosia sails at 5,281-9,257 then shrines spend it to ~200-1,100), funded by fights, surface chests and dungeon chest raids — RAIDING CHESTS dominates its grind subgoals                                                       | Prepare-at-town before each leg (food 400 pooled, 12 torches deep; `runAutoplay` stocks in `autoplay.ts`, `townRoutine` in `autojourney.ts`); grind loots surface chests beside Orc hunts; no dungeon-raid-for-gold/XP mode      |
+| Grind               | Chase land monsters within 12 tiles (8 once nothing seen for 150 turns); early patrol loop beside Castle British while min level < 3, then the wide Sosaria patrol; Lord British detour whenever anyone can level; chase stops under 85% HP, town rest under 70% (`controller.py _grind_local`, `planner.py`) — in practice mostly dungeon raids after the opening | Patrol diamond of radius 14 around the town anchor, Orc-seeking, field spell-heal to 90%, prepare/retreat under 70%, Lord British detour in `prepareAtTown` (`grindUntilReady`, `autoplay.ts`)                                   |
+| Kings/dig readiness | No HP gate: Kings at [5,5,3,5] / HP 256-487, exotics dug at the same levels (measured above). Deep marks are gated by a computed level (level 9 at z7) and `rod_safe` HP-50 ≥ max HP/2 (`planner.py deep_mark_ready`, `rod_safe`)                                                                                                                                  | Kings also ungated; dig gate is one member past 150 max HP; deep marks/serpent/exodus gated at all ≥ 600 max HP (`runAutoplay` grind gates, `autoplay.ts`). Rod here needs only HP > 50 (`autodungeon.ts`)                       |
+| Ambrosia            | Repeated budgeted expeditions: entry food 200/member, floor 150, abort under 80, shrine budget 4,500 (+ALCORT gap), 30 torches deep, keys 8; sails only with the full gold + food + keys (`planner.py` constants, `ambrosia_trip_due`)                                                                                                                             | One tour leg sailing to every shrine/card in a single visit, run shrine budget default 1,800 gold, proceedable with some member ≥ 300 max HP, grind gate all ≥ 400, graduated hurt lines 25/15/8% (`ambrosiaLeg`, `autoplay.ts`) |
+| Rest/heal           | Town rest under 70% max HP, `needs_heal` under 85%, paid Heal only for a ≥200 HP loss keeping a 500 reserve, any-loss pre-Exodus heal (`planner.py`)                                                                                                                                                                                                               | Town healer under 70% (`healerNeed`, `autojourney.ts`); field spell-heal under 90% between legs; travel stops hurt under 50% (`stopWhenHurtBelow`)                                                                               |
+| Combat thresholds   | Flat: nearly dead under 50 HP absolute, Sanctu only under 75 HP, area spells at threat >60/>80 (`combat/auto_combat.py`)                                                                                                                                                                                                                                           | Scaled: nearly dead under max/4 capped at 50, danger-based heal (4 heaviest blows or twice nearly-dead), Sanctu Mani over a 60 wound (`autocombat.ts`) — the >60/>80 spell lines are the same                                    |
+| INSERT              | Only at all-level-25, after the stat return trips are bought, with food 200/member and a full HP/MP ready-up at the gate (`planner.py`, `controller.py _ready_for_exodus`); castle entry to win measured 546-588 steps                                                                                                                                             | Entry attempted first from the serpent pocket, travel hurt-stop at 50%, field Sanctu between panels, card holder re-picked at each panel (`insertExodusCards`, `autoplay.ts`)                                                    |
 
 ### Semantic prompts
 

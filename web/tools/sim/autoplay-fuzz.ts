@@ -15,6 +15,9 @@
  * returns the wrong outcome, is reported as broken/endless with the seed
  * and leg that replay it. Progress (moves/XP/gold deltas) is asserted, so
  * a driver that walks forever without arriving cannot pass.
+ * 'broken' = finished (or gave up at its bound) with the wrong outcome or
+ * progress; 'endless' = the 90s leg timeout fired, i.e. no answer at all;
+ * 'crash' = any other throw. Wrong answer vs no answer is the diagnosis.
  *
  *   node --import ./tools/node-ts.mjs tools/sim/autoplay-fuzz.ts [seeds=5] [seed=1] [log]
  *   (or npm run autoplay-fuzz -- seeds=5 seed=1 log)

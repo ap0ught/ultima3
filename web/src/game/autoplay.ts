@@ -285,9 +285,28 @@ export async function grindUntilReady(
         if (world.resurrecting) return 'dead';
         if (opts.paceMs) await io.pause(opts.paceMs);
       } else if (hunt === 'unreachable') {
-        // Nothing roaming within reach: pass turns for spawns to come.
-        if (++idleLegs > 3) break;
-        for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
+        // No Orcs roaming within reach: loot a chest tile instead (py-exodus
+        // funds early gear from surface chests) — only at near-full health,
+        // else pass turns for spawns.
+        const chest = aliveMembers(world).every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 9)
+          ? await journeyToGoal(
+              world,
+              io,
+              (x, y) => {
+                const v = world.getXYVal(x, y);
+                return v >= MapValue.Chest && v <= MapValue.Chest + 3;
+              },
+              hooks,
+              { ...opts, maxSteps: 60 },
+            )
+          : 'unreachable';
+        if (chest === 'stopped') return 'stopped';
+        if (chest === 'dead') return 'dead';
+        if (chest === 'arrived') idleLegs = 0;
+        else {
+          if (++idleLegs > 3) break;
+          for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
+        }
       } else idleLegs = 0;
     }
     const aliveNow = aliveMembers(world);
@@ -635,7 +654,18 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       if (leg0 === 'dead') return { goals, outcome: 'dead' };
       // Entry not attained: fall through to prepare + the normal leg below.
     }
-    const prepared = await prepareAtTown(world, io, hooks, opts);
+    // Prepare stocks by phase (py-exodus planner numbers, scaled to our
+    // economy): food 400 pooled as the floor — starvation spirals otherwise
+    // starve the grind and dig travel, but 600 (150/member) bankrupts a
+    // ~600gp purse at the grocer (measured: deaths 1/10 -> 6/10). Deep trips
+    // (marks/ambrosia) carry 12 torches (py p95 burn is 22-24 at 255-turn
+    // torches with re-lights on entry; Kings needs ~3-4); 30 bankrupted too.
+    const goalPre = nextAutoplayGoal(world);
+    const prepared = await prepareAtTown(world, io, hooks, {
+      ...opts,
+      foodTarget: opts.foodTarget ?? 400,
+      torchesTarget: opts.torchesTarget ?? (goalPre === 'marks' || goalPre === 'ambrosia' ? 12 : undefined),
+    });
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };
     if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') return { goals, outcome: 'failed' };
@@ -651,8 +681,12 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // - exotics: SOME member past 150 max HP. Ship help sends a pirate only
     //   then (pirates.ts pirateDue: every maxHP<=150 blocks), and pirates
     //   are the only frigate source (Sosaria starts with none; capture in
-    //   boardFrigate). One LB rise (100->200) anywhere satisfies it — the
-    //   old all-members-200 gate was stricter than the unlock needs.
+    //   boardFrigate). One LB rise (100->200) anywhere satisfies it. An
+    //   all-300 gate was measured and reverted: it forces HP-100 hunts that
+    //   wipe parties before the dig (8/10 dead vs 1/10 at this gate); the
+    //   survival margin for dig travel comes from hurt-stop + town healing,
+    //   not from the level number. Py-exodus digs at ~500 HP after a long
+    //   castle-patrol grind our hunt economy cannot yet replicate safely.
     // - ambrosia: ALL at 400. Survival margin for the pirate-capture fight
     //   plus sea-monster ambushes on the shrine sails (a 400-HP party held
     //   ~450 HP of losses across capture+tour in probes; 100-HP parties

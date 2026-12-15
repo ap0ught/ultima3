@@ -119,6 +119,13 @@ export function terrainOpen(world: World, x: number, y: number, isGoal: boolean)
   // and a keyless party gives up there by the bump bound instead.
   if (v === MapValue.LetterI) return true;
   if (v === MapValue.Shrine) return true;
+  // Lava and forcefields are walkable exactly when every living member bears
+  // the protecting mark (validDir in commands.ts): Exodus' castle moats and
+  // panels are reachable no other way. Unmarked parties route around them.
+  if (v === MapValue.Lava)
+    return [0, 1, 2, 3].every((m) => world.party.memberSlot(m) < 0 || !world.memberAlive(m) || (world.member(m).marks & 0x20) !== 0);
+  if (v === MapValue.ForceField)
+    return [0, 1, 2, 3].every((m) => world.party.memberSlot(m) < 0 || !world.memberAlive(m) || (world.member(m).marks & 0x10) !== 0);
   return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
 }
 

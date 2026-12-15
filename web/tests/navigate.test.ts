@@ -36,6 +36,32 @@ function npc(world: World, slot: number, x: number, y: number, behaviour: number
 
 const at = (x: number, y: number) => (px: number, py: number) => px === x && py === y;
 
+describe('marked terrain', () => {
+  it('routes through lava only when every living member bears the Mark of Fire', () => {
+    const world = town();
+    rect(world, 2, 6, 8, 12);
+    rect(world, 8, 12, 8, 12);
+    for (let y = 8; y <= 12; y++) world.current.tiles[y * world.current.size + 7] = MapValue.Lava;
+    world.x = 3;
+    world.y = 10;
+    expect(navPath(world, at(11, 10))).toBeNull(); // no marks: the lava column is a wall
+    for (let m = 0; m < 4; m++) world.member(m).bytes[14] |= 0x20;
+    expect(navPath(world, at(11, 10))).not.toBeNull(); // Fire-marked: walkable (Exodus castle moats)
+  });
+
+  it('routes through a forcefield only when every living member bears the Mark of Force', () => {
+    const world = town();
+    rect(world, 2, 6, 8, 12);
+    rect(world, 8, 12, 8, 12);
+    for (let y = 8; y <= 12; y++) world.current.tiles[y * world.current.size + 7] = MapValue.ForceField;
+    world.x = 3;
+    world.y = 10;
+    expect(navPath(world, at(11, 10))).toBeNull();
+    for (let m = 0; m < 4; m++) world.member(m).bytes[14] |= 0x10;
+    expect(navPath(world, at(11, 10))).not.toBeNull();
+  });
+});
+
 describe('navigation around townsfolk', () => {
   it('routes around a stationary townsman in a corridor', () => {
     const world = town();

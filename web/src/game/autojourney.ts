@@ -162,7 +162,7 @@ export async function journeyToGoal(
   let asideRun = 0;
   for (let step = 0; step < maxSteps; step++) {
     if (world.done || stopped(world, opts)) return 'stopped';
-    if (world.resurrecting) return 'dead';
+    if (world.resurrecting || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return 'dead';
     if (world.combat) return 'stopped';
     // A detour whose chest was walked off by a later monster (its tileUnder
     // restored over the chest) is spent: resume the real goal. A monster

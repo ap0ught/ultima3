@@ -142,11 +142,11 @@ function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
         ? Math.min(...alive.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
         : 0;
       const type = world.resources.strings.Tiles[world.monsters.type(i) >> 1] ?? '?';
-      trace.push(
-        `fight ${type} variant${world.monsters.variant(i)} at moves ${world.party.moves} minHP ${minPct}% alive ${alive.length} maxHP ${alive
-          .map((m) => world.member(m).maxHitPoints)
-          .join(',')}`,
-      );
+      const line = `fight ${type} variant${world.monsters.variant(i)} at moves ${world.party.moves} minHP ${minPct}% alive ${alive.length} maxHP ${alive
+        .map((m) => world.member(m).maxHitPoints)
+        .join(',')}`;
+      trace.push(line);
+      if (LOG) console.log(`  trace: ${line}`);
       return attackMonster(world, io, i, true);
     },
   });

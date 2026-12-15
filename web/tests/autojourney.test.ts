@@ -81,6 +81,18 @@ describe('journeyTo', () => {
     expect([world.x, world.y]).toEqual([16, 10]);
   });
 
+  it('reports dead instead of walking a corpse party onward', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    for (let m = 0; m < 4; m++) {
+      world.member(m).status = 'D';
+      world.member(m).hitPoints = 0;
+    }
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('dead');
+  });
+
   it('refuses to start inside a fight', async () => {
     const world = surface();
     world.combat = {} as unknown as World['combat'];

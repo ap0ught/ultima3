@@ -384,6 +384,10 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
 
   try {
     for (;;) {
+      // A party wiped outside combat (poison/starvation in endTurn) has no
+      // death event left to trigger checkAllDead: without this bound the
+      // round loop spins forever against corpses (batch seed 6).
+      if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
       // A new round: everyone ages, then each member acts.
       await ageChars(world, io);
       io.updateStats();

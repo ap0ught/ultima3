@@ -215,7 +215,7 @@ export type Bump =
  */
 export function chestBehindCounter(world: World, xs: number, ys: number, dx: number, dy: number): { x: number; y: number } | null {
   const tile = world.getXYVal(xs, ys);
-  if (tile < MapValue.Wall2 || tile >= MapValue.SnakeBottom) return null;
+  if (tile < MapValue.Wall || tile >= MapValue.SnakeBottom) return null;
   const [x, y] = [world.constrain(xs + 2 * dx), world.constrain(ys + 2 * dy)];
   return world.getXYVal(x, y) === MapValue.Chest ? { x, y } : null;
 }
@@ -223,7 +223,9 @@ export function chestBehindCounter(world: World, xs: number, ys: number, dx: num
 /** Is this map value a counter (a wall or letter tile) with a merchant behind it? (`Transact`) */
 export function counterWithMerchant(world: World, xs: number, ys: number, dx: number, dy: number): boolean {
   const tile = world.getXYVal(xs, ys);
-  if (tile < MapValue.Wall2 || tile >= MapValue.SnakeBottom) return false;
+  // Counters come as Wall (0x8c, e.g. LCB's healer counter) and Wall2/letter
+  // tiles alike; the Merchant tile beyond is what makes it a counter.
+  if (tile < MapValue.Wall || tile >= MapValue.SnakeBottom) return false;
   return world.getXYVal(xs + dx, ys + dy) === MapValue.Merchant;
 }
 

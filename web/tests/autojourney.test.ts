@@ -378,6 +378,13 @@ describe('transport: frigates and the whirlpool', () => {
 });
 
 describe('townRoutine', () => {
+  it('finds the real LCB healer stand (its counter tile is Wall, not Wall2)', () => {
+    const world = newWorld(5);
+    world.enterMap(MapId.FirstTown);
+    world.party.location = Location.Town;
+    expect(findCounterStand(world, 2)).toMatchObject({ x: 17, y: 10, dx: 0, dy: 1 });
+  });
+
   it('keeps a resurrection reserve: no guild, food or upgrades while a raising is unaffordable', async () => {
     const { world, io } = townScene();
     party(world, [

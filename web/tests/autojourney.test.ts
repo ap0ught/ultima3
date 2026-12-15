@@ -432,6 +432,35 @@ describe('townRoutine', () => {
     expect(result.actions.join(' ')).not.toContain('auto-upgraded');
   });
 
+  it('heals even when the healer merchant has wandered off his counter', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(0).hitPoints = Math.floor(world.member(0).maxHitPoints * 0.3); // badly hurt: healerNeed '2'
+    world.party.gold = 1000;
+    world.party.food = 500;
+    world.autoJourney = true;
+    world.autoCombat = true;
+    // Displace the healer merchant (slot 1, home (12,34)) a few tiles away
+    // and let him wander: merchant-relative stand finding loses him, and a
+    // routine that gives up at the first failed attempt never heals.
+    const m = world.monsters;
+    world.putXYVal(MapValue.Floor, 12, 34);
+    m.setPosition(1, 14, 32);
+    m.setTileUnder(1, MapValue.Floor);
+    m.setHp(1, 0x40); // Wander
+    world.putXYVal(MapValue.Merchant, 14, 32);
+    expect(findCounterStand(world, 2)).toBeNull();
+    const result = await townRoutine(world, io, hooks(world, io));
+    expect(result.stopped).toBe(false);
+    expect(result.actions).toContain('healer');
+    expect(world.member(0).hitPoints).toBeGreaterThan(world.member(0).maxHitPoints * 0.9);
+  }, 120000);
+
   it('finds the counter stands by shop number', () => {
     const { world } = townScene();
     expect(findCounterStand(world, 3)).toMatchObject({ x: 10, y: 35, dx: 1, dy: 0 });

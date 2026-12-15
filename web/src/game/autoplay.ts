@@ -112,7 +112,10 @@ export function nextAutoplayGoal(world: World): AutoplayGoalId {
 
 const isStopped = (world: World, opts: AutoplayOptions) => !world.autoJourney || opts.shouldStop?.() === true;
 
-/** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed. */
+/** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed.
+ * (Py-exodus stocks per-member — food targets rising 150→400 each,
+ * TORCHES_DEEP_TRIP=30 — where ours pools: food 400 total, deep torches 12,
+ * measured against our purse; see the prepare call site in runAutoplay.) */
 export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
   if (isStopped(world, opts)) return 'stopped';
   // Level-ups are Lord British's alone: after the town routine, detour to his
@@ -248,7 +251,11 @@ export async function grindUntilReady(
     // (py-exodus patrols beside Castle British with rest cycles), instead of
     // seeking monsters map-wide into spawn country and chained fights far
     // from the healer. Monsters march to the party regardless.
-    anchor = preWalk.inTown ? { x: world.returnX, y: world.returnY } : { x: preWalk.x, y: preWalk.y };
+    // Anchor stays at the prepare town's doorstep: rounds that start in the
+    // field keep the last anchor instead of re-anchoring wherever the last
+    // hunt ended (measured ratchet: the patrol centre crept 39 squares west
+    // after the orcs over 3 rounds in the patrol test scene).
+    if (preWalk.inTown) anchor = { x: world.returnX, y: world.returnY };
     const withinPatrol = (x: number, y: number) => {
       const size = world.current.size;
       const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
@@ -293,12 +300,17 @@ export async function grindUntilReady(
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
       // A previous leg's nav detour (danger/tabu costs) can overshoot the
       // diamond: walk back inside before hunting again, so rounds begin —
-      // and the trace shows — on patrol ground.
+      // and the trace shows — on patrol ground. All three patrol journeys
+      // pass harvestChests:false: a bumped monster's loot chest becomes a
+      // journey detour, and detour chains walk the party clean out of the
+      // diamond (measured: west to the orc stack at (8,20) in the patrol
+      // scene, chest by chest).
       if (!withinPatrol(world.x, world.y)) {
         const back = await journeyToGoal(world, io, (x, y) => withinPatrol(x, y), hooks, {
           ...opts,
           maxSteps: 40,
           stopWhenHurtBelow: 70,
+          harvestChests: false,
         });
         if (back === 'stopped') return 'stopped';
         if (back === 'dead') return 'dead';
@@ -315,7 +327,7 @@ export async function grindUntilReady(
         orcNear = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= PATROL_RADIUS + 1;
       }
       const hunt = orcNear
-        ? await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70 })
+        ? await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70, harvestChests: false })
         : 'unreachable';
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
@@ -355,7 +367,7 @@ export async function grindUntilReady(
                 return v >= MapValue.Chest && v <= MapValue.Chest + 3;
               },
               hooks,
-              { ...opts, maxSteps: 60 },
+              { ...opts, maxSteps: 60, harvestChests: false },
             )
           : 'unreachable';
         if (chest === 'stopped') return 'stopped';
@@ -469,6 +481,8 @@ const newPolicyState = (opts: AutoplayOptions): AutoPolicyState => ({
   cardLetter: '',
   memberOverride: null,
   shrine: false,
+  // Flat 1800 across all entries (py-exodus budgets per-entry from its
+  // planner, AMBROSIA_SHRINE_BUDGET in planner.py; measured, ours suffices).
   shrineBudget: opts.shrineBudgetGold ?? 1800,
 });
 
@@ -527,6 +541,56 @@ function findTiles(world: World, value: number): { x: number; y: number }[] {
   return out;
 }
 
+/**
+ * Terrain-only foot reachability (8-dir, monster tiles read through to what
+ * stands under them): sealed shrines (water/mountains all round) vs shrines
+ * whose snapshot route is merely monster-blocked right now. Decides the
+ * ambrosiaLeg attempt order only — journeys themselves stay adaptive.
+ */
+function terrainReachable(world: World, target: { x: number; y: number }): boolean {
+  const size = world.current.size;
+  const wraps = world.party.location === Location.Ambrosia || world.party.location === Location.Sosaria;
+  const tileAt = (x: number, y: number) => {
+    const slot = world.monsters.at(x, y);
+    return slot >= 0 ? world.monsters.tileUnder(slot) : world.getXYVal(x, y);
+  };
+  const land = (x: number, y: number) => {
+    const v = tileAt(x, y);
+    if (v === MapValue.MoonGate) return false;
+    if (v === MapValue.Shrine || v === MapValue.LetterI) return true;
+    return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains && v !== MapValue.Frigate;
+  };
+  if (world.x === target.x && world.y === target.y) return true;
+  const seen = new Set<string>([`${world.x},${world.y}`]);
+  const q: [number, number][] = [[world.x, world.y]];
+  while (q.length) {
+    const [x, y] = q.shift()!;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
+      let nx = x + dx;
+      let ny = y + dy;
+      if (wraps) {
+        nx = ((nx % size) + size) % size;
+        ny = ((ny % size) + size) % size;
+      } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+      const k = `${nx},${ny}`;
+      if (seen.has(k) || !land(nx, ny)) continue;
+      if (nx === target.x && ny === target.y) return true;
+      seen.add(k);
+      q.push([nx, ny]);
+    }
+  }
+  return false;
+}
+
 /** Ambrosia: sail through, SEARCH a card at each shrine, buy stats there within budget, sail home. */
 export async function ambrosiaLeg(
   world: World,
@@ -535,43 +599,163 @@ export async function ambrosiaLeg(
   opts: AutoplayOptions,
   state: AutoPolicyState,
 ): Promise<LegResult> {
-  const outLeg = legOf(await walkOutOfTown(world, io, hooks, opts));
+  // Travel hurt-stop: Ambrosia's template monsters (dragons, balrons,
+  // pincher packs on the shrine roads) wipe parties that chain fights at
+  // partial HP — the 07 tour measured exactly that (member 0 dead before
+  // the fourth shrine with no stop). The only field heal is Sanctu
+  // (+10-30 per 10 mana, cleric mana capped at WIS 25 on the fixture party,
+  // Great Heal's 50 unaffordable), so no fixed line is recoverable alone:
+  // shrine legs graduate 50→35→25→15→8 (below), entry/home use the
+  // caller's line (home forced to 8 at the return, measured).
+  const stopPct = opts.stopWhenHurtBelow ?? 50;
+  const legOpts: AutoplayOptions = { ...opts, stopWhenHurtBelow: stopPct };
+  // Leaving town at the tour line would deadlock a party the town failed
+  // to mend (37% measured): town exit is a short finishing walk, capped
+  // at 25% here; the whirlpool sail keeps the caller's line.
+  const outLeg = legOf(await walkOutOfTown(world, io, hooks, { ...legOpts, stopWhenHurtBelow: Math.min(stopPct, 25) }));
   if (outLeg !== 'ok') return outLeg;
   if (world.party.location !== Location.Ambrosia) {
-    const r = await sailWhirlpool(world, io, hooks, opts);
+    const r = await sailWhirlpool(world, io, hooks, legOpts);
     const leg = legOf(r);
     if (leg !== 'ok') return leg;
   }
   const policy = autoplayPolicyIo(world, io, state);
-  const cardholder = aliveMembers(world)[0] ?? 0;
-  const shrines = findTiles(world, MapValue.Shrine);
-  for (const shrine of shrines) {
-    if (isStopped(world, opts)) return 'stopped';
-    // Ambrosia's shrines stand on separate landmasses: sail when no foot path joins them
-    // (checked first, so the party does not spend its turns wandering out of cannon range... or into it).
-    let r = navPath(world, (x, y) => x === shrine.x && y === shrine.y) ? await journeyTo(world, io, shrine, hooks, opts) : 'unreachable';
-    if (r === 'unreachable') r = await journeyByShip(world, io, shrine, hooks, opts);
-    const leg = legOf(r);
+  // Field-heal between shrine legs (Sanctu via the quick cast, as the
+  // Exodus INSERT leg does between panels): no healer on Ambrosia, and a
+  // hurt stop mid-tour must mend here or not at all.
+  // Field heal: Sanctu while mana lasts. Below the stop line with no
+  // affordable heal there is a deadlock (hurt-stop forbids stepping, mana
+  // regen needs turns) — break it by waiting only until the next Sanctu is
+  // affordable (bounded: mana regens +1 a turn, so ≤25 turns from empty).
+  // A long open-ended wait was measured worse (80 idle turns on a
+  // dragon-shore beach wiped the party, 07 probe at (36,8)): this waits
+  // for one spell, not for full recovery.
+  const fieldHeal = async (targetPct = 25): Promise<LegResult> => {
+    let waited = 0;
+    for (let iter = 0; iter < 60; iter++) {
+      const alive = aliveMembers(world);
+      if (!alive.length || world.resurrecting) return 'dead';
+      const below90 = alive.some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9);
+      const belowTarget = alive.some((m) => world.member(m).hitPoints * 100 < world.member(m).maxHitPoints * targetPct);
+      if (!below90 && !belowTarget) break;
+      if (healPlan(world) !== null) {
+        await quickHeal(world, io);
+        waited = 0;
+      } else if (belowTarget && alive.some((m) => spellBooks(world, m).cleric) && ++waited <= 25) {
+        await endTurn(world, io, hooks);
+      } else break;
+      if (opts.paceMs) await io.pause(opts.paceMs);
+    }
+    return aliveMembers(world).length === 0 || world.resurrecting ? 'dead' : 'ok';
+  };
+  // One shrine per whirlpool entry (py-exodus does repeated Ambrosia
+  // entries interleaved with town healing): a single-entry tour measured
+  // bleeding the fixture party to death across four shrine roads with no
+  // healer to recover at (07 probe: member 0 dead on the home capture).
+  // The planner re-evaluates the ambrosia goal from cardsHeld each
+  // iteration and re-prepares in town between legs, so returning home
+  // after one shrine is the loop's normal rhythm, not a failure.
+  const bitOf = (x: number) => 1 << (x & 3);
+  const heldByAlive = (bit: number) => aliveMembers(world).some((m) => (world.member(m).marks & bit) !== 0);
+  const shrines = findTiles(world, MapValue.Shrine).filter((s) => !heldByAlive(bitOf(s.x)));
+  let leg: LegResult = 'ok';
+  if (shrines.length) {
+    // Nearest remaining shrine by foot distance (snapshot navPath length;
+    // sealed shrines sort last, in scan order).
+    let bestIdx = 0;
+    let bestLen = Number.POSITIVE_INFINITY;
+    shrines.forEach((s, i) => {
+      const p = navPath(world, (x, y) => x === s.x && y === s.y);
+      const len = p ? p.length : 1e9;
+      if (len < bestLen) {
+        bestLen = len;
+        bestIdx = i;
+      }
+    });
+    const shrine = shrines[bestIdx];
+    // Foot first (adaptive: blockers move, a snapshot-null route often opens
+    // mid-journey), then the destination's own lake by ship, then foot once
+    // more with whatever the ship attempt stirred loose. A hurt stop heals
+    // in the field and retries (bounded) instead of abandoning the entry.
+    leg = 'failed';
+    // Graduated stop lines: heal-and-retry at 50%, then press on at
+    // 35/25/15/8% — Sanctu-only recovery cannot reliably lift a member back
+    // over a fixed line (mana cap 25), while pressing on at 0% chains into
+    // deaths. Starting at 50% tops up segment-wise on long legs (mana
+    // regens during travel turns); the lowest line repeats with heals
+    // between attempts. The planner above still gets final 'hurt'.
+    const stopLines = [50, 35, 25, 15, 8, 8, 8].filter((p) => p <= Math.max(stopPct, 8));
+    for (let attempt = 0; attempt < stopLines.length; attempt++) {
+      const attemptOpts: AutoplayOptions = { ...legOpts, stopWhenHurtBelow: stopLines[attempt] };
+      // Top up whenever mana allows (casts pass no turns).
+      {
+        const healed = await fieldHeal();
+        if (healed !== 'ok') return healed;
+      }
+      // Attempt order by terrain reachability (monster-ignoring): a sealed
+      // shrine sails first (foot-first there only aside-wanders at the shore
+      // into uncontrolled contact — measured on the synthetic scene: three
+      // bleeding pirate combats instead of one controlled capture); a
+      // terrain-reachable shrine walks first (snapshot routes open as
+      // blockers move).
+      const reach = terrainReachable(world, shrine);
+      const modes = reach ? ['foot', 'ship', 'foot'] : ['ship', 'foot', 'ship'];
+      let r: JourneyResult = 'unreachable';
+      for (const mode of modes) {
+        r =
+          mode === 'foot'
+            ? await journeyTo(world, io, shrine, hooks, { ...attemptOpts, maxSteps: 400 })
+            : await journeyByShip(world, io, shrine, hooks, attemptOpts);
+        if (r !== 'unreachable') break;
+      }
+      leg = legOf(r);
+      if (leg === 'ok') break;
+      if (leg === 'hurt') {
+        const healed = await fieldHeal();
+        if (healed !== 'ok') return healed;
+        continue;
+      }
+      return leg;
+    }
     if (leg !== 'ok') return leg;
-    const bit = 1 << (shrine.x & 3);
-    if ((world.member(cardholder).marks & bit) === 0) {
-      state.word = 'SEARCH';
-      state.memberOverride = cardholder + 1;
-      await otherCommand(world, policy);
-      state.word = '';
-      state.memberOverride = null;
+    const bit = bitOf(shrine.x);
+    // SEARCH speaker re-picked per shrine (a fixed cardholder who falls
+    // mid-entry would speak for nobody): first living member who gains it.
+    if (!heldByAlive(bit)) {
+      for (const speaker of aliveMembers(world)) {
+        state.word = 'SEARCH';
+        state.memberOverride = speaker + 1;
+        await otherCommand(world, policy);
+        state.word = '';
+        state.memberOverride = null;
+        if (world.resurrecting) return 'dead';
+        if ((world.member(speaker).marks & bit) !== 0) break;
+      }
     }
     state.shrine = true;
     await enterShrine(world, policy);
     state.shrine = false;
+    if (world.resurrecting || aliveMembers(world).length === 0) return 'dead';
+    // Mend at the shrine before the sail home (casts pass no turns).
+    {
+      const healed = await fieldHeal();
+      if (healed !== 'ok') return healed;
+    }
   }
-  if (cardsHeld(world) !== 0x0f) return 'failed';
   if (world.party.location === Location.Ambrosia) {
-    const r = await sailWhirlpool(world, io, hooks, opts);
-    const leg = legOf(r);
-    if (leg !== 'ok') return leg;
+    // Mend before sailing home, then sail with NO hurt-stop: the boarding
+    // legs are short finishing moves and home is the only way out — any
+    // positive line strands the party when a member sits below it with the
+    // cleric's mana spent (measured deadlocks at 25%, 15% and 8%: boarding
+    // journeys return 'hurt' before stepping, forever). Autocombat's
+    // in-fight heals are the protection on this leg; the town mends after.
+    const healed = await fieldHeal();
+    if (healed !== 'ok') return healed;
+    const r = await sailWhirlpool(world, io, hooks, { ...legOpts, stopWhenHurtBelow: 0 });
+    const homeLeg = legOf(r);
+    if (homeLeg !== 'ok') return homeLeg;
   }
-  return 'ok';
+  return leg;
 }
 
 /** EVOCARE at the serpent, with a Snake-marked member speaking the word. */
@@ -615,7 +799,10 @@ export async function evocareSerpent(
   return leg === 'ok' ? 'failed' : leg;
 }
 
-/** The INSERT sequence in Exodus' castle: Love, Sol, Moons, Death, from the south of each panel. */
+/** The INSERT sequence in Exodus' castle: Love, Sol, Moons, Death, from the south of each panel.
+ * (Py-exodus reference run: CONQUER_EXODUS is ~1,000 steps whole-goal,
+ * castle-entry to win 546-588 — ours carries no step budget, only the
+ * lastCard resume below.) */
 export async function insertExodusCards(
   world: World,
   io: GameIO,
@@ -731,7 +918,11 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (goal === 'done') return { goals, outcome: 'won' };
     goals.push(goal);
     // Grind gates, per leg — what each grind is FOR (numbers measured in the
-    // seeded batch; see grindUntilReady's trace for per-round progress):
+    // seeded batch; see grindUntilReady's trace for per-round progress).
+    // Contrast (py-exodus reference run, seeds 0-4): level gates, not HP —
+    // Kings at lv[5,5,3,5], marks at lv~11, Exodus at lv25 (final maxHP
+    // 2550); ours gates on maxHP because our hunt economy cannot yet reach
+    // those levels safely (see the exotics note below):
     // - kings: NO gate. Level-1 parties brand Dardin 20/20 seeds ungated;
     //   a 200 gate made it worse (HP-100 hunts wipe more parties than the
     //   dungeon). Organic dungeon XP + the LB detour in prepareAtTown level

@@ -2028,6 +2028,8 @@ export class Screen implements GameIO {
    * The Auto journey destination picker, from the Pause menu: Off, the town routine here (in a town
    * or castle), or a named place to travel to (and run the routine there). Choosing sets the session
    * flag the Game loop acts on; any manual keypress from then on takes over again (main.ts).
+   * Exception (additive note): the live [/] speed keys do not take over while
+   * a journey runs outside combat — adjustAutoSpeed consumes them first.
    */
   private async chooseAutoJourney(): Promise<void> {
     const w = this.world;

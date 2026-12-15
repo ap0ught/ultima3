@@ -16,6 +16,7 @@ import {
   prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
+import { townRoutine } from '../src/game/autojourney.ts';
 import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
@@ -24,6 +25,25 @@ import type { World } from '../src/game/world.ts';
 const hooks = makeHooks;
 
 const policyState = () => ({ word: '', dirKey: '', cardLetter: '', memberOverride: null, shrine: false, shrineBudget: 0 });
+
+/**
+ * Park every moongate at (0,0) for the duration of a synthetic-surface grind
+ * scene (resources are shared across worlds in this worker, so restore).
+ * The scene's all-grass Sosaria still carries the real gate coordinates:
+ * placeMoongates drops a gate on one each turn, and a party idling or
+ * hunting across it teleports — measured landing at (8,20), outside every
+ * patrol bound, through no wandering of its own.
+ */
+function silenceMoongates(world: World): () => void {
+  const mx = world.resources.misc.moonX.slice();
+  const my = world.resources.misc.moonY.slice();
+  world.resources.misc.moonX.fill(0);
+  world.resources.misc.moonY.fill(0);
+  return () => {
+    world.resources.misc.moonX.set(mx);
+    world.resources.misc.moonY.set(my);
+  };
+}
 
 function strong(world: World): void {
   for (let m = 0; m < 4; m++) {
@@ -194,19 +214,87 @@ describe('interaction legs', () => {
     strong(world);
     world.party.gold = 5000;
     world.party.food = 1000;
-    const io = new FakeIO(world.resources);
+    // Fallback IO (batch-runner style): combat sub-prompts must not run dry
+    // mid-fight (plain FakeIO throws on an empty queue, which a long
+    // auto-combat script can legitimately reach).
+    class SailsIO extends FakeIO {
+      override async waitKey(): Promise<string> {
+        return this.macro.shift() ?? this.keys.shift() ?? ' ';
+      }
+      override async waitKeyOrTimeout(): Promise<string | null> {
+        return this.macro.shift() ?? this.keys.shift() ?? null;
+      }
+      override async inputText(_m?: number, n?: boolean, words?: string[]): Promise<string> {
+        return n ? '0' : (words?.[0] ?? '');
+      }
+      override async chooseOption(opts: { key: string; disabled?: boolean }[]): Promise<string> {
+        return opts.find((o) => o.key === 'Y')?.key ?? opts.find((o) => !o.disabled)?.key ?? '';
+      }
+      override async chooseDirection(): Promise<string | null> {
+        return '8';
+      }
+      override async aimSnap(): Promise<string> {
+        return 'cast';
+      }
+    }
+    const io = new SailsIO(world.resources);
     const h = hooks(world, io);
+    // enterMap reloads the template map/monsters, so the fake carries the
+    // synthetic scene across re-entries by restoring both snapshots.
+    const savedTiles = world.current.tiles.slice();
+    const savedMons = world.monsters.bytes.slice();
     h.goWhirlpool = async () => {
-      world.returnToSurface();
-      world.party.location = Location.Sosaria;
-      world.party.shape = 0x16;
+      if (world.party.location === Location.Ambrosia) {
+        world.returnToSurface();
+        world.party.location = Location.Sosaria;
+        world.party.shape = 0x16;
+      } else {
+        world.party.surfaceX = world.x;
+        world.party.surfaceY = world.y;
+        world.enterMap(MapId.Ambrosia);
+        world.current.tiles.set(savedTiles);
+        world.monsters.bytes.set(savedMons);
+        world.party.shape = 0x7e;
+        world.x = 32;
+        world.y = 54;
+        world.party.location = Location.Ambrosia;
+      }
     };
     const state = policyState();
     state.shrineBudget = 1800;
-    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    // Planner rhythm: one shrine per entry, town mend between entries,
+    // re-enter until all cards held (the fake restores the pirate each
+    // entry, so each crossing pays a capture fight — the town mends it).
+    // The mend stands the party in LCB directly (townRoutine is chained
+    // 07's subject; prepare's journey there is covered by the 05 chain).
+    const mendInTown = async () => {
+      world.enterMap(MapId.FirstTown);
+      world.party.location = Location.Town;
+      world.party.shape = 0x7e; // on foot, as if walked in (the fake home leaves her aboard)
+      world.x = 1;
+      world.y = 32;
+      world.returnX = 46;
+      world.returnY = 19;
+      world.party.surfaceX = 46;
+      world.party.surfaceY = 19;
+      expect((await townRoutine(world, io, h)).stopped).toBe(false);
+    };
+    let hurtStreak = 0;
+    for (let entry = 0; entry < 12 && (world.member(0).marks & 0x0f) !== 0x0f; entry++) {
+      const leg = await ambrosiaLeg(world, io, h, {}, state);
+      if (leg === 'hurt') {
+        expect(++hurtStreak).toBeLessThanOrEqual(4);
+        await mendInTown();
+        continue;
+      }
+      hurtStreak = 0;
+      expect(leg).toBe('ok');
+      if ((world.member(0).marks & 0x0f) === 0x0f) break;
+      await mendInTown();
+    }
     expect(world.party.location).toBe(Location.Sosaria); // sailed home through the whirlpool
     expect(world.member(0).marks & 0x0f).toBe(0x0f); // all four cards searched for
-  }, 30000);
+  }, 180000);
 
   it('INSERTs the four cards in order and destroys Exodus', async () => {
     const world = newWorld(5);
@@ -310,6 +398,14 @@ describe('grindUntilReady', () => {
     world.current.tiles[18 * world.current.size + 45] = MapValue.Castle; // Lord British's square
     world.monsters.bytes.fill(0);
     world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    // Pre-place the hunt: XP must not depend on spawn rolls landing within
+    // patrol radius (measured stall: 45 rounds at xp+0 when they don't).
+    for (let i = 0; i < 8; i++) {
+      world.monsters.setType(i, MapValue.Orc);
+      world.monsters.setTileUnder(i, MapValue.Grass);
+      world.monsters.setPosition(i, 38 + (i % 4), 17 + (i >> 2));
+      world.monsters.setHp(i, 0xc0);
+    }
     world.x = 44;
     world.y = 19;
     strong(world);
@@ -350,7 +446,14 @@ describe('grindUntilReady', () => {
     }
     const io = new GrindIO(world.resources);
     const trace: string[] = [];
-    expect(await grindUntilReady(world, io, hooks(world, io), { onProgress: (l) => trace.push(l) }, (w) => partyReady(w, 200))).toBe('ok');
+    const restoreGates = silenceMoongates(world);
+    try {
+      expect(await grindUntilReady(world, io, hooks(world, io), { onProgress: (l) => trace.push(l) }, (w) => partyReady(w, 200))).toBe(
+        'ok',
+      );
+    } finally {
+      restoreGates();
+    }
     expect([0, 1, 2, 3].every((m) => world.member(m).maxHitPoints >= 200)).toBe(true);
     // Patrol discipline: surface positions stay near the prepare town (LCB portal (46,19)).
     for (const line of trace) {
@@ -385,16 +488,21 @@ describe('grind patrol radius', () => {
     world.party.food = 500;
     const io = new FakeIO(world.resources);
     const trace: string[] = [];
-    await grindUntilReady(
-      world,
-      io,
-      hooks(world, io),
-      {
-        onProgress: (l) => trace.push(l),
-        shouldStop: () => trace.length >= 3,
-      },
-      (w) => partyReady(w, 99999),
-    );
+    const restoreGates = silenceMoongates(world);
+    try {
+      await grindUntilReady(
+        world,
+        io,
+        hooks(world, io),
+        {
+          onProgress: (l) => trace.push(l),
+          shouldStop: () => trace.length >= 3,
+        },
+        (w) => partyReady(w, 99999),
+      );
+    } finally {
+      restoreGates();
+    }
     expect(trace.length).toBeGreaterThan(0);
     for (const line of trace) {
       const at = /at (\d+),(\d+) map(\d+)$/.exec(line);

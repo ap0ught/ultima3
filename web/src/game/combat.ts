@@ -382,8 +382,25 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   io.flushKeys();
   io.music(Music.Combat);
 
+  // Stalemate bound: some arenas spawn the sides unable to reach each other
+  // (greedy monster steps wedge on walls; a passing party never closes), and
+  // rounds then print forever — measured OOM in the grind test when an RNG
+  // shift drew such a fight. 300 rounds with no monster HP lost (heals and
+  // misses don't count) ends it inconclusively: the surface monster was
+  // already cleared by attackMonster, the party keeps its square.
+  let stalemateRounds = 0;
+  let lastMonsterHp = Number.POSITIVE_INFINITY;
   try {
     for (;;) {
+      const monsterHpNow = c.monsters.reduce((sum, m) => sum + m.hp, 0);
+      if (monsterHpNow < lastMonsterHp) {
+        lastMonsterHp = monsterHpNow;
+        stalemateRounds = 0;
+      } else if (++stalemateRounds > 300) {
+        world.party.location = c.previousLocation;
+        io.print('\nStalemate: the fight breaks off.\n');
+        return;
+      }
       // A party wiped outside combat (poison/starvation in endTurn) has no
       // death event left to trigger checkAllDead: without this bound the
       // round loop spins forever against corpses (batch seed 6).

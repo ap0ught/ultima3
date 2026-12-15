@@ -142,51 +142,75 @@ export interface NavOptions {
 export function navPath(world: World, goal: (x: number, y: number) => boolean, opts: NavOptions = {}): { x: number; y: number }[] | null {
   const { size } = world.current;
   const wraps = world.party.location === Location.Sosaria;
-  const tabu = opts.tabu ?? new Set<string>();
-  const { fixed, movable, danger } = navBlockers(world);
   const start = { x: world.x, y: world.y };
   if (goal(start.x, start.y)) return [];
   const norm = (v: number) => ((v % size) + size) % size;
-
-  const dist = new Map<string, number>([[keyOf(start.x, start.y), 0]]);
-  const prev = new Map<string, string>();
-  const heap: [number, string][] = [[0, keyOf(start.x, start.y)]];
-  const push = (cost: number, k: string) => {
-    heap.push([cost, k]);
-    let i = heap.length - 1;
+  // Numeric cell keys internally (y*size+x): this runs per step over the whole
+  // map, and string keys dominated headless driver time. Same heap/tie order
+  // as the string version; blocker/tabu sets arrive as "x,y" strings and are
+  // converted once per call.
+  const numSet = (set: ReadonlySet<string>): Set<number> => {
+    const out = new Set<number>();
+    for (const k of set) {
+      const comma = k.indexOf(',');
+      out.add(Number(k.slice(comma + 1)) * size + Number(k.slice(0, comma)));
+    }
+    return out;
+  };
+  const tabuN = opts.tabu ? numSet(opts.tabu) : null;
+  const blockers = navBlockers(world);
+  const fixedN = numSet(blockers.fixed);
+  const movableN = numSet(blockers.movable);
+  const dangerN = numSet(blockers.danger);
+  const startKey = start.y * size + start.x;
+  const dist = new Float64Array(size * size).fill(Infinity);
+  dist[startKey] = 0;
+  const prev = new Int32Array(size * size).fill(-1);
+  const heapCost: number[] = [0];
+  const heapKey: number[] = [startKey];
+  const push = (cost: number, k: number) => {
+    heapCost.push(cost);
+    heapKey.push(k);
+    let i = heapCost.length - 1;
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (heap[parent][0] <= heap[i][0]) break;
-      [heap[parent], heap[i]] = [heap[i], heap[parent]];
+      if (heapCost[parent] <= heapCost[i]) break;
+      [heapCost[parent], heapCost[i]] = [heapCost[i], heapCost[parent]];
+      [heapKey[parent], heapKey[i]] = [heapKey[i], heapKey[parent]];
       i = parent;
     }
   };
-  const pop = (): [number, string] | undefined => {
-    const top = heap[0];
-    const last = heap.pop()!;
-    if (heap.length) {
-      heap[0] = last;
+  const pop = (): [number, number] | undefined => {
+    const topCost = heapCost[0];
+    const topKey = heapKey[0];
+    const lastCost = heapCost.pop()!;
+    const lastKey = heapKey.pop()!;
+    if (heapCost.length) {
+      heapCost[0] = lastCost;
+      heapKey[0] = lastKey;
       let i = 0;
       for (;;) {
         const l = i * 2 + 1;
         const r = l + 1;
         let smallest = i;
-        if (l < heap.length && heap[l][0] < heap[smallest][0]) smallest = l;
-        if (r < heap.length && heap[r][0] < heap[smallest][0]) smallest = r;
+        if (l < heapCost.length && heapCost[l] < heapCost[smallest]) smallest = l;
+        if (r < heapCost.length && heapCost[r] < heapCost[smallest]) smallest = r;
         if (smallest === i) break;
-        [heap[smallest], heap[i]] = [heap[i], heap[smallest]];
+        [heapCost[smallest], heapCost[i]] = [heapCost[i], heapCost[smallest]];
+        [heapKey[smallest], heapKey[i]] = [heapKey[i], heapKey[smallest]];
         i = smallest;
       }
     }
-    return top;
+    return heapCost.length || topKey !== undefined ? [topCost, topKey] : undefined;
   };
 
-  let found: string | null = null;
-  while (heap.length) {
+  let found = -1;
+  while (heapCost.length) {
     const [cost, k] = pop()!;
-    if (cost > (dist.get(k) ?? Infinity)) continue;
-    const [x, y] = k.split(',').map(Number);
-    if ((x !== start.x || y !== start.y) && goal(x, y)) {
+    if (cost > dist[k]) continue;
+    const x = k % size;
+    const y = (k / size) | 0;
+    if (k !== startKey && goal(x, y)) {
       found = k;
       break;
     }
@@ -197,34 +221,32 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
         nx = norm(nx);
         ny = norm(ny);
       } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-      const nk = keyOf(nx, ny);
+      const nk = ny * size + nx;
       const isGoal = goal(nx, ny);
       if (opts.avoidEdges && !isGoal && (nx === 0 || ny === 0)) continue;
       if (!terrainOpen(world, nx, ny, isGoal)) continue;
-      if (fixed.has(nk) && !isGoal) continue;
-      if (movable.has(nk) && !isGoal) continue;
+      if (fixedN.has(nk) && !isGoal) continue;
+      if (movableN.has(nk) && !isGoal) continue;
       let step = 1;
-      if (danger.has(nk)) step += DANGER_COST;
-      if (tabu.has(nk)) step += TABU_COST;
-      if ((fixed.has(nk) || movable.has(nk)) && isGoal) step += OCCUPIED_GOAL_COST;
+      if (dangerN.has(nk)) step += DANGER_COST;
+      if (tabuN?.has(nk)) step += TABU_COST;
+      if ((fixedN.has(nk) || movableN.has(nk)) && isGoal) step += OCCUPIED_GOAL_COST;
       const next = cost + step;
-      if (next < (dist.get(nk) ?? Infinity)) {
-        dist.set(nk, next);
-        prev.set(nk, k);
+      if (next < dist[nk]) {
+        dist[nk] = next;
+        prev[nk] = k;
         push(next, nk);
       }
     }
   }
-  if (!found) return null;
+  if (found < 0) return null;
   const path: { x: number; y: number }[] = [];
-  for (let k = found; k !== keyOf(start.x, start.y); ) {
-    const [x, y] = k.split(',').map(Number);
-    path.unshift({ x, y });
-    k = prev.get(k)!;
+  for (let k = found; k !== startKey; ) {
+    path.unshift({ x: k % size, y: (k / size) | 0 });
+    k = prev[k];
   }
   return path;
 }
-
 /** The first step of `navPath`, or null (already there, or no route this turn). */
 export function navFirstStep(world: World, goal: (x: number, y: number) => boolean, opts: NavOptions = {}): NavDir | null {
   const path = navPath(world, goal, opts);

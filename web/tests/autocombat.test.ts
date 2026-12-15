@@ -353,6 +353,20 @@ describe('auto-combat additions adapted from py-exodus', () => {
     expect(autoCombatKeys(world, 0)).not.toEqual(['C', 'P']);
   });
 
+  it('falls back to a cheaper area spell when the wizard cannot afford Unspeakable', () => {
+    const { world, c } = arena(MapValue.Balron >> 1, true); // XP 20 each: four of them threaten 80
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0; // bare hands
+    p.mana = 55; // Noxum (50) affordable, Unspeakable (75) not: Mittar spam drains mana below 75 fast
+    p.hitPoints = 150;
+    monster(c, 0, 0, 0);
+    monster(c, 1, 10, 0);
+    monster(c, 2, 0, 10);
+    monster(c, 3, 10, 10);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'K']); // Noxum against the pack
+  });
+
   it('leaves the one-shot Repel spell to a lagging caster under Classic XP rules', () => {
     const { world, c } = arena();
     classicParty(world);

@@ -429,8 +429,18 @@ class Planner {
       if (isCleric && magic >= 70) return clericCast('O'); // ZXKUQYB
     }
 
-    // The big spells when the threat is big.
-    if (magic >= 75 && isWizard && this.threatValue() > 60) return wizardCast('P');
+    // The big spells when the threat is big. A wizard drained below
+    // Unspeakable's 75 by Mittar spam still casts the best area spell
+    // affordable (Noxum at 50) rather than none at all.
+    if (isWizard && this.threatValue() > 60) {
+      for (const [letter, cost] of [
+        ['P', 75],
+        ['O', 70],
+        ['N', 65],
+        ['K', 50],
+      ] as const)
+        if (magic >= cost) return wizardCast(letter);
+    }
     if (magic >= 70 && isCleric && this.threatValue() > 80) return clericCast('O');
 
     // A heal for whoever is nearest death, if anyone is in real danger.

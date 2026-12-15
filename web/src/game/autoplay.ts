@@ -300,7 +300,13 @@ async function dungeonMarkLeg(
     if (leg !== 'ok') return leg;
     if (out.entered !== 'dungeon') return 'failed';
     enter(world, io); // journeyToPlace reports a dungeon without entering it; the leg enters and drives it
-    const outcome = await runAutoDungeon(world, io, { mark: true, markAll: true, shouldStop: opts.shouldStop, paceMs: opts.paceMs });
+    const outcome = await runAutoDungeon(world, io, {
+      mark: true,
+      markAll: true,
+      markBit: bit,
+      shouldStop: opts.shouldStop,
+      paceMs: opts.paceMs,
+    });
     exitToSurface(world, io, hooks);
     if (outcome === 'dead' || world.resurrecting) return 'dead';
     if (outcome === 'stopped') return 'stopped';
@@ -513,7 +519,12 @@ export async function evocareSerpent(
   const stands: { x: number; y: number }[] = [];
   for (const t of findTiles(world, MapValue.SnakeTop)) stands.push({ x: t.x, y: t.y + 1 });
   for (const t of findTiles(world, MapValue.SnakeBottom)) stands.push({ x: t.x, y: t.y - 1 });
-  const open = stands.filter((s) => terrainOpen(world, s.x, s.y, false) && world.monsters.at(s.x, s.y) < 0);
+  // The south stand is a water square on the real map: reachable only aboard
+  // (the crossing lands the frigate party on the far shore, from where the
+  // castle beach is a short sail north). Accept water stands for ship legs.
+  const open = stands.filter(
+    (s) => (terrainOpen(world, s.x, s.y, false) || world.getXYVal(s.x, s.y) === MapValue.Water) && world.monsters.at(s.x, s.y) < 0,
+  );
   if (!open.length) return 'failed';
   let leg: LegResult = 'failed';
   for (const stand of open) {
@@ -543,7 +554,10 @@ export async function insertExodusCards(
 ): Promise<LegResult> {
   const panels = findTiles(world, MapValue.Exodus).sort((a, b) => a.x - b.x);
   const letters = ['L', 'S', 'M', 'D'];
-  for (let i = 0; i < 4; i++) {
+  // Resume from the next expected slot (world.lastCard): re-inserting an
+  // earlier card after a stopped/hurt retry would be a wrong-card death.
+  const startSlot = Math.max(0, Math.min(4, world.lastCard - 0x1e));
+  for (let i = startSlot; i < 4; i++) {
     if (world.party.exodusDestroyed) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
     const slotX = 0x1e + i;
@@ -552,6 +566,14 @@ export async function insertExodusCards(
     const holder = aliveMembers(world).find((m) => (world.member(m).marks & (1 << i)) !== 0);
     if (holder === undefined) return 'failed';
     const stand = { x: panel.x, y: panel.y + 1 };
+    // Field-heal between stands: the castle has no healer, and journeys stop
+    // hurt at 50% — Sanctu between panels keeps the insert walk alive.
+    for (let cast = 0; cast < 6 && healPlan(world) !== null; cast++) {
+      if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
+      await quickHeal(world, io);
+      if (world.resurrecting) return 'dead';
+      if (opts.paceMs) await io.pause(opts.paceMs);
+    }
     const leg = legOf(await journeyTo(world, io, stand, hooks, opts));
     if (leg !== 'ok') return leg;
     const policy = autoplayPolicyIo(world, io, state);
@@ -586,10 +608,32 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
+    // Exodus entry-first: from the serpent pocket no town is reachable
+    // (enclosed bay), but the castle door is next door — preparing first
+    // would sail the party around the bay and strand the attempt. Try the
+    // entry; only if it is not attained does the normal prepare+leg run.
+    if (nextAutoplayGoal(world) === 'exodus' && !world.inExodusCastle()) {
+      const travelOpts0: AutoplayOptions = { ...opts, stopWhenHurtBelow: opts.stopWhenHurtBelow ?? 50 };
+      const out0 = await journeyToPlace(world, io, 'exodus', hooks, travelOpts0);
+      const leg0 = legOf(out0.result);
+      if (leg0 === 'ok' && (out0.entered === 'town' || out0.entered === 'castle')) {
+        goals.push('exodus');
+        const leg = await insertExodusCards(world, io, hooks, travelOpts0, state);
+        if (leg === 'ok') return { goals, outcome: 'won' };
+        if (leg === 'hurt') {
+          if (++hurtStreak > 3) return { goals, outcome: 'failed' };
+          continue;
+        }
+        return { goals, outcome: leg === 'stopped' ? 'stopped' : leg === 'dead' ? 'dead' : 'failed' };
+      }
+      if (leg0 === 'stopped') return { goals, outcome: 'stopped' };
+      if (leg0 === 'dead') return { goals, outcome: 'dead' };
+      // Entry not attained: fall through to prepare + the normal leg below.
+    }
     const prepared = await prepareAtTown(world, io, hooks, opts);
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };
-    if (prepared !== 'ok') return { goals, outcome: 'failed' };
+    if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') return { goals, outcome: 'failed' };
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };
     goals.push(goal);

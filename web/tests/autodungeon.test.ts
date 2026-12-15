@@ -106,6 +106,13 @@ describe('runAutoDungeon', () => {
     expect(await runAutoDungeon(world, io, { mark: true, markAll: true })).toBe('unreachable');
   }, 15000);
 
+  it('steers to the wanted mark bit past a nearer decoy mark cell', async () => {
+    const { world, io } = dungeon();
+    world.dungeon.tiles[2 * 16 + 2] = DungeonCell.Mark; // decoy: bit 0x40, two steps away
+    expect(await runAutoDungeon(world, io, { mark: true, markAll: true, markBit: 0x20 })).toBe('mark');
+    expect([0, 1, 2, 3].every((m) => (world.member(m).marks & 0x20) !== 0)).toBe(true);
+  });
+
   it('climbs straight out when no goal is set', async () => {
     const { world, io } = dungeon();
     world.x = 3;

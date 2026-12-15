@@ -123,6 +123,23 @@ describe('interaction legs', () => {
     expect(world.party.gear(true, 15)).toBe(1);
   });
 
+  it('reaches the serpent stand by ship when the stand square is water', async () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Water);
+    for (let y = 60; y <= 63; y++) for (let x = 8; x <= 12; x++) world.current.tiles[y * world.current.size + x] = MapValue.Grass;
+    world.current.tiles[58 * world.current.size + 10] = MapValue.SnakeTop;
+    world.current.tiles[60 * world.current.size + 10] = MapValue.Frigate;
+    world.monsters.bytes.fill(0);
+    world.windEnabled = false;
+    world.x = 10;
+    world.y = 62;
+    strong(world);
+    world.member(1).bytes[14] |= 0x40;
+    const io = new FakeIO(world.resources);
+    expect(await evocareSerpent(world, io, hooks(world, io), {}, policyState())).toBe('ok');
+    expect(world.journal.serpentParted).toBe(true);
+  });
+
   it('walks out of town before EVOCARE (the serpent is not in the town map)', async () => {
     const world = newWorld(5);
     world.enterMap(MapId.FirstTown);

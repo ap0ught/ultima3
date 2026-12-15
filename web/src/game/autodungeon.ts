@@ -40,6 +40,8 @@ export interface AutoDungeonOptions {
   mark?: boolean;
   /** With `mark`: stay on the mark branding each living member in turn, until every one bears it. */
   markAll?: boolean;
+  /** Only brand mark cells giving this bit (e.g. 0x20 Fire past a nearer 0x10 Force cell in the same dungeon). */
+  markBit?: number;
   shouldStop?: () => boolean;
   paceMs?: number;
 }
@@ -153,7 +155,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
       goalReached = true;
       mode = 'exit';
     }
-    if (mode === 'mark' && cell === DungeonCell.Mark) {
+    if (mode === 'mark' && cell === DungeonCell.Mark && (opts.markBit === undefined || 1 << ((world.x & 3) + 4) === opts.markBit)) {
       const bit = 1 << ((world.x & 3) + 4);
       const unmarkedAlive = [0, 1, 2, 3].filter((m) => world.memberAlive(m) && (world.member(m).marks & bit) === 0);
       // The rod only touches a member who can bear its burn (whom.unmarked:
@@ -183,6 +185,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
         : mode === 'mark'
           ? (level: number, x: number, y: number) =>
               cellAt(level, x, y) === DungeonCell.Mark &&
+              (opts.markBit === undefined || 1 << ((x & 3) + 4) === opts.markBit) &&
               (!opts.markAll || [0, 1, 2, 3].some((m) => world.memberAlive(m) && (world.member(m).marks & (1 << ((x & 3) + 4))) === 0))
           : (level: number, x: number, y: number) => level === 0 && (cellAt(level, x, y) & DungeonCell.LadderUp) !== 0;
     const key = bfsFirstKey(goal);

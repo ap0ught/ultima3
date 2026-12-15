@@ -556,6 +556,26 @@ export async function journeyByShip(
 ): Promise<JourneyResult> {
   const boarded = await boardFrigate(world, io, hooks, opts);
   if (boarded !== 'arrived') return boarded;
+  // A water destination (e.g. the serpent stand south of SnakeTop) is sailed
+  // to directly and disembarked on: the foot-distance beach logic below
+  // would otherwise accept the boarding square itself as a beach.
+  if (world.getXYVal(dest.x, dest.y) === MapValue.Water) {
+    let sailed: JourneyResult = 'unreachable';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      sailed = await journeyToGoal(world, io, (x, y) => x === dest.x && y === dest.y, hooks, opts);
+      if (sailed === 'arrived' || sailed === 'stopped' || sailed === 'dead' || sailed === 'hurt') break;
+      for (let t = 0; t < 40; t++) {
+        if (world.done || stopped(world, opts)) return 'stopped';
+        if (world.resurrecting) return 'dead';
+        await endTurn(world, io, hooks);
+        if (world.resurrecting) return 'dead';
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      }
+    }
+    if (sailed !== 'arrived') return sailed;
+    leaveCraft(world, io);
+    return world.party.shape === PartyShape.OnFoot ? 'arrived' : 'unreachable';
+  }
   // The beach is not beside the destination (inland towns have no water
   // beside them): it is a water square beside land the destination can be
   // walked to from. Foot distances to dest over land terrain (monsters

@@ -353,6 +353,27 @@ describe('auto-combat additions adapted from py-exodus', () => {
     expect(autoCombatKeys(world, 0)).not.toEqual(['C', 'P']);
   });
 
+  it('strikes the weakest adjacent monster, not the first in scan order', () => {
+    const { world, c } = arena();
+    fighter(world, 2);
+    monster(c, 0, 5, 8); // north, strong
+    c.monsters[0].hp = 100;
+    monster(c, 1, 5, 10); // south, nearly dead: killing it cuts incoming blows this round
+    c.monsters[1].hp = 5;
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '2']);
+  });
+
+  it('approaches via the strike square next to fewest monsters on a distance tie', () => {
+    const { world, c } = arena(MapValue.Orc >> 1, true); // classic: no diagonal steps
+    fighter(world, 2);
+    c.members[0].x = 5;
+    c.members[0].y = 5;
+    monster(c, 0, 5, 2); // lone monster north: strike square (5,3), 2 steps, 1 attacker after
+    monster(c, 1, 8, 5); // pair east: strike square (7,5), 2 steps, 2 attackers after
+    monster(c, 2, 8, 6);
+    expect(autoCombatKeys(world, 0)).toEqual(['8']); // north, toward the lone monster
+  });
+
   it('falls back to a cheaper area spell when the wizard cannot afford Unspeakable', () => {
     const { world, c } = arena(MapValue.Balron >> 1, true); // XP 20 each: four of them threaten 80
     const p = world.member(0);

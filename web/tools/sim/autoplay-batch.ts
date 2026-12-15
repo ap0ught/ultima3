@@ -141,7 +141,7 @@ function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
       const minPct = alive.length
         ? Math.min(...alive.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
         : 0;
-      const type = world.resources.strings.Tiles[world.monsters.type(i) >> 1] ?? '?';
+      const type = `shape${world.monsters.type(i) >> 1}`;
       const line = `fight ${type} variant${world.monsters.variant(i)} at moves ${world.party.moves} minHP ${minPct}% alive ${alive.length} maxHP ${alive
         .map((m) => world.member(m).maxHitPoints)
         .join(',')}`;

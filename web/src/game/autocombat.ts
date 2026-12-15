@@ -475,7 +475,12 @@ class Planner {
     if (adjacent !== null) {
       const melee = this.meleeChoice(adjacent);
       if (melee) return melee;
-      return ['A', adjacent];
+      // Focus the weakest adjacent foe: a dead monster deals no blows this
+      // round, and spreading damage over a pack is how full-HP parties die
+      // to one (batch seed 1: three dead to a single Orc pack at 100%).
+      const adj = this.adjacentList();
+      const weakest = adj.reduce((a, b) => (c.monsters[b.slot].hp < c.monsters[a.slot].hp ? b : a), adj[0]);
+      return ['A', weakest.dir];
     }
     // Aboard ship against swimmers, keep off their striking squares.
     const sea = this.seaStandOff();
@@ -608,8 +613,48 @@ class Planner {
   dirToNearestMonster(): string {
     const { c } = this;
     const steps = NEIGHBOURS.filter(([dx, dy]) => this.allowed(dx, dy));
-    const step = this.bfsFirstStep((x, y) => steps.some(([dx, dy]) => monsterAt(c, x + dx, y + dy) >= 0));
-    return step ?? Key.Space;
+    // Among strike squares at the nearest distance, prefer the one next to
+    // the fewest monsters (then the weakest beside it): closing with a pack
+    // at its densest square eats every blow next round, while the lone
+    // monster at the same distance can be killed before help arrives.
+    const me = c.members[this.member];
+    const attackersAt = (x: number, y: number): { count: number; weakest: number } => {
+      let count = 0;
+      let weakest = Infinity;
+      for (const [dx, dy] of NEIGHBOURS) {
+        const slot = monsterAt(c, x + dx, y + dy);
+        if (slot >= 0) {
+          count++;
+          weakest = Math.min(weakest, c.monsters[slot].hp);
+        }
+      }
+      return { count, weakest };
+    };
+    const first = new Map<number, string>();
+    const dist = new Map<number, number>([[me.y * 11 + me.x, 0]]);
+    const queue: [number, number][] = [[me.x, me.y]];
+    let best: { step: string; d: number; count: number; weakest: number } | null = null;
+    while (queue.length) {
+      const [x, y] = queue.shift()!;
+      const d = dist.get(y * 11 + x)!;
+      const via = first.get(y * 11 + x)!;
+      if (via) {
+        if (steps.some(([dx, dy]) => monsterAt(c, x + dx, y + dy) >= 0)) {
+          const { count, weakest } = attackersAt(x, y);
+          if (!best || d < best.d || (d === best.d && (count < best.count || (count === best.count && weakest < best.weakest))))
+            best = { step: via, d, count, weakest };
+        }
+      }
+      for (const [dx, dy] of steps) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || nx > 10 || ny < 0 || ny > 10 || this.occupied(nx, ny) || dist.has(ny * 11 + nx)) continue;
+        dist.set(ny * 11 + nx, d + 1);
+        first.set(ny * 11 + nx, via || directionKey(dx, dy)!);
+        queue.push([nx, ny]);
+      }
+    }
+    return best?.step ?? Key.Space;
   }
 
   /**

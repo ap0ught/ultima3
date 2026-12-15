@@ -212,6 +212,8 @@ export async function grindUntilReady(
 ): Promise<LegResult> {
   const totalXp = () => aliveMembers(world).reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
   let xpAtRoundStart = totalXp();
+  const PATROL_RADIUS = 14;
+  let anchor = { x: world.returnX, y: world.returnY };
   for (let round = 0; round < 45; round++) {
     if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
@@ -236,14 +238,29 @@ export async function grindUntilReady(
       if (prepared !== 'ok') return 'failed';
     }
     if (ready(world)) return 'ok';
+    // Anchor capture before leaving town: from inside, the doorstep is the
+    // entered square (returnX/Y); already in the field, this round's start
+    // square (the previous round's patrol ground) is the anchor.
+    const preWalk = { x: world.x, y: world.y, inTown: world.inTownOrCastle };
     const out = legOf(await walkOutOfTown(world, io, hooks, opts));
     if (out !== 'ok') return out;
+    // Patrol from town: hunts stay within PATROL_RADIUS of the anchor
+    // (py-exodus patrols beside Castle British with rest cycles), instead of
+    // seeking monsters map-wide into spawn country and chained fights far
+    // from the healer. Monsters march to the party regardless.
+    anchor = preWalk.inTown ? { x: world.returnX, y: world.returnY } : { x: preWalk.x, y: preWalk.y };
+    const withinPatrol = (x: number, y: number) => {
+      const size = world.current.size;
+      const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+      return d(x, anchor.x) + d(y, anchor.y) <= PATROL_RADIUS;
+    };
     // Hunt by seeking Orcs: measured, an Orc pack costs a full-HP party
     // 5-16 HP against 41-72 for Thieves, so Orcs are the XP that does not
     // kill the party earning it (other types still intercept en route).
     // Legs seek a square beside one (bumping it fights, as on any journey);
     // others march in during the travel turns regardless.
     const besideMonster = (x: number, y: number) => {
+      if (!withinPatrol(x, y)) return false;
       const m = world.monsters;
       for (let i = 0; i < 32; i++) {
         if (m.type(i) !== MapValue.Orc) continue;
@@ -274,7 +291,32 @@ export async function grindUntilReady(
         if (opts.paceMs) await io.pause(opts.paceMs);
       }
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
-      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70 });
+      // A previous leg's nav detour (danger/tabu costs) can overshoot the
+      // diamond: walk back inside before hunting again, so rounds begin —
+      // and the trace shows — on patrol ground.
+      if (!withinPatrol(world.x, world.y)) {
+        const back = await journeyToGoal(world, io, (x, y) => withinPatrol(x, y), hooks, {
+          ...opts,
+          maxSteps: 40,
+          stopWhenHurtBelow: 70,
+        });
+        if (back === 'stopped') return 'stopped';
+        if (back === 'dead') return 'dead';
+        if (back === 'hurt' || !withinPatrol(world.x, world.y)) break;
+      }
+      // No Orc inside the patrol ground yet: do not send the journey looking
+      // (its aside-steps wander); fall through to the chest/idle path and let
+      // roaming monsters march to the party instead.
+      const size = world.current.size;
+      const wrapD = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+      let orcNear = false;
+      for (let i = 0; i < 32 && !orcNear; i++) {
+        if (world.monsters.type(i) !== MapValue.Orc) continue;
+        orcNear = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= PATROL_RADIUS + 1;
+      }
+      const hunt = orcNear
+        ? await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70 })
+        : 'unreachable';
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
       if (hunt === 'hurt') break; // below the fight line mid-leg: round ends, prepare mends
@@ -288,11 +330,27 @@ export async function grindUntilReady(
         // No Orcs roaming within reach: loot a chest tile instead (py-exodus
         // funds early gear from surface chests) — only at near-full health,
         // else pass turns for spawns.
-        const chest = aliveMembers(world).every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 9)
+        // Pre-check existence: a chest journey with no chest on the patrol
+        // ground only aside-wanders (measured: 12 steps off it).
+        let chestNear = false;
+        if (aliveMembers(world).every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 9)) {
+          chestLoop: for (let cy = 0; cy < size; cy++) {
+            for (let cx = 0; cx < size; cx++) {
+              if (!withinPatrol(cx, cy)) continue;
+              const v = world.getXYVal(cx, cy);
+              if (v >= MapValue.Chest && v <= MapValue.Chest + 3) {
+                chestNear = true;
+                break chestLoop;
+              }
+            }
+          }
+        }
+        const chest = chestNear
           ? await journeyToGoal(
               world,
               io,
               (x, y) => {
+                if (!withinPatrol(x, y)) return false;
                 const v = world.getXYVal(x, y);
                 return v >= MapValue.Chest && v <= MapValue.Chest + 3;
               },
@@ -317,7 +375,7 @@ export async function grindUntilReady(
         ? Math.min(...aliveNow.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
         : 0;
       opts.onProgress(
-        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.party.gold}`,
+        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.party.gold} at ${world.x},${world.y} map${world.current.id}`,
       );
     }
     xpAtRoundStart = xpNow;

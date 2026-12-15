@@ -349,8 +349,59 @@ describe('grindUntilReady', () => {
       }
     }
     const io = new GrindIO(world.resources);
-    expect(await grindUntilReady(world, io, hooks(world, io), {}, (w) => partyReady(w, 200))).toBe('ok');
+    const trace: string[] = [];
+    expect(await grindUntilReady(world, io, hooks(world, io), { onProgress: (l) => trace.push(l) }, (w) => partyReady(w, 200))).toBe('ok');
     expect([0, 1, 2, 3].every((m) => world.member(m).maxHitPoints >= 200)).toBe(true);
+    // Patrol discipline: surface positions stay near the prepare town (LCB portal (46,19)).
+    for (const line of trace) {
+      const at = /at (\d+),(\d+) map(\d+)$/.exec(line);
+      if (!at || at[3] !== '420') continue;
+      const d = Math.abs(Number(at[1]) - 46) + Math.abs(Number(at[2]) - 19);
+      const wrapped = Math.min(d, 128 - d);
+      expect(wrapped).toBeLessThanOrEqual(16);
+    }
+  }, 180000);
+});
+
+describe('grind patrol radius', () => {
+  it('hunts stay near the prepare town instead of chasing monsters across the map', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB portal (anchor)
+    world.current.tiles[18 * world.current.size + 45] = MapValue.Castle;
+    world.x = 46;
+    world.y = 19;
+    strong(world);
+    // A stream of Orcs parked far west (all slots filled: no random spawns).
+    // They march east toward the party each turn; open-field seeking would
+    // walk the party far west to meet them, patrolling waits near town.
+    for (let i = 0; i < 32; i++) {
+      world.monsters.setType(i, MapValue.Orc);
+      world.monsters.setTileUnder(i, MapValue.Grass);
+      world.monsters.setPosition(i, 8, 19);
+      world.monsters.setHp(i, 0xc0);
+    }
+    world.party.gold = 9999;
+    world.party.food = 500;
+    const io = new FakeIO(world.resources);
+    const trace: string[] = [];
+    await grindUntilReady(
+      world,
+      io,
+      hooks(world, io),
+      {
+        onProgress: (l) => trace.push(l),
+        shouldStop: () => trace.length >= 3,
+      },
+      (w) => partyReady(w, 99999),
+    );
+    expect(trace.length).toBeGreaterThan(0);
+    for (const line of trace) {
+      const at = /at (\d+),(\d+) map(\d+)$/.exec(line);
+      if (!at || at[3] !== '420') continue;
+      const d = Math.abs(Number(at[1]) - 46) + Math.abs(Number(at[2]) - 19);
+      expect(Math.min(d, 128 - d)).toBeLessThanOrEqual(16);
+    }
   }, 180000);
 });
 

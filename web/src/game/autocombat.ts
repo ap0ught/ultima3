@@ -405,6 +405,11 @@ class Planner {
     if (c.monsterShape === ORCS && !world.spellFlags.repond && isWizard && !this.shouldDeferFreeSpell(true)) return wizardCast('A');
     if (c.monsterShape === SKELETONS && !world.spellFlags.pontori && isCleric && !this.shouldDeferFreeSpell(false)) return clericCast('A');
 
+    // Stop time before a heavy pack (Altair, 60 mana): twenty rounds the
+    // foes stand still beats trading blows into a pack that out-damages the
+    // party (deep-dungeon daemon/dragon packs wipe HP-1000 probe parties).
+    if (isWizard && magic >= 60 && world.timeNegate === 0 && !world.inExodusCastle() && this.threatValue() >= 40) return wizardCast('M');
+
     // Training (Classic XP only): experience goes to whoever destroys the
     // pack, so a caster below level 25 while another is already 25 opens a
     // fight of two or more with its strongest area spell, unless someone

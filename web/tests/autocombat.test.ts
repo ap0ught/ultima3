@@ -374,6 +374,29 @@ describe('auto-combat additions adapted from py-exodus', () => {
     expect(autoCombatKeys(world, 0)).toEqual(['8']); // north, toward the lone monster
   });
 
+  it('stops time before a heavy pack instead of trading blows', () => {
+    const { world, c } = arena(MapValue.Daemon >> 1, true);
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0;
+    p.mana = 65; // Altair (60) affordable; Unspeakable (75) not
+    p.hitPoints = 150;
+    monster(c, 0, 0, 0);
+    monster(c, 1, 10, 0);
+    monster(c, 2, 0, 10);
+    monster(c, 3, 10, 10);
+    monster(c, 4, 5, 2);
+    monster(c, 5, 5, 3);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'M']); // Altair: twenty free rounds against the pack
+    world.timeNegate = 5;
+    expect(autoCombatKeys(world, 0)).not.toEqual(['C', 'M']); // already stopped: spend on damage instead
+    world.timeNegate = 0;
+    world.party.location = Location.Castle;
+    world.party.surfaceX = 10;
+    world.party.surfaceY = 53; // Exodus' portal square: time will not stop there
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']); // no wasted Altair in Exodus' castle: Mittar north
+  });
+
   it('falls back to a cheaper area spell when the wizard cannot afford Unspeakable', () => {
     const { world, c } = arena(MapValue.Balron >> 1, true); // XP 20 each: four of them threaten 80
     const p = world.member(0);

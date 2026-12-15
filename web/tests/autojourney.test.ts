@@ -370,7 +370,7 @@ describe('transport: frigates and the whirlpool', () => {
         expect(world.party.shape).toBe(0x16); // still aboard the frigate she boarded
       }
     }
-  });
+  }, 60000); // the held-headwind case now waits out six sail attempts (wind retries)
 
   it('chases a whirlpool that drifts between turns, and is carried through when caught', async () => {
     const world = coast();

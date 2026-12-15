@@ -83,6 +83,29 @@ describe('runAutoDungeon', () => {
     expect([0, 1, 2, 3].every((m) => (world.member(m).marks & (1 << ((5 & 3) + 4))) !== 0)).toBe(true);
   });
 
+  it('heals an unmarked member past the rod burn before branding (the 1‑HP stall)', async () => {
+    const { world, io } = dungeon();
+    const bit = 1 << ((5 & 3) + 4);
+    for (let m = 1; m < 4; m++) world.member(m).bytes[14] |= bit; // only member 0 lacks the mark
+    world.member(0).hitPoints = 1; // below ROD_BURN (50): the rod will not touch them
+    world.member(0).status = 'P'; // poisoned: regen creep is pinned by poison damage (the batch stall)
+    world.member(2).mana = 25; // the Cleric can Sanctu them back over the line
+    world.member(2).hitPoints = 400;
+    expect(await runAutoDungeon(world, io, { mark: true, markAll: true })).toBe('mark');
+    expect((world.member(0).marks & bit) !== 0).toBe(true);
+  }, 15000);
+
+  it('climbs out unreachable instead of branding forever when no heal is possible', async () => {
+    const { world, io } = dungeon();
+    const bit = 1 << ((5 & 3) + 4);
+    for (let m = 1; m < 4; m++) world.member(m).bytes[14] |= bit;
+    world.member(0).hitPoints = 1;
+    world.member(0).status = 'P';
+    world.member(2).status = 'D'; // the Cleric is dead: nobody can heal member 0 over the burn
+    world.member(2).hitPoints = 0;
+    expect(await runAutoDungeon(world, io, { mark: true, markAll: true })).toBe('unreachable');
+  }, 15000);
+
   it('climbs straight out when no goal is set', async () => {
     const { world, io } = dungeon();
     world.x = 3;

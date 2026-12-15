@@ -27,8 +27,9 @@ import { DungeonCell } from './world.ts';
 import { type GameIO, Key, type MenuOption } from './io.ts';
 import { runDungeon } from './dungeon.ts';
 import { Location, GOLD_MAX } from './party.ts';
-import { SAFE_CHEST_KEY } from './context.ts';
-import { safeChestCaster } from './spells.ts';
+import { QUICK_CAST_KEY, SAFE_CHEST_KEY } from './context.ts';
+import { healPlan, safeChestCaster, spellBooks } from './spells.ts';
+import { ROD_BURN } from './whom.ts';
 
 export type AutoDungeonOutcome = 'goal' | 'mark' | 'exited' | 'unreachable' | 'stopped' | 'dead';
 
@@ -60,6 +61,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   // adds gold (unless the purse is full), so an unchanged purse after the
   // attempt means the trap ate it — restore the cell and try again, bounded.
   let pendingChest: { key: string; goldBefore: number; attempts: number } | null = null;
+  let markHealWait = 0; // turns waited for heal-mana while branding was burn-blocked (bounded)
   const CHEST_ATTEMPTS = 3;
   let mode: 'target' | 'mark' | 'exit' = opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
@@ -152,14 +154,27 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
       mode = 'exit';
     }
     if (mode === 'mark' && cell === DungeonCell.Mark) {
-      if (opts.markAll) {
-        const bit = 1 << ((world.x & 3) + 4);
-        const allMarked = [0, 1, 2, 3].every((m) => !world.memberAlive(m) || (world.member(m).marks & bit) !== 0);
-        if (allMarked) {
-          markTaken = true;
-          mode = 'exit';
-        } else return Key.Space; // pass: the encounter brands one more member this turn
-      } else return Key.Space; // pass: the encounter brands now
+      const bit = 1 << ((world.x & 3) + 4);
+      const unmarkedAlive = [0, 1, 2, 3].filter((m) => world.memberAlive(m) && (world.member(m).marks & bit) === 0);
+      // The rod only touches a member who can bear its burn (whom.unmarked:
+      // HP > ROD_BURN). Passing forever for a member at/below it — poisoned
+      // at 1 HP, regen creep pinned by poison damage — stalls the run (batch
+      // seeds 3/16): spell-heal them over the line first, or climb out and
+      // let the caller's town prepare mend them for the next attempt.
+      const brandable = unmarkedAlive.some((m) => world.member(m).hitPoints > ROD_BURN);
+      if (brandable) return Key.Space; // pass: the encounter brands now (one more with markAll)
+      if (!unmarkedAlive.length) {
+        markTaken = true;
+        mode = 'exit';
+      } else if (healPlan(world) !== null) {
+        markHealWait = 0;
+        return QUICK_CAST_KEY; // Sanctu/Great heal the unmarked over the burn
+      } else if ([0, 1, 2, 3].some((m) => world.memberAlive(m) && spellBooks(world, m).cleric) && ++markHealWait <= 200)
+        return Key.Space; // a cleric lives but is short of mana: pass while it regenerates
+      else {
+        unreachable = true;
+        mode = 'exit';
+      }
     }
     if (mode === 'exit' && d.level === 0 && (cell & DungeonCell.LadderUp) !== 0) return 'K';
     const goal =

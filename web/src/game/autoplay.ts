@@ -36,6 +36,7 @@ import { runAutoDungeon } from './autodungeon.ts';
 import { otherCommand, enterShrine } from './interact.ts';
 import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
 import { levelUpDue } from './player.ts';
+import { healPlan, quickHeal } from './spells.ts';
 import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
 import { navPath, terrainOpen } from './navigate.ts';
@@ -152,12 +153,12 @@ export function partyReady(world: World, wantMaxHp: number): boolean {
 }
 
 /**
- * Level the party by hunting: prepare in town (heal, resurrect, stock,
- * upgrade, and Lord British's level-ups when due — his castle when the
- * nearest town has none), walk out to grass, and pass turns there while
- * wandering monsters come and fight (auto-combat, as on any journey),
- * retreating to town at half health. Bounded; 'failed' means the bounds
- * ran out first (callers attempt their leg anyway), never a hang.
+ * Level the party by hunting: prepare in town when hurt, short of food,
+ * carrying a dead member, or due a level-up (prepareAtTown detours to Lord
+ * British then), otherwise stay in the field — hunt legs seek roaming
+ * monsters (auto-combat, as on any journey), spell-heal between legs, and
+ * retreat to town below 70% health (the healer's line). Bounded; 'failed'
+ * means the bounds ran out first (callers attempt their leg anyway).
  */
 export async function grindUntilReady(
   world: World,
@@ -166,42 +167,41 @@ export async function grindUntilReady(
   opts: AutoplayOptions,
   wantMaxHp: number,
 ): Promise<LegResult> {
-  for (let round = 0; round < 30; round++) {
+  for (let round = 0; round < 45; round++) {
     if (partyReady(world, wantMaxHp)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
     if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
-    let prepared = await prepareAtTown(world, io, hooks, {
-      ...opts,
-      foodTarget: Math.max(opts.foodTarget ?? 0, 400),
-      keysTarget: Math.min(opts.keysTarget ?? 2, 2),
-      torchesTarget: Math.min(opts.torchesTarget ?? 3, 3),
-    });
-    if (prepared === 'stopped' || prepared === 'dead') return prepared;
-    // Level-ups are Lord British's alone: detour to his castle when any are due.
-    if (prepared === 'ok' && aliveMembers(world).some((m) => levelUpDue(world.member(m)))) {
-      const atLb = world.current.id === MapId.LordBritishCastle;
-      if (!atLb) {
-        const out = await journeyToPlace(world, io, 'lordbritish', hooks, opts);
-        const leg = legOf(out.result);
-        if (leg === 'stopped' || leg === 'dead') return leg;
-        if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
-          const r = await townRoutine(world, io, hooks, opts);
-          if (r.stopped) return 'stopped';
-          prepared = 'ok';
-        }
-      }
+    // Town only when it buys something: hurt, hungry, a death to mend, or a
+    // level-up due (prepareAtTown detours to Lord British for those). Healthy
+    // rounds stay in the field — the trip in/out is pure overhead (and food).
+    const needsPrepare =
+      round === 0 ||
+      aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7) ||
+      aliveMembers(world).some((m) => levelUpDue(world.member(m))) ||
+      [0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')) ||
+      world.party.food < 100;
+    if (needsPrepare) {
+      const prepared = await prepareAtTown(world, io, hooks, {
+        ...opts,
+        foodTarget: Math.max(opts.foodTarget ?? 0, 400),
+        keysTarget: Math.min(opts.keysTarget ?? 2, 2),
+        torchesTarget: Math.min(opts.torchesTarget ?? 3, 3),
+      });
+      if (prepared === 'stopped' || prepared === 'dead') return prepared;
+      if (prepared !== 'ok') return 'failed';
     }
-    if (prepared !== 'ok') return 'failed';
     if (partyReady(world, wantMaxHp)) return 'ok';
     const out = legOf(await walkOutOfTown(world, io, hooks, opts));
     if (out !== 'ok') return out;
-    // Hunt by seeking: walk to a square beside a roaming monster (bumping it
-    // fights, as on any journey) rather than waiting for the spawn pipeline
-    // to march in. Legs between HP checks; retreat at half health.
+    // Hunt by seeking Orcs: measured, an Orc pack costs a full-HP party
+    // 5-16 HP against 41-72 for Thieves, so Orcs are the XP that does not
+    // kill the party earning it (other types still intercept en route).
+    // Legs seek a square beside one (bumping it fights, as on any journey);
+    // others march in during the travel turns regardless.
     const besideMonster = (x: number, y: number) => {
       const m = world.monsters;
       for (let i = 0; i < 32; i++) {
-        if (m.type(i) < MapValue.Serpent || m.type(i) === MapValue.Pirate) continue;
+        if (m.type(i) !== MapValue.Orc) continue;
         if (Math.abs(m.x(i) - x) + Math.abs(m.y(i) - y) <= 1) return true;
       }
       return false;
@@ -212,10 +212,25 @@ export async function grindUntilReady(
       if (isStopped(world, opts)) return 'stopped';
       if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break; // retreat and mend (the healer mends at this same line)
+      // Spell-heal in the field before the next leg (Sanctu/Great heal via the
+      // quick cast): cheaper than a town trip per scratch, mana permitting.
+      for (let cast = 0; cast < 6 && healPlan(world) !== null; cast++) {
+        if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
+        await quickHeal(world, io);
+        if (world.resurrecting) return 'dead';
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      }
+      if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
       const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60 });
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
-      if (hunt === 'unreachable') {
+      if (hunt === 'arrived') {
+        // Beside the monster but not yet fighting: pass a turn so it gets its
+        // attack (an instantly-arrived leg otherwise spins without turns passing).
+        await endTurn(world, io, hooks);
+        if (world.resurrecting) return 'dead';
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      } else if (hunt === 'unreachable') {
         // Nothing roaming within reach: pass turns for spawns to come.
         if (++idleLegs > 3) break;
         for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
@@ -536,10 +551,12 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     goals.push(goal);
     // Level gate before the legs that fight: bounded hunting when under-levelled
     // (bounds exhausted still attempts the leg; stopped/dead stop the run).
-    // Exotics wants 200: ship help only sends a pirate (the only frigate
-    // source) once some member's max HP has passed 150. Kings brands at 200
-    // on most seeds; the deeper legs want more.
-    const wantHp = goal === 'kings' || goal === 'exotics' ? 200 : goal === 'ambrosia' ? 400 : 600;
+    // No gate for Kings: measured, level-1 parties brand there as often as
+    // gated ones, and grinding hunts at 100 HP wipe more parties than the
+    // dungeon does (organic dungeon XP + the LB detour in prepareAtTown
+    // still level the party between legs). Exotics wants 200: ship help
+    // only sends a pirate (the only frigate source) past 150 max HP.
+    const wantHp = goal === 'kings' ? 0 : goal === 'exotics' ? 200 : goal === 'ambrosia' ? 400 : 600;
     if (wantHp > 0 && !partyReady(world, wantHp)) {
       const ground = await grindUntilReady(world, io, hooks, opts, wantHp);
       if (ground === 'stopped') return { goals, outcome: 'stopped' };

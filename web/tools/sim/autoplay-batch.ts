@@ -44,6 +44,8 @@ class Stall extends Error {}
 /** A FakeIO that cannot run dry or grow without bound over a whole game. */
 class BatchIO extends FakeIO {
   waits = 0;
+  /** Combat member-turn headers printed (round counter for fight traces; the capped output buffer cannot be sliced reliably). */
+  playerHeaders = 0;
   constructor(
     private readonly boundWorld: World,
     private readonly res: GameResources,
@@ -55,6 +57,7 @@ class BatchIO extends FakeIO {
     if (++this.waits > 150_000) throw new Stall('wait bound exceeded');
   }
   override print(text: string): void {
+    this.playerHeaders += text.split('----PLAYER-').length - 1;
     this.output = (this.output + text).slice(-8000);
   }
   override printMessage(n: number): void {
@@ -135,19 +138,34 @@ function goWhirlpoolHook(world: World, io: BatchIO): () => Promise<void> {
 function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
   return makeHooks(world, io, {
     goWhirlpool: goWhirlpoolHook(world, io),
-    // Fight-start trace (which fights kill, at what party HP%): the blocker-2 diagnosis feed.
+    // Fight trace (which fights kill, at what party HP%/mana, who dies): the pack-survival diagnosis feed.
     attack: async (i) => {
-      const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
-      const minPct = alive.length
-        ? Math.min(...alive.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
-        : 0;
-      const type = `shape${world.monsters.type(i) >> 1}`;
-      const line = `fight ${type} variant${world.monsters.variant(i)} at moves ${world.party.moves} minHP ${minPct}% alive ${alive.length} maxHP ${alive
-        .map((m) => world.member(m).maxHitPoints)
-        .join(',')}`;
+      const before = [0, 1, 2, 3].map((m) => ({
+        alive: world.memberAlive(m),
+        hp: world.member(m).hitPoints,
+        max: world.member(m).maxHitPoints,
+        mana: world.member(m).mana,
+        cls: world.member(m).classLetter,
+      }));
+      const shape = world.monsters.type(i) >> 1;
+      const variant = world.monsters.variant(i);
+      const moves0 = world.party.moves;
+      const out0 = io.playerHeaders;
+      const res0 = world.resurrecting;
+      const r = await attackMonster(world, io, i, true);
+      // A wipe mid-combat resurrects inside checkAllDead (before/after both
+      // alive): detect it via the resurrecting transition instead.
+      const wiped = !res0 && world.resurrecting;
+      const deaths = wiped
+        ? [0, 1, 2, 3].filter((m) => before[m].alive)
+        : [0, 1, 2, 3].filter((m) => before[m].alive && !world.memberAlive(m));
+      const rounds = Math.round((io.playerHeaders - out0) / Math.max(1, before.filter((b) => b.alive).length));
+      const line =
+        `fight shape${shape} v${variant} loc${world.party.location} moves${moves0} rounds~${rounds} ` +
+        `pre[${before.map((b) => `${b.cls}${b.hp}/${b.max}m${b.mana}`).join(' ')}] deaths[${deaths.join(',')}]${wiped ? ' WIPE' : ''}`;
       trace.push(line);
       if (LOG) console.log(`  trace: ${line}`);
-      return attackMonster(world, io, i, true);
+      return r;
     },
   });
 }

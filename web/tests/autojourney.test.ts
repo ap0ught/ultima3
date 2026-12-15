@@ -93,6 +93,16 @@ describe('journeyTo', () => {
     expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('dead');
   });
 
+  it('stops hurt instead of chaining into the next fight at low HP', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    world.member(0).hitPoints = 40; // of 100: below the 50% hurt line
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io), { stopWhenHurtBelow: 50 })).toBe('hurt');
+    expect([world.x, world.y]).toEqual([10, 10]); // never took the first step toward the next fight
+  });
+
   it('refuses to start inside a fight', async () => {
     const world = surface();
     world.combat = {} as unknown as World['combat'];

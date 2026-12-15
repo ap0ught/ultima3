@@ -47,7 +47,7 @@ import { getChest } from './actions.ts';
 import { Location, FOOD_MAX } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
 
-export type JourneyResult = 'arrived' | 'unreachable' | 'stopped' | 'dead';
+export type JourneyResult = 'arrived' | 'unreachable' | 'stopped' | 'dead' | 'hurt';
 
 export interface JourneyOptions {
   maxSteps?: number;
@@ -62,6 +62,13 @@ export interface JourneyOptions {
    * Each square is harvested at most once per journey.
    */
   harvestChests?: boolean;
+  /**
+   * Stop 'hurt' before stepping while any living member is under this % of
+   * max HP (batch-measured: fights entered below 50% kill at ~64% per fight
+   * vs ~2% at full, from chained engagements). Off by default; travel legs
+   * in the planner pass 50, grind hunts 70 (break to prepare).
+   */
+  stopWhenHurtBelow?: number;
 }
 
 const keyOf = (x: number, y: number) => `${x},${y}`;
@@ -200,6 +207,13 @@ export async function journeyToGoal(
       continue; // loop top re-checks stop/dead/combat after the opening
     }
     if (effectiveGoal(world.x, world.y)) return 'arrived';
+    if (
+      opts.stopWhenHurtBelow !== undefined &&
+      [0, 1, 2, 3].some(
+        (m) => world.memberAlive(m) && world.member(m).hitPoints * 100 < world.member(m).maxHitPoints * opts.stopWhenHurtBelow!,
+      )
+    )
+      return 'hurt';
     recent.push(keyOf(world.x, world.y));
     if (recent.length > 8) recent.shift();
     const tabu = new Set([...recent.slice(0, -1), ...blocked]);

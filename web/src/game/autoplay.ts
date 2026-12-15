@@ -58,8 +58,9 @@ export interface AutoplayOptions extends JourneyOptions {
   onProgress?: (line: string) => void;
 }
 
-type LegResult = 'ok' | 'stopped' | 'dead' | 'failed';
-const legOf = (r: JourneyResult): LegResult => (r === 'arrived' ? 'ok' : r === 'stopped' ? 'stopped' : r === 'dead' ? 'dead' : 'failed');
+type LegResult = 'ok' | 'stopped' | 'dead' | 'failed' | 'hurt';
+const legOf = (r: JourneyResult): LegResult =>
+  r === 'arrived' ? 'ok' : r === 'hurt' ? 'hurt' : r === 'stopped' ? 'stopped' : r === 'dead' ? 'dead' : 'failed';
 
 const aliveMembers = (world: World) => [0, 1, 2, 3].filter((m) => world.memberAlive(m));
 const everyAliveHas = (world: World, bit: number) => {
@@ -250,9 +251,10 @@ export async function grindUntilReady(
         if (opts.paceMs) await io.pause(opts.paceMs);
       }
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
-      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60 });
+      const hunt = await journeyToGoal(world, io, besideMonster, hooks, { ...opts, maxSteps: 60, stopWhenHurtBelow: 70 });
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
+      if (hunt === 'hurt') break; // below the fight line mid-leg: round ends, prepare mends
       if (hunt === 'arrived') {
         // Beside the monster but not yet fighting: pass a turn so it gets its
         // attack (an instantly-arrived leg otherwise spins without turns passing).
@@ -579,6 +581,7 @@ export interface AutoplayResult {
 export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions = {}): Promise<AutoplayResult> {
   const goals: AutoplayGoalId[] = [];
   const state = newPolicyState(opts);
+  let hurtStreak = 0;
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
@@ -623,16 +626,20 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       if (ground === 'stopped') return { goals, outcome: 'stopped' };
       if (ground === 'dead') return { goals, outcome: 'dead' };
     }
+    // Travel legs stop hurt (alive, resumable) instead of chaining fights at
+    // <50% HP into a wipe; town prepares keep the default (off) so routines
+    // can still walk to the healer.
+    const travelOpts: AutoplayOptions = { ...opts, stopWhenHurtBelow: opts.stopWhenHurtBelow ?? 50 };
     let leg: LegResult;
     switch (goal) {
       case 'kings':
-        leg = await dungeonMarkLeg(world, io, 'dardin', 0x80, hooks, opts);
+        leg = await dungeonMarkLeg(world, io, 'dardin', 0x80, hooks, travelOpts);
         break;
       case 'exotics':
-        leg = await digExotics(world, io, hooks, opts, state);
+        leg = await digExotics(world, io, hooks, travelOpts, state);
         break;
       case 'ambrosia':
-        leg = ambrosiaProceedable(world) ? await ambrosiaLeg(world, io, hooks, opts, state) : 'failed';
+        leg = ambrosiaProceedable(world) ? await ambrosiaLeg(world, io, hooks, travelOpts, state) : 'failed';
         break;
       case 'marks': {
         leg = 'ok';
@@ -642,25 +649,32 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           [0x40, 'snake'],
         ] as const) {
           if (everyAliveHas(world, bit)) continue;
-          leg = await dungeonMarkLeg(world, io, place, bit, hooks, opts);
+          leg = await dungeonMarkLeg(world, io, place, bit, hooks, travelOpts);
           if (leg !== 'ok') break;
         }
         break;
       }
       case 'serpent':
-        leg = await evocareSerpent(world, io, hooks, opts, state);
+        leg = await evocareSerpent(world, io, hooks, travelOpts, state);
         break;
       case 'exodus': {
-        const out = await journeyToPlace(world, io, 'exodus', hooks, opts);
+        const out = await journeyToPlace(world, io, 'exodus', hooks, travelOpts);
         leg = legOf(out.result);
         if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
-          leg = await insertExodusCards(world, io, hooks, opts, state);
+          leg = await insertExodusCards(world, io, hooks, travelOpts, state);
         } else if (leg === 'ok') leg = 'failed';
         break;
       }
       default:
         leg = 'ok';
     }
+    if (leg === 'hurt') {
+      // Stopped hurt mid-leg (travel stop): loop re-prepares (heals) and retries
+      // the same goal, bounded so a party that cannot stay alive fails honestly.
+      if (++hurtStreak > 3) return { goals, outcome: 'failed' };
+      continue;
+    }
+    hurtStreak = 0;
     if (leg === 'stopped') return { goals, outcome: 'stopped' };
     if (leg === 'dead') return { goals, outcome: 'dead' };
     if (leg !== 'ok') return { goals, outcome: 'failed' };

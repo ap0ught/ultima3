@@ -12,6 +12,7 @@ import {
   grindUntilReady,
   partyReady,
   ambrosiaProceedable,
+  goalLine,
   prepareAtTown,
   runAutoplay,
 } from '../src/game/autoplay.ts';
@@ -222,6 +223,18 @@ describe('interaction legs', () => {
     expect(await insertExodusCards(world, io, hooks(world, io), {}, policyState())).toBe('ok');
     expect(world.party.bytes[15]).toBe(1);
     expect(world.lastCard).toBe(0x22);
+  });
+});
+
+describe('goalLine', () => {
+  it('names each goal and its destination for the message area', () => {
+    expect(goalLine('kings')).toBe("Kings: Dardin's Pit");
+    expect(goalLine('exotics')).toBe('Exotics: dig sites');
+    expect(goalLine('ambrosia')).toBe('Ambrosia: the whirlpool');
+    expect(goalLine('marks', 'Fires of Hell')).toBe('Marks: Fires of Hell');
+    expect(goalLine('marks')).toBe('Marks: the deep dungeons');
+    expect(goalLine('serpent')).toBe('Serpent: EVOCARE');
+    expect(goalLine('exodus')).toBe('Exodus: the castle');
   });
 });
 

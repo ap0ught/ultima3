@@ -37,6 +37,7 @@ import { runAutoDungeon } from './autodungeon.ts';
 import { otherCommand, enterShrine } from './interact.ts';
 import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
 import { levelUpDue, PlayerOffset, MarkBit } from './player.ts';
+import { wrapWords } from './updateOffer.ts';
 import { healPlan, quickHeal, spellBooks } from './spells.ts';
 import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
@@ -45,6 +46,26 @@ import { Location } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
 
 export type AutoplayGoalId = 'kings' | 'exotics' | 'ambrosia' | 'marks' | 'serpent' | 'exodus' | 'done';
+
+/** The message-area line naming the current goal (and its destination) as a leg begins. */
+export function goalLine(goal: AutoplayGoalId, place?: string): string {
+  switch (goal) {
+    case 'kings':
+      return "Kings: Dardin's Pit";
+    case 'exotics':
+      return 'Exotics: dig sites';
+    case 'ambrosia':
+      return 'Ambrosia: the whirlpool';
+    case 'marks':
+      return `Marks: ${place ?? 'the deep dungeons'}`;
+    case 'serpent':
+      return 'Serpent: EVOCARE';
+    case 'exodus':
+      return 'Exodus: the castle';
+    default:
+      return 'Autoplay done';
+  }
+}
 export type AutoplayOutcome = 'won' | 'stopped' | 'dead' | 'failed';
 
 export interface AutoplayOptions extends JourneyOptions {
@@ -585,6 +606,7 @@ export interface AutoplayResult {
 export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions = {}): Promise<AutoplayResult> {
   const goals: AutoplayGoalId[] = [];
   const state = newPolicyState(opts);
+  const printGoal = (line: string) => io.print(`\n${wrapWords(line, 16).join('\n')}\n`);
   let hurtStreak = 0;
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
@@ -600,6 +622,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       const leg0 = legOf(out0.result);
       if (leg0 === 'ok' && (out0.entered === 'town' || out0.entered === 'castle')) {
         goals.push('exodus');
+        printGoal(goalLine('exodus'));
         const leg = await insertExodusCards(world, io, hooks, travelOpts0, state);
         if (leg === 'ok') return { goals, outcome: 'won' };
         if (leg === 'hurt') {
@@ -656,6 +679,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // <50% HP into a wipe; town prepares keep the default (off) so routines
     // can still walk to the healer.
     const travelOpts: AutoplayOptions = { ...opts, stopWhenHurtBelow: opts.stopWhenHurtBelow ?? 50 };
+    if (goal !== 'marks') printGoal(goalLine(goal)); // marks prints per dungeon below
     let leg: LegResult;
     switch (goal) {
       case 'kings':
@@ -675,6 +699,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           [MarkBit.Snake, 'snake'],
         ] as const) {
           if (everyAliveHas(world, bit)) continue;
+          printGoal(goalLine('marks', place === 'fires' ? 'Fires of Hell' : 'Snake'));
           leg = await dungeonMarkLeg(world, io, place, bit, hooks, travelOpts);
           if (leg !== 'ok') break;
         }

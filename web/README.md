@@ -297,7 +297,9 @@ src/game/   pure game logic, no DOM (save.ts's storage wrapper excepted: it
                   policy IO. Start/stop is the session flag World.autoJourney, honoured between turns:
                   the Pause menu picks a destination, Game.run drives while it is on, and any manual
                   keypress takes over again (main.ts). Pacing is the session level World.autoSpeed
-                  (Pause-menu Auto speed, cycled in place; slow 400ms to instant, never saved)
+                  (Pause-menu Auto speed, cycled in place; slow 400ms to instant, never saved;
+                  [ ] adjust it live during a run). The milestone planner (autoplay.ts) names
+                  each leg in the message area as it begins
   autodungeon.ts  the dungeon driver: the real runDungeon loop under a policy IO, breadth-first over
                   (x, y, level, heading) in full-map mode — chests looted, marks branded (all members
                   with markAll), ladders climbed out

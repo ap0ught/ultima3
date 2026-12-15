@@ -117,6 +117,20 @@ export const AUTO_PACE_MS: Record<AutoSpeed, number> = { slow: 400, normal: 160,
 export function nextAutoSpeed(speed: AutoSpeed): AutoSpeed {
   return AUTO_SPEEDS[(AUTO_SPEEDS.indexOf(speed) + 1) % AUTO_SPEEDS.length];
 }
+export function prevAutoSpeed(speed: AutoSpeed): AutoSpeed {
+  return AUTO_SPEEDS[(AUTO_SPEEDS.indexOf(speed) + AUTO_SPEEDS.length - 1) % AUTO_SPEEDS.length];
+}
+/**
+ * Live speed keys during a run: ']' faster, '[' slower, without takeover.
+ * Only while a journey is actually running and not in combat (in combat
+ * [ ] are the snap-target shoulders). Returns true when the key was consumed
+ * as a speed adjustment (the caller must not also dispatch it as a command).
+ */
+export function adjustAutoSpeed(world: World, key: string): boolean {
+  if (!world.autoJourneyRunning || world.combat || (key !== '[' && key !== ']')) return false;
+  world.autoSpeed = key === ']' ? nextAutoSpeed(world.autoSpeed) : prevAutoSpeed(world.autoSpeed);
+  return true;
+}
 export function autoSpeedLabel(speed: AutoSpeed): string {
   return speed.charAt(0).toUpperCase() + speed.slice(1);
 }

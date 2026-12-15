@@ -14,7 +14,7 @@ import { loadResources } from './data/resources.ts';
 import { World, RULES, STARVATION_MODES, TIMER_MODES, type Rules, type Starvation, type Timer } from './game/world.ts';
 import { Game } from './game/game.ts';
 import { navBlockers, navFirstStep, navPath, navStepAside, isMovableNpc } from './game/navigate.ts';
-import { takeOverAutoJourney, placeSquare, journeyPlaces } from './game/autojourney.ts';
+import { takeOverAutoJourney, adjustAutoSpeed, placeSquare, journeyPlaces } from './game/autojourney.ts';
 import { localSave, exportGame, parseExport, restoreExported, SAVE_KEY } from './game/save.ts';
 import { registerSW } from 'virtual:pwa-register';
 import type { Transfer } from './game/menu.ts';
@@ -320,6 +320,12 @@ async function start(): Promise<void> {
     // Manual takeover (autojourney.ts takeOverAutoJourney): any keypress
     // while auto-journey is driving stops it at the next turn boundary.
     takeOverAutoJourney(world);
+  };
+  // Live speed keys during a run: [ ] adjust the pace without takeover and
+  // without dispatching as commands (consumed in Keyboard.push).
+  keyboard.onSpeedKey = (key) => {
+    unlockAudio();
+    return adjustAutoSpeed(world, key);
   };
   window.addEventListener('pointerdown', unlockAudio);
   // The apps may start it with no press: the attract sequence has its music from its first moment. A browser tab waits.

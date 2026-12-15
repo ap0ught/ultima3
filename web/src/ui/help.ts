@@ -85,6 +85,8 @@ const KEYBOARD_PAGES: HelpPage[] = [
       '!: heal the party',
       '@: safe chest',
       '$: light the way',
+      '[ ]: journey speed',
+      '  during a journey',
       '',
       'A "Who?" prompt',
       'takes 1-4, or',

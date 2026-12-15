@@ -192,7 +192,7 @@ export class Game {
         const r = await runAutoplay(world, io, this.hooks, { shouldStop: stop, paceMs });
         this.autoJourneyDone(
           r.outcome === 'won'
-            ? 'Auto journey: Exodus has fallen!'
+            ? `Auto journey done (${r.goals.join(' > ')}): Exodus has fallen!`
             : r.outcome === 'stopped'
               ? 'Auto journey stopped.'
               : `Auto journey: ${r.outcome}.`,

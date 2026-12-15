@@ -555,8 +555,9 @@ These apply whatever tile set and sound set are chosen.
   manual play has left the party, any keypress takes over again at once,
   and it is never saved with the game: resuming a save always starts
   manual. Its speed is cycled in the Pause menu (Auto speed: Slow,
-  Normal, Fast or Instant — Pause-only for now, since any keypress is a
-  takeover) and likewise starts at Normal on load. "Full autoplay" in the same picker goes further: it works
+  Normal, Fast or Instant) and likewise starts at Normal on load; during
+  a journey [ and ] change the speed live, and each milestone leg names
+  itself in the message area as it begins. "Full autoplay" in the same picker goes further: it works
   through the milestones — the Marks in their dungeons, the exotics dug
   up, the whirlpool to Ambrosia for the Cards and shrines, the remaining
   Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'

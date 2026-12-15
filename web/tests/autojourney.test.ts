@@ -17,6 +17,8 @@ import {
   AUTO_PACE_MS,
   AUTO_SPEEDS,
   nextAutoSpeed,
+  prevAutoSpeed,
+  adjustAutoSpeed,
   autoSpeedLabel,
 } from '../src/game/autojourney.ts';
 import { Game } from '../src/game/game.ts';
@@ -735,6 +737,23 @@ describe('picker selection and takeover', () => {
     const world = newWorld(5);
     expect(world.autoSpeed).toBe('normal'); // session default: a resumed game starts manual-paced
     expect(AUTO_PACE_MS[world.autoSpeed]).toBe(160); // the pace Game.runAutoJourney reads
+  });
+
+  it('live [ ] keys adjust speed only while running and not in combat', () => {
+    const world = newWorld(5);
+    expect(prevAutoSpeed('slow')).toBe('instant');
+    expect(adjustAutoSpeed(world, ']')).toBe(false); // not running: ordinary keys
+    expect(world.autoSpeed).toBe('normal');
+    world.autoJourneyRunning = true;
+    expect(adjustAutoSpeed(world, ']')).toBe(true);
+    expect(world.autoSpeed).toBe('fast');
+    expect(adjustAutoSpeed(world, '[')).toBe(true);
+    expect(world.autoSpeed).toBe('normal');
+    expect(adjustAutoSpeed(world, '8')).toBe(false); // movement keys still take over elsewhere
+    expect(world.autoSpeed).toBe('normal');
+    world.combat = {} as unknown as World['combat'];
+    expect(adjustAutoSpeed(world, ']')).toBe(false); // in combat [ ] are snap-target shoulders
+    expect(world.autoSpeed).toBe('normal');
   });
 
   it('takeover clears the flag and the callback exactly once, only while running', () => {

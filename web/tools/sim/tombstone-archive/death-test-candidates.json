@@ -6,7 +6,28 @@
   },
   "run": {
     "label": "clean",
-    "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
     "rules": "modern",
     "cheats": [],
     "reserveMode": "off",
@@ -22,7 +43,15 @@
       "areaKey": "map:420",
       "levelBand": "1-4",
       "count": 14,
-      "seeds": [2, 4, 9, 10, 15, 16, 20],
+      "seeds": [
+        2,
+        4,
+        9,
+        10,
+        15,
+        16,
+        20
+      ],
       "exampleTombstone": {
         "seed": 20,
         "slot": 2,
@@ -34,7 +63,9 @@
         "cause": "fireball",
         "killer": "Pirate",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings"],
+        "accomplishments": [
+          "Bore the Mark of Kings"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -54,8 +85,34 @@
         "inventory": {
           "equippedWeapon": 2,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 10,
             "foodHundredths": 32000,
@@ -79,7 +136,12 @@
       "areaKey": "map:420",
       "levelBand": "1-4",
       "count": 10,
-      "seeds": [2, 6, 13, 19],
+      "seeds": [
+        2,
+        6,
+        13,
+        19
+      ],
       "exampleTombstone": {
         "seed": 13,
         "slot": 1,
@@ -91,7 +153,9 @@
         "cause": "Thief hit",
         "killer": "Thief",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings"],
+        "accomplishments": [
+          "Bore the Mark of Kings"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -111,8 +175,34 @@
         "inventory": {
           "equippedWeapon": 7,
           "equippedArmour": 3,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 577,
             "foodHundredths": 16320,
@@ -136,7 +226,9 @@
       "areaKey": "map:420",
       "levelBand": "1-4",
       "count": 4,
-      "seeds": [14],
+      "seeds": [
+        14
+      ],
       "exampleTombstone": {
         "seed": 14,
         "slot": 3,
@@ -148,7 +240,9 @@
         "cause": "Cutpurse hit",
         "killer": "Cutpurse",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings"],
+        "accomplishments": [
+          "Bore the Mark of Kings"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -168,8 +262,34 @@
         "inventory": {
           "equippedWeapon": 1,
           "equippedArmour": 1,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 471,
             "foodHundredths": 37720,
@@ -193,7 +313,9 @@
       "areaKey": "dungeon:418:L1",
       "levelBand": "1-4",
       "count": 4,
-      "seeds": [11],
+      "seeds": [
+        11
+      ],
       "exampleTombstone": {
         "seed": 11,
         "slot": 1,
@@ -225,8 +347,34 @@
         "inventory": {
           "equippedWeapon": 7,
           "equippedArmour": 3,
-          "bagWeapons": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 150,
             "foodHundredths": 56480,
@@ -250,7 +398,9 @@
       "areaKey": "dungeon:418:L0",
       "levelBand": "1-4",
       "count": 4,
-      "seeds": [18],
+      "seeds": [
+        18
+      ],
       "exampleTombstone": {
         "seed": 18,
         "slot": 3,
@@ -262,7 +412,9 @@
         "cause": "Giant hit",
         "killer": "Giant",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings"],
+        "accomplishments": [
+          "Bore the Mark of Kings"
+        ],
         "mapId": 418,
         "place": "Dungeon DardinÕs Pit",
         "areaKey": "dungeon:418:L0",
@@ -282,8 +434,34 @@
         "inventory": {
           "equippedWeapon": 1,
           "equippedArmour": 1,
-          "bagWeapons": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 150,
             "foodHundredths": 56080,
@@ -307,7 +485,9 @@
       "areaKey": "map:407",
       "levelBand": "1-4",
       "count": 4,
-      "seeds": [13],
+      "seeds": [
+        13
+      ],
       "exampleTombstone": {
         "seed": 13,
         "slot": 1,
@@ -319,7 +499,12 @@
         "cause": "Guard hit",
         "killer": "Guard",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings", "Equipped the Exotic Weapon", "Wore the Exotic Armour", "Reached level 2"],
+        "accomplishments": [
+          "Bore the Mark of Kings",
+          "Equipped the Exotic Weapon",
+          "Wore the Exotic Armour",
+          "Reached level 2"
+        ],
         "mapId": 407,
         "place": "Grey",
         "areaKey": "map:407",
@@ -339,8 +524,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 1, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1719,
             "foodHundredths": 38700,
@@ -364,7 +575,9 @@
       "areaKey": "dungeon:418:L1",
       "levelBand": "1-4",
       "count": 4,
-      "seeds": [17],
+      "seeds": [
+        17
+      ],
       "exampleTombstone": {
         "seed": 17,
         "slot": 2,
@@ -376,7 +589,9 @@
         "cause": "Skeleton hit",
         "killer": "Skeleton",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings"],
+        "accomplishments": [
+          "Bore the Mark of Kings"
+        ],
         "mapId": 418,
         "place": "Dungeon DardinÕs Pit",
         "areaKey": "dungeon:418:L1",
@@ -396,8 +611,34 @@
         "inventory": {
           "equippedWeapon": 2,
           "equippedArmour": 2,
-          "bagWeapons": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 150,
             "foodHundredths": 56280,
@@ -421,7 +662,9 @@
       "areaKey": "map:420",
       "levelBand": "1-4",
       "count": 2,
-      "seeds": [9],
+      "seeds": [
+        9
+      ],
       "exampleTombstone": {
         "seed": 9,
         "slot": 2,
@@ -433,7 +676,12 @@
         "cause": "Wyvern hit",
         "killer": "Wyvern",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings", "Equipped the Exotic Weapon", "Wore the Exotic Armour", "Reached level 4"],
+        "accomplishments": [
+          "Bore the Mark of Kings",
+          "Equipped the Exotic Weapon",
+          "Wore the Exotic Armour",
+          "Reached level 4"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -453,8 +701,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 2, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1381,
             "foodHundredths": 2140,
@@ -478,7 +752,9 @@
       "areaKey": "map:420",
       "levelBand": "1-4",
       "count": 1,
-      "seeds": [9],
+      "seeds": [
+        9
+      ],
       "exampleTombstone": {
         "seed": 9,
         "slot": 1,
@@ -490,7 +766,12 @@
         "cause": "Wyvern spell",
         "killer": "Wyvern",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings", "Equipped the Exotic Weapon", "Wore the Exotic Armour", "Reached level 4"],
+        "accomplishments": [
+          "Bore the Mark of Kings",
+          "Equipped the Exotic Weapon",
+          "Wore the Exotic Armour",
+          "Reached level 4"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -510,8 +791,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 2, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1381,
             "foodHundredths": 2170,
@@ -535,7 +842,9 @@
       "areaKey": "map:420",
       "levelBand": "5-9",
       "count": 1,
-      "seeds": [9],
+      "seeds": [
+        9
+      ],
       "exampleTombstone": {
         "seed": 9,
         "slot": 0,
@@ -547,7 +856,12 @@
         "cause": "Wyvern hit",
         "killer": "Wyvern",
         "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": ["Bore the Mark of Kings", "Equipped the Exotic Weapon", "Wore the Exotic Armour", "Reached level 5"],
+        "accomplishments": [
+          "Bore the Mark of Kings",
+          "Equipped the Exotic Weapon",
+          "Wore the Exotic Armour",
+          "Reached level 5"
+        ],
         "mapId": 420,
         "place": "Sosaria",
         "areaKey": "map:420",
@@ -567,8 +881,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 2, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1381,
             "foodHundredths": 2140,
@@ -591,8 +931,16 @@
       "x": 29,
       "y": 18,
       "count": 56,
-      "seeds": [3, 5, 10, 16],
-      "reasons": ["journey:aside", "journey:bump-gave-up"],
+      "seeds": [
+        3,
+        5,
+        10,
+        16
+      ],
+      "reasons": [
+        "journey:aside",
+        "journey:bump-gave-up"
+      ],
       "exampleStall": {
         "reason": "journey:bump-gave-up",
         "goal": "exotics",
@@ -604,8 +952,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 25960,
@@ -630,8 +1004,31 @@
       "x": 1,
       "y": 20,
       "count": 40,
-      "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": null,
@@ -643,8 +1040,34 @@
         "inventory": {
           "equippedWeapon": 1,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 600,
             "foodHundredths": 59760,
@@ -669,8 +1092,31 @@
       "x": 1,
       "y": 8,
       "count": 40,
-      "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": null,
@@ -682,8 +1128,34 @@
         "inventory": {
           "equippedWeapon": 1,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 600,
             "foodHundredths": 59640,
@@ -708,8 +1180,31 @@
       "x": 2,
       "y": 5,
       "count": 40,
-      "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": null,
@@ -721,8 +1216,34 @@
         "inventory": {
           "equippedWeapon": 1,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 600,
             "foodHundredths": 59520,
@@ -747,8 +1268,24 @@
       "x": 55,
       "y": 15,
       "count": 36,
-      "seeds": [1, 2, 3, 5, 7, 8, 9, 13, 14, 15, 16, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        5,
+        7,
+        8,
+        9,
+        13,
+        14,
+        15,
+        16,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "kings",
@@ -760,8 +1297,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 77,
             "foodHundredths": 53240,
@@ -786,8 +1349,24 @@
       "x": 54,
       "y": 8,
       "count": 25,
-      "seeds": [1, 2, 3, 5, 7, 8, 9, 13, 14, 15, 16, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        5,
+        7,
+        8,
+        9,
+        13,
+        14,
+        15,
+        16,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "kings",
@@ -799,8 +1378,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 77,
             "foodHundredths": 53120,
@@ -825,8 +1430,15 @@
       "x": 20,
       "y": 10,
       "count": 22,
-      "seeds": [4, 6, 10, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        6,
+        10,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "kings",
@@ -838,8 +1450,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 57,
             "foodHundredths": 51840,
@@ -864,8 +1502,18 @@
       "x": 46,
       "y": 31,
       "count": 19,
-      "seeds": [1, 3, 4, 5, 6, 8, 10],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -877,8 +1525,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 22420,
@@ -903,8 +1577,20 @@
       "x": 51,
       "y": 21,
       "count": 18,
-      "seeds": [2, 3, 5, 8, 9, 12, 13, 16, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        8,
+        9,
+        12,
+        13,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -916,8 +1602,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 400,
             "foodHundredths": 34540,
@@ -942,8 +1654,21 @@
       "x": 45,
       "y": 30,
       "count": 16,
-      "seeds": [2, 3, 4, 5, 9, 12, 13, 15, 16, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        4,
+        5,
+        9,
+        12,
+        13,
+        15,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -955,8 +1680,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 19580,
@@ -981,8 +1732,24 @@
       "x": 55,
       "y": 7,
       "count": 15,
-      "seeds": [1, 2, 3, 5, 7, 8, 9, 13, 14, 15, 16, 19, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        5,
+        7,
+        8,
+        9,
+        13,
+        14,
+        15,
+        16,
+        19,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "kings",
@@ -994,8 +1761,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 77,
             "foodHundredths": 53360,
@@ -1020,8 +1813,21 @@
       "x": 21,
       "y": 10,
       "count": 14,
-      "seeds": [2, 3, 5, 7, 9, 10, 13, 15, 16, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        9,
+        10,
+        13,
+        15,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1033,8 +1839,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 128,
             "foodHundredths": 39480,
@@ -1059,8 +1891,21 @@
       "x": 23,
       "y": 8,
       "count": 14,
-      "seeds": [2, 3, 5, 7, 9, 10, 13, 15, 16, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        9,
+        10,
+        13,
+        15,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1072,8 +1917,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 128,
             "foodHundredths": 39360,
@@ -1098,8 +1969,20 @@
       "x": 19,
       "y": 10,
       "count": 13,
-      "seeds": [2, 3, 5, 7, 9, 10, 15, 16, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        7,
+        9,
+        10,
+        15,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1111,8 +1994,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 128,
             "foodHundredths": 39600,
@@ -1137,8 +2046,16 @@
       "x": 46,
       "y": 19,
       "count": 12,
-      "seeds": [1, 2, 3, 8, 10],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        2,
+        3,
+        8,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1150,8 +2067,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 21140,
@@ -1176,8 +2119,14 @@
       "x": 45,
       "y": 9,
       "count": 10,
-      "seeds": [3, 7, 10],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        7,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1189,8 +2138,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 142,
             "foodHundredths": 42920,
@@ -1215,8 +2190,14 @@
       "x": 45,
       "y": 10,
       "count": 9,
-      "seeds": [3, 5, 6],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        5,
+        6
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1228,8 +2209,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1814,
             "foodHundredths": 32740,
@@ -1254,8 +2261,13 @@
       "x": 44,
       "y": 19,
       "count": 7,
-      "seeds": [3, 6],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        6
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1267,8 +2279,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1814,
             "foodHundredths": 31460,
@@ -1293,8 +2331,13 @@
       "x": 10,
       "y": 9,
       "count": 6,
-      "seeds": [9, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1306,8 +2349,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 20100,
@@ -1332,8 +2401,14 @@
       "x": 44,
       "y": 55,
       "count": 5,
-      "seeds": [1, 6, 7],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        6,
+        7
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1345,8 +2420,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 18180,
@@ -1371,8 +2472,14 @@
       "x": 34,
       "y": 32,
       "count": 5,
-      "seeds": [2, 5, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        5,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1384,8 +2491,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 257,
             "foodHundredths": 37810,
@@ -1410,8 +2543,13 @@
       "x": 41,
       "y": 5,
       "count": 5,
-      "seeds": [4, 7],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        7
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1423,8 +2561,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 184,
             "foodHundredths": 11560,
@@ -1449,8 +2613,13 @@
       "x": 42,
       "y": 14,
       "count": 5,
-      "seeds": [4, 7],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        7
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1462,8 +2631,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 184,
             "foodHundredths": 11080,
@@ -1488,8 +2683,15 @@
       "x": 45,
       "y": 19,
       "count": 5,
-      "seeds": [5, 7, 9, 10],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        5,
+        7,
+        9,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1501,8 +2703,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 230,
             "foodHundredths": 41080,
@@ -1527,8 +2755,14 @@
       "x": 1,
       "y": 20,
       "count": 4,
-      "seeds": [1, 7, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        7,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1540,8 +2774,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 120,
             "foodHundredths": 6980,
@@ -1566,8 +2826,13 @@
       "x": 56,
       "y": 33,
       "count": 4,
-      "seeds": [2, 5],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        5
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1579,8 +2844,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 20750,
@@ -1605,8 +2896,15 @@
       "x": 45,
       "y": 32,
       "count": 4,
-      "seeds": [2, 5, 7, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        5,
+        7,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1618,8 +2916,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 189,
             "foodHundredths": 49480,
@@ -1644,8 +2968,15 @@
       "x": 33,
       "y": 3,
       "count": 4,
-      "seeds": [2, 3, 5, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1657,8 +2988,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 9200,
@@ -1683,8 +3040,15 @@
       "x": 19,
       "y": 44,
       "count": 4,
-      "seeds": [2, 3, 5, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3,
+        5,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1696,8 +3060,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 3],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 6530,
@@ -1722,8 +3112,13 @@
       "x": 42,
       "y": 9,
       "count": 4,
-      "seeds": [3, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1735,8 +3130,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1755,
             "foodHundredths": 31980,
@@ -1761,8 +3182,14 @@
       "x": 33,
       "y": 16,
       "count": 4,
-      "seeds": [4, 9, 19],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        9,
+        19
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1774,8 +3201,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 45,
             "foodHundredths": 32760,
@@ -1800,8 +3253,13 @@
       "x": 33,
       "y": 51,
       "count": 3,
-      "seeds": [3, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1813,8 +3271,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 864,
             "foodHundredths": 38340,
@@ -1839,8 +3323,13 @@
       "x": 31,
       "y": 18,
       "count": 3,
-      "seeds": [5, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        5,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -1852,8 +3341,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1443,
             "foodHundredths": 35640,
@@ -1878,8 +3393,14 @@
       "x": 50,
       "y": 33,
       "count": 3,
-      "seeds": [2, 5, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        5,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1891,8 +3412,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 20660,
@@ -1917,8 +3464,13 @@
       "x": 44,
       "y": 43,
       "count": 3,
-      "seeds": [1, 6],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        6
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1930,8 +3482,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 16900,
@@ -1956,8 +3534,13 @@
       "x": 41,
       "y": 16,
       "count": 3,
-      "seeds": [2, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -1969,8 +3552,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 237,
             "foodHundredths": 25260,
@@ -1995,8 +3604,13 @@
       "x": 41,
       "y": 22,
       "count": 3,
-      "seeds": [2, 3],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2008,8 +3622,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 186,
             "foodHundredths": 17140,
@@ -2034,8 +3674,13 @@
       "x": 45,
       "y": 28,
       "count": 3,
-      "seeds": [2, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2047,8 +3692,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 309,
             "foodHundredths": 38220,
@@ -2073,8 +3744,14 @@
       "x": 56,
       "y": 33,
       "count": 3,
-      "seeds": [3, 9, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        9,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2086,8 +3763,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 27760,
@@ -2112,8 +3815,13 @@
       "x": 41,
       "y": 11,
       "count": 3,
-      "seeds": [3, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2125,8 +3833,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 2139,
             "foodHundredths": 23660,
@@ -2151,8 +3885,13 @@
       "x": 44,
       "y": 12,
       "count": 3,
-      "seeds": [8, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        8,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2164,8 +3903,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 35,
             "foodHundredths": 13580,
@@ -2190,8 +3955,14 @@
       "x": 39,
       "y": 8,
       "count": 3,
-      "seeds": [9, 10, 14],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        10,
+        14
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2203,8 +3974,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1438,
             "foodHundredths": 26920,
@@ -2229,8 +4026,13 @@
       "x": 40,
       "y": 16,
       "count": 3,
-      "seeds": [10, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        10,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2242,8 +4044,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 394,
             "foodHundredths": 16560,
@@ -2268,8 +4096,13 @@
       "x": 35,
       "y": 15,
       "count": 3,
-      "seeds": [10, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        10,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2281,8 +4114,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 1, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 718,
             "foodHundredths": 20140,
@@ -2307,8 +4166,13 @@
       "x": 29,
       "y": 14,
       "count": 2,
-      "seeds": [2, 3],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2320,8 +4184,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 16730,
@@ -2346,8 +4236,13 @@
       "x": 32,
       "y": 50,
       "count": 2,
-      "seeds": [3, 13],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        13
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2359,8 +4254,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 864,
             "foodHundredths": 38460,
@@ -2385,8 +4306,13 @@
       "x": 18,
       "y": 10,
       "count": 2,
-      "seeds": [4, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "kings",
@@ -2398,8 +4324,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 57,
             "foodHundredths": 51960,
@@ -2424,8 +4376,13 @@
       "x": 34,
       "y": 30,
       "count": 2,
-      "seeds": [2, 3],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        3
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2437,8 +4394,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1445,
             "foodHundredths": 260,
@@ -2463,8 +4446,13 @@
       "x": 38,
       "y": 15,
       "count": 2,
-      "seeds": [1, 3],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        1,
+        3
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2476,8 +4464,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 202,
             "foodHundredths": 9060,
@@ -2502,8 +4516,13 @@
       "x": 41,
       "y": 4,
       "count": 2,
-      "seeds": [2, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        2,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2515,8 +4534,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 237,
             "foodHundredths": 23980,
@@ -2541,8 +4586,13 @@
       "x": 44,
       "y": 28,
       "count": 2,
-      "seeds": [3, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2554,8 +4604,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 125,
             "foodHundredths": 15280,
@@ -2580,8 +4656,13 @@
       "x": 42,
       "y": 16,
       "count": 2,
-      "seeds": [3, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        3,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2593,8 +4674,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 1094,
             "foodHundredths": 19880,
@@ -2619,8 +4726,13 @@
       "x": 29,
       "y": 9,
       "count": 2,
-      "seeds": [4, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2632,8 +4744,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 87,
             "foodHundredths": 25600,
@@ -2658,8 +4796,13 @@
       "x": 38,
       "y": 12,
       "count": 2,
-      "seeds": [4, 15],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        4,
+        15
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2671,8 +4814,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 184,
             "foodHundredths": 14120,
@@ -2697,8 +4866,13 @@
       "x": 41,
       "y": 17,
       "count": 2,
-      "seeds": [6, 9],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        6,
+        9
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2710,8 +4884,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 248,
             "foodHundredths": 45320,
@@ -2736,8 +4936,13 @@
       "x": 41,
       "y": 6,
       "count": 2,
-      "seeds": [6, 8],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        6,
+        8
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2749,8 +4954,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 305,
             "foodHundredths": 41400,
@@ -2775,8 +5006,13 @@
       "x": 49,
       "y": 29,
       "count": 2,
-      "seeds": [7, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        7,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2788,8 +5024,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 219,
             "foodHundredths": 28480,
@@ -2814,8 +5076,13 @@
       "x": 30,
       "y": 10,
       "count": 2,
-      "seeds": [9, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2827,8 +5094,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 557,
             "foodHundredths": 28040,
@@ -2853,8 +5146,13 @@
       "x": 41,
       "y": 8,
       "count": 2,
-      "seeds": [9, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2866,8 +5164,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 108,
             "foodHundredths": 31960,
@@ -2892,8 +5216,13 @@
       "x": 8,
       "y": 4,
       "count": 2,
-      "seeds": [9, 16],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        16
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2905,8 +5234,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 155,
             "foodHundredths": 17680,
@@ -2931,8 +5286,13 @@
       "x": 8,
       "y": 11,
       "count": 2,
-      "seeds": [9, 12],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -2944,8 +5304,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 0,
             "foodHundredths": 21380,
@@ -2970,8 +5356,13 @@
       "x": 42,
       "y": 29,
       "count": 2,
-      "seeds": [9, 13],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        9,
+        13
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
@@ -2983,8 +5374,34 @@
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
-          "bagWeapons": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 98,
             "foodHundredths": 35650,
@@ -3009,8 +5426,13 @@
       "x": 39,
       "y": 14,
       "count": 2,
-      "seeds": [10, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        10,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -3022,8 +5444,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 261,
             "foodHundredths": 26840,
@@ -3048,8 +5496,13 @@
       "x": 40,
       "y": 4,
       "count": 2,
-      "seeds": [10, 20],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        10,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -3061,8 +5514,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 394,
             "foodHundredths": 15280,
@@ -3087,8 +5566,13 @@
       "x": 38,
       "y": 17,
       "count": 2,
-      "seeds": [10, 14],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        10,
+        14
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -3100,8 +5584,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 549,
             "foodHundredths": 27460,
@@ -3126,8 +5636,13 @@
       "x": 34,
       "y": 21,
       "count": 2,
-      "seeds": [13, 19],
-      "reasons": ["journey:aside"],
+      "seeds": [
+        13,
+        19
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "exotics",
@@ -3139,8 +5654,34 @@
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
-          "bagWeapons": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-          "bagArmour": [0, 0, 0, 0, 0, 0, 0, 0],
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "supplies": {
             "gold": 200,
             "foodHundredths": 42680,

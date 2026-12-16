@@ -15,6 +15,8 @@ import {
   goalLine,
   prepareAtTown,
   runAutoplay,
+  resurrectionReserve,
+  farmResurrectionReserve,
 } from '../src/game/autoplay.ts';
 import { townRoutine } from '../src/game/autojourney.ts';
 import { MapValue } from '../src/game/tiles.ts';
@@ -34,6 +36,28 @@ const policyState = () => ({ word: '', dirKey: '', cardLetter: '', memberOverrid
  * hunting across it teleports — measured landing at (8,20), outside every
  * patrol bound, through no wandering of its own.
  */
+/** Batch-runner style fallback IO: prompts never run dry mid-fight. */
+class FallbackIO extends FakeIO {
+  override async waitKey(): Promise<string> {
+    return this.macro.shift() ?? this.keys.shift() ?? ' ';
+  }
+  override async waitKeyOrTimeout(): Promise<string | null> {
+    return this.macro.shift() ?? this.keys.shift() ?? null;
+  }
+  override async inputText(_m?: number, n?: boolean, words?: string[]): Promise<string> {
+    return n ? '0' : (words?.[0] ?? '');
+  }
+  override async chooseOption(opts: { key: string; disabled?: boolean }[]): Promise<string> {
+    return opts.find((o) => o.key === 'Y')?.key ?? opts.find((o) => !o.disabled)?.key ?? '';
+  }
+  override async chooseDirection(): Promise<string | null> {
+    return '8';
+  }
+  override async aimSnap(): Promise<string> {
+    return 'cast';
+  }
+}
+
 function silenceMoongates(world: World): () => void {
   const mx = world.resources.misc.moonX.slice();
   const my = world.resources.misc.moonY.slice();
@@ -509,6 +533,101 @@ describe('grind patrol radius', () => {
       if (!at || at[3] !== '420') continue;
       const d = Math.abs(Number(at[1]) - 46) + Math.abs(Number(at[2]) - 19);
       expect(Math.min(d, 128 - d)).toBeLessThanOrEqual(16);
+    }
+  }, 180000);
+});
+
+describe('resurrection reserve + gold farm', () => {
+  /** Grass field by the LCB portal, one member down, nobody who can cast. */
+  function farmScene(seed = 11): { world: World; io: FakeIO } {
+    const world = newWorld(seed);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town;
+    world.current.tiles[18 * world.current.size + 45] = MapValue.Castle;
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[23] = 'F'.charCodeAt(0); // all fighters: no field resurrection path
+      p.bytes[28] = 0;
+      p.bytes[29] = 100;
+      p.hitPoints = 100;
+      p.mana = 0;
+    }
+    world.member(1).status = 'D';
+    world.member(1).hitPoints = 0;
+    world.party.gold = 100;
+    world.party.food = 500;
+    return { world, io: new FallbackIO(world.resources) };
+  }
+
+  it('reserve targets: ashes 900, dead 500, contingency 500 after a death, else 0', () => {
+    const { world } = farmScene();
+    expect(resurrectionReserve(world, false)).toBe(500); // dead, no caster
+    world.member(1).status = 'A';
+    expect(resurrectionReserve(world, false)).toBe(900); // ashes, no Anju caster
+    world.member(1).status = 'G';
+    world.member(1).hitPoints = 100;
+    expect(resurrectionReserve(world, false)).toBe(0); // nobody down, nobody died yet
+    expect(resurrectionReserve(world, true)).toBe(500); // contingency after a death this run
+    // A funded cleric makes the dead field-resurrectable: no gold reserve.
+    world.member(1).status = 'D';
+    world.member(1).hitPoints = 0;
+    world.member(2).bytes[23] = 'C'.charCodeAt(0);
+    world.member(2).mana = 99;
+    expect(resurrectionReserve(world, false)).toBe(0);
+  });
+
+  it('farms chests to the reserve before the leg, then proceeds', async () => {
+    const { world, io } = farmScene();
+    // A ring of loot chests inside the patrol diamond around the portal.
+    for (let i = 0; i < 16; i++) {
+      const x = 42 + (i % 8);
+      const y = 16 + Math.floor(i / 8) * 6;
+      world.current.tiles[y * world.current.size + x] = MapValue.Chest;
+    }
+    const restoreGates = silenceMoongates(world);
+    try {
+      const result = await runAutoplay(world, io, hooks(world, io), {
+        shouldStop: () => io.output.includes('Gold farm') && world.party.gold >= 500,
+      });
+      expect(result.outcome).toBe('stopped');
+      expect(io.output).toContain('Gold farm');
+      expect(world.party.gold).toBeGreaterThanOrEqual(500);
+    } finally {
+      restoreGates();
+    }
+  }, 180000);
+
+  it('does not farm when the purse already covers the reserve', async () => {
+    const { world, io } = farmScene();
+    world.party.gold = 9999; // covers resurrect + guild + upgrades and still clears the reserve
+    const restoreGates = silenceMoongates(world);
+    try {
+      const result = await runAutoplay(world, io, hooks(world, io), {
+        shouldStop: () => io.output.includes('Kings:'),
+      });
+      expect(result.outcome).toBe('stopped');
+      expect(io.output).not.toContain('Gold farm');
+    } finally {
+      restoreGates();
+    }
+  }, 180000);
+
+  it('bounds out honestly when there is nothing to farm, without hanging', async () => {
+    const { world, io } = farmScene();
+    const restoreGates = silenceMoongates(world);
+    try {
+      const farmed = await farmResurrectionReserve(world, io, hooks(world, io), {}, 500);
+      // Bounds out (or the hunt wipes the party first): either way it returns
+      // honestly without the reserve met instead of farming forever. (Loot
+      // earned en route may incidentally reach 500 on the way to a wipe.)
+      expect(farmed).not.toBe('ok');
+    } finally {
+      restoreGates();
     }
   }, 180000);
 });

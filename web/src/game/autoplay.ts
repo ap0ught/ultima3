@@ -39,6 +39,7 @@ import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
 import { levelUpDue, PlayerOffset, MarkBit } from './player.ts';
 import { wrapWords } from './updateOffer.ts';
 import { healPlan, quickHeal, spellBooks } from './spells.ts';
+import { fieldResurrectCaster } from './autocombat.ts';
 import { MapId } from '../data/resources.ts';
 import { enter } from './commands.ts';
 import { navPath, terrainOpen } from './navigate.ts';
@@ -392,8 +393,15 @@ export async function grindUntilReady(
           : 'unreachable';
         if (chest === 'stopped') return 'stopped';
         if (chest === 'dead') return 'dead';
-        if (chest === 'arrived') idleLegs = 0;
-        else {
+        if (chest === 'arrived') {
+          idleLegs = 0;
+          // Pass a turn (as hunt-arrived does): a chest journey that arrives
+          // on its own tile without consuming it (harvest unsound below 60%)
+          // would otherwise spin legs forever passing no turns at all.
+          await endTurn(world, io, hooks);
+          if (world.resurrecting) return 'dead';
+          if (opts.paceMs) await io.pause(opts.paceMs);
+        } else {
           if (++idleLegs > 3) break;
           for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
         }
@@ -414,6 +422,43 @@ export async function grindUntilReady(
     xpAtRoundStart = xpNow;
   }
   return ready(world) ? 'ok' : 'failed';
+}
+
+/**
+ * Gold the party should hold against a resurrection (healer prices: 500gp
+ * resurrect, 900gp recall — shops.ts). Spell first, gold second: a member
+ * the battlefield path can already raise (funded cleric-book caster, WIS
+ * for Anju) costs mana, not gold, and the town healer in prepare already
+ * spends when affordable — so the reserve only counts members neither path
+ * can reach right now, plus a standing 500gp contingency once anyone has
+ * died this run (measured death spiral: upgrades+food drained the starter
+ * purse to 38gp, then a bad hunt's deaths were unaffordable to mend).
+ */
+export function resurrectionReserve(world: World, diedThisRun: boolean): number {
+  const inParty = (m: number) => world.party.memberSlot(m) >= 0;
+  const ashesUnfieldable =
+    [0, 1, 2, 3].some((m) => inParty(m) && world.member(m).status === 'A') && fieldResurrectCaster(world, 31) === null;
+  if (ashesUnfieldable) return 900;
+  const deadUnfieldable =
+    [0, 1, 2, 3].some((m) => inParty(m) && world.member(m).status === 'D') && fieldResurrectCaster(world, 29) === null;
+  if (deadUnfieldable) return 500;
+  return diedThisRun ? 500 : 0;
+}
+
+/**
+ * Top the purse up to `reserve` before a leg: bounded grind rounds (sell
+ * spares happen in its prepares, chest-seek + Orc hunts inside its rounds),
+ * stopping the moment the reserve is met. Bounds exhausted returns
+ * 'failed' — the caller proceeds with the leg anyway and says so.
+ */
+export async function farmResurrectionReserve(
+  world: World,
+  io: GameIO,
+  hooks: TurnHooks,
+  opts: AutoplayOptions,
+  reserve: number,
+): Promise<LegResult> {
+  return grindUntilReady(world, io, hooks, opts, (w) => w.party.gold >= reserve);
 }
 
 /** One dungeon mark leg: travel there, drive it branding every living member, climb out to the surface. */
@@ -916,10 +961,13 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   const state = newPolicyState(opts);
   const printGoal = (line: string) => io.print(`\n${wrapWords(line, 16).join('\n')}\n`);
   let hurtStreak = 0;
+  let diedThisRun = false;
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
+    if ([0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')))
+      diedThisRun = true;
     // Exodus entry-first: from the serpent pocket no town is reachable
     // (enclosed bay), but the castle door is next door — preparing first
     // would sail the party around the bay and strand the attempt. Try the
@@ -958,6 +1006,18 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };
     if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') return { goals, outcome: 'failed' };
+    // Resurrection reserve (spell first, gold second — see resurrectionReserve):
+    // prepare already resurrects when affordable; farm only tops the purse
+    // back up when a death is unfieldable/unaffordable or contingency applies.
+    const reserve = resurrectionReserve(world, diedThisRun);
+    if (reserve > 0 && world.party.gold < reserve) {
+      printGoal(`Gold farm: resurrection reserve ${reserve}gp`);
+      const farmed = await farmResurrectionReserve(world, io, hooks, opts, reserve);
+      if (farmed === 'stopped') return { goals, outcome: 'stopped' };
+      if (farmed === 'dead') return { goals, outcome: 'dead' };
+      if (opts.onProgress)
+        opts.onProgress(`gold farm: ${farmed === 'ok' ? 'reserve met' : 'bounds exhausted'} at ${world.party.gold}gp (reserve ${reserve})`);
+    }
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };
     goals.push(goal);

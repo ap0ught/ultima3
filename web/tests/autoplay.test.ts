@@ -320,6 +320,127 @@ describe('interaction legs', () => {
     expect(world.member(0).marks & 0x0f).toBe(0x0f); // all four cards searched for
   }, 180000);
 
+  /** Synthetic Ambrosia: arrival island + 4 shrine islands in one sea, one pirate. */
+  function ambrosiaScene(ringRects: [number, number, number, number][]) {
+    const world = newWorld(5);
+    world.enterMap(MapId.Ambrosia);
+    world.party.location = Location.Ambrosia;
+    world.current.tiles.fill(MapValue.Water);
+    const island = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) world.current.tiles[y * world.current.size + x] = MapValue.Grass;
+    };
+    island(29, 35, 51, 57);
+    island(4, 8, 4, 8);
+    island(53, 57, 25, 29);
+    island(2, 6, 34, 38);
+    island(43, 47, 50, 54);
+    for (const [x, y] of [
+      [6, 6],
+      [55, 27],
+      [4, 36],
+      [45, 52],
+    ] as const)
+      world.current.tiles[y * world.current.size + x] = MapValue.Shrine;
+    world.current.tiles[60 * world.current.size + 32] = MapValue.Whirlpool;
+    const ring = (tiles: Uint8Array, [x0, x1, y0, y1]: [number, number, number, number]) => {
+      for (let x = x0; x <= x1; x++) {
+        tiles[y0 * 64 + x] = MapValue.Mountains;
+        tiles[y1 * 64 + x] = MapValue.Mountains;
+      }
+      for (let y = y0; y <= y1; y++) {
+        tiles[y * 64 + x0] = MapValue.Mountains;
+        tiles[y * 64 + x1] = MapValue.Mountains;
+      }
+    };
+    for (const r of ringRects) ring(world.current.tiles, r);
+    world.monsters.bytes.fill(0);
+    world.monsters.setType(0, MapValue.Pirate);
+    world.monsters.setTileUnder(0, MapValue.Water);
+    world.monsters.setPosition(0, 40, 54);
+    world.monsters.setHp(0, 0xc0);
+    world.current.tiles[54 * world.current.size + 40] = MapValue.Pirate;
+    world.windEnabled = false;
+    world.x = 32;
+    world.y = 54;
+    strong(world);
+    world.party.gold = 5000;
+    world.party.food = 1000;
+    const io = new FallbackIO(world.resources);
+    const h = hooks(world, io);
+    const savedTiles = world.current.tiles.slice();
+    const savedMons = world.monsters.bytes.slice();
+    h.goWhirlpool = async () => {
+      if (world.party.location === Location.Ambrosia) {
+        world.returnToSurface();
+        world.party.location = Location.Sosaria;
+        world.party.shape = 0x16;
+      } else {
+        world.party.surfaceX = world.x;
+        world.party.surfaceY = world.y;
+        world.enterMap(MapId.Ambrosia);
+        world.current.tiles.set(savedTiles.subarray(0, world.current.tiles.length));
+        world.monsters.bytes.set(savedMons);
+        world.party.shape = 0x7e;
+        world.x = 32;
+        world.y = 54;
+        world.party.location = Location.Ambrosia;
+      }
+    };
+    return { world, io, h, savedTiles, ring };
+  }
+
+  it('ambrosiaLeg: a banked card makes a later failed entry return ok (party home), zero-progress returns failed', async () => {
+    const { world, io, h, savedTiles, ring } = ambrosiaScene([]);
+    const state = policyState();
+    state.shrineBudget = 1800;
+    // Entry 1: normal tour leg banks the NW card and sails home.
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    expect(world.member(0).marks & 0x0f).not.toBe(0);
+    expect(world.party.location).toBe(Location.Sosaria);
+    // Sabotage the remaining shrine islands (mountain rings): entry 2 cannot reach any.
+    for (const r of [
+      [53, 57, 25, 29],
+      [2, 6, 34, 38],
+      [43, 47, 50, 54],
+    ] as [number, number, number, number][])
+      ring(savedTiles, r);
+    world.monsters.bytes.fill(0); // snapshot restore on entry re-seeds the pirate; tiles stay ringed
+    const leg2 = await ambrosiaLeg(world, io, h, {}, state);
+    expect(leg2).toBe('ok'); // progress banked: planner loops the goal instead of aborting
+    expect(world.party.location).toBe(Location.Sosaria);
+    expect([0, 1, 2, 3].every((m) => world.memberAlive(m))).toBe(true);
+  }, 180000);
+
+  it('ambrosiaLeg: zero-progress entry (every shrine sealed) still returns failed, party home', async () => {
+    const { world, io, h } = ambrosiaScene([
+      [4, 8, 4, 8],
+      [53, 57, 25, 29],
+      [2, 6, 34, 38],
+      [43, 47, 50, 54],
+    ]);
+    const state = policyState();
+    state.shrineBudget = 1800;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('failed');
+    expect(world.party.location).toBe(Location.Sosaria); // bailed home alive, honestly reported
+    expect(world.member(0).marks & 0x0f).toBe(0);
+  }, 180000);
+
+  it('digAtSite re-prepares (grocer) before travelling on an empty larder', async () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB portal for the prepare
+    world.monsters.bytes.fill(0);
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    world.party.gold = 9999;
+    world.party.food = 0;
+    const io = new FakeIO(world.resources);
+    expect(await digAtSite(world, io, hooks(world, io), {}, policyState(), { x: 0x21, y: 0x03 })).toBe('ok');
+    expect(world.party.food).toBeGreaterThan(0); // grocer topped up before the walk
+    expect(world.party.gear(true, 15)).toBeGreaterThanOrEqual(1); // and the dig still happened
+  }, 180000);
+
   it('INSERTs the four cards in order and destroys Exodus', async () => {
     const world = newWorld(5);
     world.enterMap(MapId.ExodusCastle);

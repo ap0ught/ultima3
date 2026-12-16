@@ -573,6 +573,17 @@ export async function digAtSite(
 ): Promise<LegResult> {
   const out = legOf(await walkOutOfTown(world, io, hooks, opts));
   if (out !== 'ok') return out;
+  // Never walk to a dig site on an empty larder: long travel (capture
+  // waits, sea crossings) eats the pooled food en route, and starvation
+  // damage is a death cause of its own — re-prepare (grocer) first when
+  // empty, so the leg either proceeds fed or reports honestly (measured:
+  // NOHURT diagnostic seed 1 starved at food 0 mid-travel to the digs).
+  if (world.party.food <= 0) {
+    const prepared = await prepareAtTown(world, io, hooks, opts);
+    if (prepared !== 'ok') return prepared;
+    const out2 = legOf(await walkOutOfTown(world, io, hooks, opts));
+    if (out2 !== 'ok') return out2;
+  }
   let r = await journeyTo(world, io, site, hooks, opts);
   if (r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
   const leg = legOf(r);
@@ -748,7 +759,14 @@ export async function ambrosiaLeg(
     const healed = await fieldHeal();
     if (healed === 'dead') return 'dead';
     const r = await sailWhirlpool(world, io, hooks, { ...legOpts, stopWhenHurtBelow: 0 });
-    return legOf(r) === 'dead' ? 'dead' : fallback;
+    if (legOf(r) === 'dead') return 'dead';
+    // Partial progress counts: a card banked on an earlier entry means the
+    // planner's re-derived ambrosia goal loops instead of aborting the run
+    // on one entry's failed shrine attempt (measured: NOHURT diagnostic
+    // seeds 2-5 stalled at (2,62) with Love banked). Zero cards held still
+    // reports the failure honestly.
+    if (world.party.location !== Location.Ambrosia && cardsHeld(world) !== 0) return 'ok';
+    return fallback;
   };
   const bitOf = (x: number) => 1 << (x & 3);
   const heldByAlive = (bit: number) => aliveMembers(world).some((m) => (world.member(m).marks & bit) !== 0);

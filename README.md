@@ -547,6 +547,14 @@ These apply whatever tile set and sound set are chosen.
   reached and the Exotic again when one can. With Balanced XP off (the
   Classic preset), kills and the one-shot Repel spells may be left to a
   lagging member, and a training caster opens a fight with an area spell.
+  Auto-combat fights pace themselves at the journey speed ([ ] keys work
+  there too) with a readable round log (`R3 Tatiana (T):` before each
+  member's turn, the turn's own hits and spells following), and a member
+  the fight killed is raised on the battlefield by a living cleric right
+  after it — Surmandum, then Anju Sermani from ashes, once each — before
+  anyone walks on. Full autoplay also keeps a resurrection reserve in the
+  purse (500gp, 900gp with ashes it cannot field-raise), farming gold to
+  top it up before a leg when a death left it short.
 - Auto journey, off by default (Pause): the picker offers Off, "Full
   autoplay", "Town routine here" (in a town) and every place to travel
   to, and the party walks/sails there by itself (fighting with auto

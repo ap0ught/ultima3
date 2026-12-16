@@ -150,6 +150,9 @@ export interface CombatState {
   missFlash?: boolean;
   /** Whether this fight's tip has been given (snap.ts combatTip: one a fight). */
   tipGiven?: boolean;
+  /** Auto-combat round counter (1-based once fighting starts) and its readable trace lines. */
+  round: number;
+  trace: string[];
 }
 
 /**

@@ -128,7 +128,11 @@ contains except the pooled gold, food and gear.
   breadth-first line-up step to a lining square, Fulgar aboard ship, the
   sea stand-off against swimmers, spare-bow switching from the pooled
   bag, and — only with Balanced XP off — the lagging-member kill
-  reservation, training-caster area spells and Repel deferral. The
+  reservation, training-caster area spells and Repel deferral. Rounds
+  pause at the journey speed in watch mode (never after the last round)
+  with an `R<n> Name (Class):` log prefix per member turn, and a member
+  killed in the fight is field-resurrected right after it (Surmandum,
+  then Anju Sermani once each) when a living cleric can pay. The
   planner queues the keys a player would press (`GameIO.queueKeys`) and
   the ordinary prompts read them; `tests/fightFuzz.test.ts` plays a
   seeded matrix of whole fights headlessly in a trial copy and asserts

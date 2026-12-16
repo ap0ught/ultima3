@@ -28,6 +28,7 @@ import { limitShips } from './pirates.ts';
 import { checkAllDead } from './death.ts';
 import { VIEW_SIZE } from './viewport.ts';
 import { autoCombatKeys, fieldResurrectAfterCombat } from './autocombat.ts';
+import { AUTO_PACE_MS } from './autojourney.ts';
 import { wrapWords } from './updateOffer.ts';
 import { combatTip, noteSnapTarget, SNAP_KEY, SNAP_KEYS, snapTarget, stepSnapTarget } from './snap.ts';
 
@@ -140,6 +141,8 @@ export function loadArena(world: World, id: number): CombatState {
     markedFor: 0,
     markedFrozenAt: 0,
     idleMs: 0,
+    round: 0,
+    trace: [],
   };
 }
 
@@ -407,6 +410,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
       // round loop spins forever against corpses (batch seed 6).
       if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
       // A new round: everyone ages, then each member acts.
+      c.round++;
       await ageChars(world, io);
       io.updateStats();
       for (let member = 0; member < world.party.size; member++) {
@@ -414,6 +418,14 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         if (world.resurrecting) return;
         placeRevived(world, io);
         io.highlightMember(member, true);
+        if (world.autoCombat && world.memberAlive(member)) {
+          // Readable auto-combat log: round + actor header before the turn's
+          // own outcome prints (hits/spells already narrate themselves).
+          const who = world.member(member);
+          const line = `R${c.round} ${who.name.trim() || `Member ${member + 1}`} (${who.classLetter}):`;
+          c.trace.push(line);
+          io.print(`\n${line}\n`);
+        }
         if (world.memberAlive(member)) await memberTurn(world, io, member);
         // Inside Exodus' castle, time cannot be negated.
         if (world.inExodusCastle()) world.timeNegate = 0;
@@ -428,9 +440,20 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         }
       }
 
+      // Watch-mode pacing: pause between rounds at the journey speed (instant
+      // = no pause; manual combat unchanged; batch/trial IOs are no-ops here).
+      // Never after the final round: reaching here means the fight continues
+      // (victory/all-dead/resurrecting all returned above or in monster turns).
+      const roundPause = async () => {
+        if (!world.autoCombat || world.autoSpeed === 'instant') return;
+        if (!c.monsters.some((m) => m.hp > 0) || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
+        await io.pause(AUTO_PACE_MS[world.autoSpeed]);
+      };
+
       // Time stopped: monsters lose their turn.
       if (world.timeNegate > 0) {
         world.timeNegate--;
+        await roundPause();
         continue;
       }
       for (let i = 0; i < 8; i++) {
@@ -438,6 +461,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         if (c.monsters[i].hp === 0) continue;
         await monsterTurn(world, io, i);
       }
+      await roundPause();
     }
   } finally {
     io.queueKeys([]);

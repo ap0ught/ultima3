@@ -317,6 +317,59 @@ describe('battlefield resurrection (post-combat, auto-combat only)', () => {
   });
 });
 
+describe('auto-combat round pause + readable log', () => {
+  /** A winnable seeded orc fight with a pause spy on the IO. */
+  async function scriptedFight(autoSpeed: 'normal' | 'instant', autoCombat: boolean) {
+    const world = newWorld(42);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 32;
+    world.y = 32;
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.hitPoints = 400;
+      p.bytes[48] = 2;
+      p.mana = 0;
+    }
+    world.autoCombat = autoCombat;
+    world.autoSpeed = autoSpeed;
+    class SpyIO extends FakeIO {
+      pauses: number[] = [];
+      override async pause(ms?: number): Promise<void> {
+        this.pauses.push(ms ?? 0);
+      }
+    }
+    const io = new SpyIO(world.resources);
+    if (!autoCombat) io.keyProvider = () => ' ';
+    await combat(world, io, MapValue.Orc >> 1, 0);
+    return { world, io };
+  }
+
+  it('prints round + actor lines and pauses between rounds (not after the last)', async () => {
+    const { io } = await scriptedFight('normal', true);
+    const rounds = [...io.output.matchAll(/^R(\d+) /gm)].map((m) => Number(m[1]));
+    expect(rounds.length).toBeGreaterThan(0);
+    expect(Math.max(...rounds)).toBeGreaterThan(1);
+    expect(io.output).toMatch(/R1 \S+ \([A-Z]\):/);
+    // One pause per round boundary: rounds-1 pauses, each at normal pace.
+    const paced = io.pauses.filter((ms) => ms === 160); // NORMAL pace; combat also pauses 60/140ms internally
+    expect(paced.length).toBe(Math.max(...rounds) - 1);
+    expect(paced.every((ms) => ms === 160)).toBe(true);
+  });
+
+  it('instant speed pauses zero times', async () => {
+    const { io } = await scriptedFight('instant', true);
+    expect(io.pauses.filter((ms) => ms === 160)).toEqual([]);
+    expect(io.output).toMatch(/R1 \S+ \([A-Z]\):/); // log still readable
+  });
+
+  it('manual combat gets no round lines and no pauses', async () => {
+    const { io } = await scriptedFight('normal', false);
+    expect(io.output).not.toMatch(/^R\d+ /m);
+    expect(io.pauses.filter((ms) => ms === 160)).toEqual([]);
+  });
+});
+
 describe('auto-combat additions adapted from py-exodus', () => {
   /** Seal a monster in the (0,0) corner behind water, so no landing square can strike it. */
   function sealedMonster(c: CombatState): void {

@@ -32,7 +32,9 @@
  *     member (the Classic XP rules).
  *  (Post-combat, not a decision: fieldResurrectAfterCombat raises any
  *  member the fight killed, on the spot — resurrection spells refuse to
- *  work during a fight, so this runs at victory, never inside it.)
+ *  work during a fight, so this runs at victory, never inside it. Watch
+ *  mode also paces rounds at AUTO_PACE_MS and logs `R<n> Name (Class):`
+ *  per member turn — combat.ts, gated to autoCombat.)
  *  There is no distance-maximising flee: item 1 steps one square out of
  *  reach, and a nearly-dead member otherwise passes (if another can
  *  fight) or fights on; it does not retreat to gain distance.

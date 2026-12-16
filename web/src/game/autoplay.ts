@@ -1216,11 +1216,21 @@ export async function insertExodusCards(
     const stand = { x: panel.x, y: panel.y + 1 };
     // Field-heal between stands: the castle has no healer, and journeys stop
     // hurt at 50% — Sanctu between panels keeps the insert walk alive.
-    for (let cast = 0; cast < 6 && healPlan(world) !== null; cast++) {
-      if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
-      await quickHeal(world, io);
-      if (world.resurrecting) return 'dead';
-      if (opts.paceMs) await io.pause(opts.paceMs);
+    // Bounded heal-to-90% with mana-regen waits (the old 6-cast cap deadlocked
+    // at the hurt-stop line: casts ran out, journey hurt-stopped forever).
+    {
+      let healWait = 0;
+      for (let iterHeal = 0; iterHeal < 80; iterHeal++) {
+        if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
+        if (healPlan(world) !== null) {
+          await quickHeal(world, io);
+          healWait = 0;
+        } else if (aliveMembers(world).some((m) => spellBooks(world, m).cleric) && ++healWait <= 25) {
+          await endTurn(world, io, hooks);
+        } else break;
+        if (world.resurrecting) return 'dead';
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      }
     }
     const leg = legOf(await journeyTo(world, io, stand, hooks, opts));
     if (leg !== 'ok') return leg;
@@ -1283,6 +1293,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
     if ([0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')))
       diedThisRun = true;
+    const lastCardAtIterStart = world.lastCard;
     // Exodus entry-first: from the serpent pocket no town is reachable
     // (enclosed bay), but the castle door is next door — preparing first
     // would sail the party around the bay and strand the attempt. Try the
@@ -1303,7 +1314,10 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           return { goals, outcome: 'won' };
         }
         if (leg === 'hurt') {
-          if (++hurtStreak > 3) return { goals, outcome: 'failed' };
+          // Panel progress resets the streak: in-castle retries that advance
+          // lastCard are making headway, not spinning.
+          if (world.lastCard > lastCardAtIterStart) hurtStreak = 0;
+          else if (++hurtStreak > 3) return { goals, outcome: 'failed' };
           continue;
         }
         return { goals, outcome: leg === 'stopped' ? 'stopped' : leg === 'dead' ? 'dead' : 'failed' };
@@ -1319,11 +1333,18 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // (marks/ambrosia) carry 12 torches (py p95 burn is 22-24 at 255-turn
     // torches with re-lights on entry; Kings needs ~3-4); 30 bankrupted too.
     const goalPre = nextAutoplayGoal(world);
-    const prepared = await prepareAtTown(world, io, hooks, {
-      ...opts,
-      foodTarget: opts.foodTarget ?? 400,
-      torchesTarget: opts.torchesTarget ?? (goalPre === 'marks' || goalPre === 'ambrosia' ? 12 : undefined),
-    });
+    // Already inside Exodus' castle: do NOT prepare-exit (the beach pocket
+    // outside the door cannot be left on foot — measured probe F: repeated
+    // journey:passes at (10,56)). Heal in place instead (insertExodusCards'
+    // bounded field-heal) and resume from lastCard.
+    const inCastleExodus = goalPre === 'exodus' && world.inExodusCastle();
+    const prepared = inCastleExodus
+      ? ('ok' as LegResult)
+      : await prepareAtTown(world, io, hooks, {
+          ...opts,
+          foodTarget: opts.foodTarget ?? 400,
+          torchesTarget: opts.torchesTarget ?? (goalPre === 'marks' || goalPre === 'ambrosia' ? 12 : undefined),
+        });
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };
     if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') {
@@ -1338,7 +1359,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // prepare already resurrects when affordable; farm only tops the purse
     // back up when a death is unfieldable/unaffordable or contingency applies.
     const reserve = resurrectionReserve(world, diedThisRun, opts.resurrectionReserve);
-    if (reserve > 0 && world.plannerGold() < reserve) {
+    if (!inCastleExodus && reserve > 0 && world.plannerGold() < reserve) {
       printGoal(`Gold farm: resurrection reserve ${reserve}gp`);
       const farmed = await farmResurrectionReserve(world, io, hooks, opts, reserve);
       if (farmed === 'stopped') return { goals, outcome: 'stopped' };
@@ -1429,7 +1450,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           : goal === 'ambrosia'
             ? (w) => partyReady(w, 400)
             : (w) => partyReady(w, 600);
-    if (grindReady && !grindReady(world)) {
+    if (!inCastleExodus && grindReady && !grindReady(world)) {
       const ground = await grindUntilReady(world, io, hooks, opts, grindReady);
       if (ground === 'stopped') return { goals, outcome: 'stopped' };
       if (ground === 'dead') return { goals, outcome: 'dead' };
@@ -1530,7 +1551,10 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (leg === 'hurt') {
       // Stopped hurt mid-leg (travel stop): loop re-prepares (heals) and retries
       // the same goal, bounded so a party that cannot stay alive fails honestly.
-      if (++hurtStreak > 3) return { goals, outcome: 'failed' };
+      // Panel progress (lastCard advanced) resets the streak — in-castle
+      // retries that advance are headway, not spinning.
+      if (world.lastCard > lastCardAtIterStart) hurtStreak = 0;
+      else if (++hurtStreak > 3) return { goals, outcome: 'failed' };
       continue;
     }
     hurtStreak = 0;

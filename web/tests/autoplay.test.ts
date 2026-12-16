@@ -1047,3 +1047,113 @@ describe('castle entry equip pass', () => {
     }
   }, 180000);
 });
+
+describe('in-castle Exodus resume (no prepare-exit)', () => {
+  /** Synthetic Exodus castle: floor interior, panels on row 5, party at (28,6) with every prior milestone met. */
+  function castleScene(seed = 5): World {
+    const world = newWorld(seed);
+    world.enterMap(MapId.ExodusCastle);
+    world.party.location = Location.Castle;
+    world.party.surfaceX = world.resources.misc.locationX[1]; // Exodus' castle, not Lord British's (inExodusCastle)
+    world.current.tiles.fill(MapValue.Floor);
+    world.monsters.bytes.fill(0);
+    for (let x = 0x1e; x <= 0x21; x++) world.current.tiles[5 * world.current.size + x] = MapValue.Exodus;
+    world.x = 28;
+    world.y = 6;
+    strong(world); // HP400/400, autos on
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(2).bytes[21] = 50; // cleric WIS 50 (ambrosia unlock)
+    world.member(3).bytes[20] = 50; // wizard INT 50
+    for (let m = 0; m < 4; m++) {
+      world.member(m).bytes[14] |= 0x80 | 0x70; // Kings + Fire/Force/Snake
+      world.member(m).bytes[48] = 15; // exotic readied
+      world.member(m).bytes[40] = 7; // exotic worn
+    }
+    world.member(0).bytes[14] |= 0x0f; // all four cards
+    world.journal.serpentParted = true;
+    return world;
+  }
+
+  it('runAutoplay resumes inside the castle from lastCard without a prepare-exit', async () => {
+    const world = castleScene();
+    expect(world.inExodusCastle()).toBe(true);
+    expect(nextAutoplayGoal(world)).toBe('exodus');
+    world.lastCard = 0x20; // L and S already inserted before the interruption
+    const io = new FakeIO(world.resources);
+    const result = await runAutoplay(world, io, hooks(world, io), {});
+    expect(result.outcome).toBe('won');
+    expect(world.party.bytes[15]).toBe(1); // destroyed by M + D only
+    expect(world.lastCard).toBe(0x22);
+    expect(world.current.id).toBe(MapId.ExodusCastle); // never prepare-exited to a town
+    // No restart at L: re-inserting L/S against lastCard=0x20 is a wrong-card
+    // death (interact.ts). Panel tiles cannot prove it post-win — safeExodus
+    // floors the whole panel block on victory.
+    expect(world.deathLog).toHaveLength(0);
+    expect(world.member(0).hitPoints).toBe(400);
+  }, 180000);
+
+  it('insertExodusCards field-heal waits for mana regen, then casts to 90%+', async () => {
+    const world = castleScene();
+    // Holder at 80/100 (below the 90% heal line, above the 50% journey line):
+    // the cleric cannot yet afford Sanctu (10), so the old cast-cap loop
+    // healed nothing; the bounded loop waits endTurns for regen first.
+    world.member(0).bytes[28] = 0;
+    world.member(0).bytes[29] = 100;
+    world.member(0).hitPoints = 80;
+    world.member(2).mana = 8; // < Sanctu cost 10; regen (WIS 50) reaches it within the wait bound
+    const io = new FakeIO(world.resources);
+    expect(await insertExodusCards(world, io, hooks(world, io), { stopWhenHurtBelow: 50 }, policyState())).toBe('ok');
+    expect(world.member(0).hitPoints).toBeGreaterThanOrEqual(90);
+    expect(world.party.bytes[15]).toBe(1);
+  }, 180000);
+
+  it('insertExodusCards heal terminates at once when nobody can cast (no-cleric party)', async () => {
+    const world = castleScene();
+    ['T', 'F', 'F', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0))); // no cleric book
+    world.member(0).hitPoints = 100; // 25% of 400: under the journey hurt line
+    const moves0 = world.party.moves;
+    const io = new FakeIO(world.resources);
+    expect(await insertExodusCards(world, io, hooks(world, io), { stopWhenHurtBelow: 50 }, policyState())).toBe('hurt');
+    expect(world.party.moves).toBe(moves0); // bounded heal burned no turns waiting; journey hurt-stopped at step 0
+    expect(world.lastCard).toBe(0x1e);
+  }, 180000);
+
+  it('runAutoplay: panel progress resets the hurt streak, no-progress retries still bound at >3', async () => {
+    const world = castleScene();
+    ['T', 'F', 'F', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0))); // no field heal
+    world.member(0).hitPoints = 300; // 75%: journeys run until the wound below
+    world.lastCard = 0x1e;
+    // Wound the holder once the first card lands (INSERT's ball pauses):
+    // iteration 1 advances L then hurt-stops travelling to S. Later
+    // iterations hurt-stop with no advance and must fail on the 4th.
+    const io = new (class extends FakeIO {
+      damaged = false;
+      override async pause(): Promise<void> {
+        if (!this.damaged && world.lastCard > 0x1e) {
+          this.damaged = true;
+          world.member(0).hitPoints = 100; // 25%: every later journey hurt-stops at step 0
+        }
+      }
+    })(world.resources);
+    const result = await runAutoplay(world, io, hooks(world, io), {});
+    expect(io.damaged).toBe(true);
+    expect(result.outcome).toBe('failed');
+    // 1 advancing hurt (streak reset) + 4 non-advancing hurts (streak 1..4 > 3).
+    // Without the reset the run would stop after 4 attempts.
+    expect(result.goals).toEqual(['exodus', 'exodus', 'exodus', 'exodus', 'exodus']);
+    expect(world.lastCard).toBe(0x1f);
+    expect(world.deathLog).toHaveLength(0);
+  }, 180000);
+
+  it('runAutoplay: in-castle hurt retries with no panel progress fail honestly after 4 attempts', async () => {
+    const world = castleScene();
+    ['T', 'F', 'F', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0))); // no field heal
+    world.member(0).hitPoints = 100; // 25%: insert journeys hurt-stop at step 0, nothing advances
+    const io = new FakeIO(world.resources);
+    const result = await runAutoplay(world, io, hooks(world, io), {});
+    expect(result.outcome).toBe('failed');
+    expect(result.goals).toEqual(['exodus', 'exodus', 'exodus', 'exodus']);
+    expect(world.lastCard).toBe(0x1e);
+    expect(world.deathLog).toHaveLength(0);
+  }, 180000);
+});

@@ -294,6 +294,8 @@ export interface StallRecord {
   x: number;
   y: number;
   dungeonLevel?: number;
+  /** Dungeon cell name under the party when in a dungeon (e.g. 'Wind' — the Fires (12,11) regression watch). */
+  cell?: string;
   movesAtStall: number;
   inventory: TombstoneInventory;
   cheatsActive: string[];
@@ -312,6 +314,10 @@ export function recordStall(world: World, reason: string, goal?: string | null):
     x: world.x,
     y: world.y,
     dungeonLevel: world.party.location === Location.Dungeon ? world.dungeon.level : undefined,
+    cell:
+      world.party.location === Location.Dungeon
+        ? (Object.entries(DungeonCell).find(([, v]) => v === world.getXYDng(world.x, world.y))?.[0] ?? undefined)
+        : undefined,
     movesAtStall: world.party.moves,
     inventory: captureInventory(world, slot),
     cheatsActive: world.activeCheatLabels(),

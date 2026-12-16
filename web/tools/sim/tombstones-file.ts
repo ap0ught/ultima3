@@ -71,6 +71,8 @@ export interface TombstonesFile {
     levelBands: Record<string, { deaths: number; avgAgeMoves: number }>;
   }[];
   tombstones: (Tombstone & { seed: number; head: string })[];
+  /** Latest-cohort stall incidents (driver give-ups), same ordering as tombstones. */
+  stalls: (StallRecord & { seed: number; head: string })[];
   history: {
     head: string;
     label: string;
@@ -119,6 +121,9 @@ export function buildTombstonesFile(args: {
   const byPlace = new Map<string, number[]>();
   for (const t of allT) byPlace.set(t.place, [...(byPlace.get(t.place) ?? []), t.seed]);
   const tombstones = allT.map((t) => ({ ...t, head: head.commit })).sort((a, b) => a.seed - b.seed || a.movesAtDeath - b.movesAtDeath);
+  const stalls = outcomes
+    .flatMap((o) => o.stalls.map((st) => ({ ...st, seed: o.seed, head: head.commit })))
+    .sort((a, b) => a.seed - b.seed || a.movesAtStall - b.movesAtStall);
   const history = [...(existing?.history ?? [])];
   const won = outcomes.filter((o) => o.end === 'won').length;
   if (run.complete) {
@@ -164,11 +169,13 @@ export function buildTombstonesFile(args: {
       levelBands: r.bands,
     })),
     tombstones,
+    stalls,
     history,
   };
   // Size guard (~2MB): drop full-detail tombstones to history-only summaries.
   if (JSON.stringify(file).length > 2_000_000) {
     file.tombstones = [];
+    file.stalls = [];
     file.run.truncated = true;
   }
   return file;
@@ -214,7 +221,33 @@ export interface ReasonCluster {
   avgMaxHitPoints: number;
 }
 
+export interface StallCluster {
+  areaKey: string;
+  x: number;
+  y: number;
+  count: number;
+  seeds: number[];
+  reasons: string[];
+  cell?: string;
+  wind: boolean;
+  exampleStall: StallRecord & { seed: number; head: string };
+}
+
+export interface StallCandidate {
+  kind: 'stall';
+  areaKey: string;
+  x: number;
+  y: number;
+  count: number;
+  seeds: number[];
+  reasons: string[];
+  cell?: string;
+  exampleStall: StallRecord & { seed: number; head: string };
+  suggestedAssertion: string;
+}
+
 export interface DeathCandidate {
+  kind: 'death';
   killer: string;
   cause: string;
   areaKey: string;
@@ -231,16 +264,17 @@ const round1 = (n: number): number => Math.round(n * 10) / 10;
 export function summarizeTombstonesFile(file: TombstonesFile): {
   danger: TombstonesFile['danger'];
   reasons: ReasonCluster[];
-  candidates: DeathCandidate[];
+  candidates: (DeathCandidate | StallCandidate)[];
+  stallsByPlace: StallCluster[];
 } {
   const clusters = new Map<string, (Tombstone & { seed: number; head: string })[]>();
   for (const t of file.tombstones) {
-    const key = `${t.killer} ${t.cause} ${t.areaKey} ${levelBandOf(t.level)}`;
+    const key = `${t.killer}\u0000${t.cause}\u0000${t.areaKey}\u0000${levelBandOf(t.level)}`;
     clusters.set(key, [...(clusters.get(key) ?? []), t]);
   }
   const candidates: DeathCandidate[] = [...clusters.entries()]
     .map(([key, ts]) => {
-      const [killer, cause, areaKey, levelBand] = key.split(' ');
+      const [killer, cause, areaKey, levelBand] = key.split('\u0000');
       const example = [...ts].sort((a, b) => a.ageMoves - b.ageMoves)[0];
       const seeds = [...new Set(ts.map((t) => t.seed))].sort((a, b) => a - b);
       // Assertion style (documented choice): aggregate-count for clusters
@@ -251,6 +285,7 @@ export function summarizeTombstonesFile(file: TombstonesFile): {
           ? `batch seeds ${file.run.seeds[0]}-${file.run.seeds[file.run.seeds.length - 1]}: expect 0 tombstones with killer=${killer} cause='${cause}' areaKey=${areaKey} band=${levelBand} (was ${ts.length})`
           : `runAutoplay seed ${example.seed}: expect no tombstone with killer=${killer} cause='${cause}' areaKey=${areaKey} at ${example.x},${example.y} before ageMoves ${example.ageMoves}`;
       return {
+        kind: 'death' as const,
         killer,
         cause,
         areaKey,
@@ -265,12 +300,12 @@ export function summarizeTombstonesFile(file: TombstonesFile): {
 
   const reasonMap = new Map<string, (Tombstone & { seed: number; head: string })[]>();
   for (const t of file.tombstones) {
-    const key = `${t.killer} ${t.cause}`;
+    const key = `${t.killer}\u0000${t.cause}`;
     reasonMap.set(key, [...(reasonMap.get(key) ?? []), t]);
   }
   const reasons: ReasonCluster[] = [...reasonMap.entries()]
     .map(([key, ts]) => {
-      const [killer, cause] = key.split(' ');
+      const [killer, cause] = key.split('\u0000');
       return {
         killer,
         cause,
@@ -283,7 +318,48 @@ export function summarizeTombstonesFile(file: TombstonesFile): {
     })
     .sort((a, b) => b.count - a.count || a.killer.localeCompare(b.killer));
 
-  return { danger: file.danger, reasons, candidates };
+  // Stall clusters by place (areaKey + x,y). A cluster is a candidate when
+  // it recurs across >=2 seeds or touches a Wind cell (P0: the Fires
+  // (12,11) ignite-loop class — never again silently).
+  const stallMap = new Map<string, (StallRecord & { seed: number; head: string })[]>();
+  for (const st of file.stalls ?? []) {
+    const key = `${st.areaKey}\u0000${st.x}\u0000${st.y}`;
+    stallMap.set(key, [...(stallMap.get(key) ?? []), st]);
+  }
+  const stallsByPlace = [...stallMap.entries()]
+    .map(([key, ss]) => {
+      const [areaKey, xs, ys] = key.split('\u0000');
+      return {
+        areaKey,
+        x: Number(xs),
+        y: Number(ys),
+        count: ss.length,
+        seeds: [...new Set(ss.map((s) => s.seed))].sort((a, b) => a - b),
+        reasons: [...new Set(ss.map((s) => s.reason))].sort(),
+        cell: ss.find((s) => s.cell)?.cell,
+        wind: ss.some((s) => s.cell === 'Wind'),
+        exampleStall: ss[0],
+      };
+    })
+    .sort((a, b) => Number(b.wind) - Number(a.wind) || b.count - a.count || a.areaKey.localeCompare(b.areaKey));
+  const stallCandidates: StallCandidate[] = stallsByPlace
+    .filter((c) => c.wind || c.seeds.length >= 2)
+    .map((c) => ({
+      kind: 'stall' as const,
+      areaKey: c.areaKey,
+      x: c.x,
+      y: c.y,
+      count: c.count,
+      seeds: c.seeds,
+      reasons: c.reasons,
+      cell: c.cell,
+      exampleStall: c.exampleStall,
+      suggestedAssertion: c.wind
+        ? `runAutoplay seed ${c.exampleStall.seed}: dungeon leg completes without stall at ${c.areaKey} ${c.x},${c.y} (Wind cell, was ${c.reasons.join('/')})`
+        : `batch seeds ${file.run.seeds[0]}-${file.run.seeds[file.run.seeds.length - 1]}: expect 0 stalls at ${c.areaKey} ${c.x},${c.y} (was ${c.count} across seeds ${c.seeds.join(',')})`,
+    }));
+
+  return { danger: file.danger, reasons, candidates: [...candidates, ...stallCandidates], stallsByPlace };
 }
 
 export type { StallRecord };

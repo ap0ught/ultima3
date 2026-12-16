@@ -173,11 +173,63 @@ describe('canonical tombstones.json', () => {
     expect(s.reasons[0].count).toBe(3);
     expect(s.reasons[0].seeds).toEqual([1]);
     expect(s.reasons[0].avgLevel).toBe(2);
-    expect(s.candidates[0].killer).toBe('Thief');
-    expect(s.candidates[0].count).toBe(3);
-    expect(s.candidates[0].exampleTombstone.seed).toBe(1);
-    expect(s.candidates[0].suggestedAssertion).toContain('expect 0 tombstones with killer=Thief');
-    const single = s.candidates.find((c) => c.killer === 'Daemon');
+    const deathCands = s.candidates.filter((c) => c.kind === 'death');
+    if (deathCands[0].kind !== 'death') throw new Error('unreachable');
+    expect(deathCands[0].killer).toBe('Thief');
+    expect(deathCands[0].count).toBe(3);
+    expect(deathCands[0].exampleTombstone.seed).toBe(1);
+    expect(deathCands[0].suggestedAssertion).toContain('expect 0 tombstones with killer=Thief');
+    const single = deathCands.find((c) => c.killer === 'Daemon');
     expect(single?.suggestedAssertion).toContain('runAutoplay seed 2');
+  });
+
+  it('stall clusters: wind-cell and multi-seed stalls become P0 candidates, singletons do not', () => {
+    const stall = (over: Record<string, unknown>) =>
+      ({
+        reason: 'dungeon:no-progress',
+        goal: 'marks',
+        areaKey: 'dungeon:413:L7',
+        place: 'Fires of Hell L7',
+        x: 12,
+        y: 11,
+        dungeonLevel: 7,
+        cell: 'Wind',
+        movesAtStall: 5000,
+        inventory: {
+          equippedWeapon: 15,
+          equippedArmour: 7,
+          bagWeapons: Array(16).fill(0),
+          bagArmour: Array(8).fill(0),
+          supplies: { gold: 99999, foodHundredths: 60000, keys: 5, gems: 0, powders: 0, torches: 12 },
+          mana: 50,
+          betterWeaponInBag: false,
+          betterArmourInBag: false,
+        },
+        cheatsActive: [],
+        ...over,
+      }) as never;
+    const withStalls = (seed: number, stalls: never[]): CohortOutcome => ({ ...outcome(seed, []), stalls }) as CohortOutcome;
+    const file = buildTombstonesFile({
+      existing: null,
+      head,
+      run: runMeta(true, 3),
+      outcomes: [
+        withStalls(1, [stall({})]),
+        withStalls(2, [stall({ reason: 'batch:wait-bound' })]),
+        withStalls(3, [stall({ areaKey: 'map:420', x: 5, y: 5, cell: undefined, dungeonLevel: undefined })]),
+      ],
+    });
+    expect(file.stalls).toHaveLength(3);
+    const s = summarizeTombstonesFile(file);
+    expect(s.stallsByPlace[0].wind).toBe(true); // wind cluster ranks first
+    expect(s.stallsByPlace[0].seeds).toEqual([1, 2]);
+    const stallCands = s.candidates.filter((c) => c.kind === 'stall');
+    expect(stallCands).toHaveLength(1); // wind/multi-seed cluster only; the singleton is not a candidate
+    if (stallCands[0].kind === 'stall') {
+      expect(stallCands[0].cell).toBe('Wind');
+      expect(stallCands[0].suggestedAssertion).toContain('Wind cell');
+      expect(stallCands[0].suggestedAssertion).toContain('seed 1');
+    }
+    expect(s.stallsByPlace).toHaveLength(2);
   });
 });

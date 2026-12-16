@@ -28,6 +28,9 @@ context would otherwise overwrite the clean evidence).
   deathsPer1000Moves then deaths) with `levelBands`
 - `tombstones`: latest cohort only, full records (incl. `inventory`
   snapshots) plus `{seed, head}`, sorted by seed then movesAtDeath
+- `stalls`: latest-cohort StallRecords (driver give-ups) plus
+  `{seed, head}`, incl. dungeon `cell` name when underground
+  (additive v1 field; older files read as [])
 - `history`: one compact entry per completed cohort, append-only,
   preserved verbatim across rewrites — the trend lives here
 
@@ -50,5 +53,12 @@ tombstones are dropped to history-only (`run.truncated: true`).
 Every gameplay slice report cites: top danger cluster, top reason
 cluster, its trend vs history, candidate test added/fixed, and the
 cohort filename (this file) it came from.
+
+Stall gate: every full clean batch cohort must have `stalled == 0`
+(and `crash == 0`) to call a slice done. The batch prints a STALL GATE
+line otherwise; the report prints a stalls-by-place section even at
+zero. A recurring stall cluster (>=2 seeds at one areaKey/x,y) or any
+stall on a Wind cell becomes a P0 candidate in
+death-test-candidates.json (wind-cell stalls first).
 
 Pre-archive text cohorts live in `../logs/` (not parsed; provenance only).

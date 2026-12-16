@@ -667,6 +667,10 @@ if (failed.length) {
     }${deepest.has('prepare') ? `, prepare ${deepest.get('prepare')}` : ''}`,
   );
 }
+if (outcomes.some((o) => o.end === 'stalled'))
+  console.log(
+    `STALL GATE: ${outcomes.filter((o) => o.end === 'stalled').length} stalled seed(s) in this cohort — a slice is not done until triaged (fix or evidenced candidate, see tombstone-archive/README.md)`,
+  );
 // Finalize the canonical tombstones file (history entry appended there).
 writeTombstonesLive(true);
 if (!tombstonesSkip) console.log(`tombstones file: ${tombstonesPath} (complete)`);

@@ -24,7 +24,7 @@ if (!file) {
   console.log(`no tombstones file at ${path} (run a clean batch first)`);
   process.exit(1);
 }
-const { danger, reasons, candidates } = summarizeTombstonesFile(file);
+const { danger, reasons, candidates, stallsByPlace } = summarizeTombstonesFile(file);
 
 console.log(
   `tombstones.json: head ${file.head.commit} (${file.head.branch}) run ${file.run.label} seeds ${file.run.seeds[0]}-${file.run.seeds[file.run.seeds.length - 1]} ` +
@@ -49,7 +49,7 @@ for (const r of reasons.slice(0, 12))
     `  ${r.killer} / ${r.cause}: ${r.count} (seeds ${r.seeds.join(',')}) avgAge ${r.avgAgeMoves} avgLevel ${r.avgLevel} avgMaxHP ${r.avgMaxHitPoints}`,
   );
 console.log('\ntop reproducible cases:');
-for (const c of candidates.slice(0, 5)) {
+for (const c of candidates.filter((x) => x.kind === 'death').slice(0, 5)) {
   const t = c.exampleTombstone;
   const inv = t.inventory;
   console.log(
@@ -59,9 +59,17 @@ for (const c of candidates.slice(0, 5)) {
         : ''),
   );
 }
+console.log('\nstalls by place (driver give-ups; 0 is the gate):');
+if (!stallsByPlace.length) console.log('  none (0 stalls this cohort)');
+for (const s of stallsByPlace.slice(0, 12))
+  console.log(
+    `  ${s.areaKey} @${s.x},${s.y}${s.wind ? ' [WIND CELL]' : ''}: ${s.count} stalls (${s.reasons.join(', ')}) seeds ${s.seeds.join(',')}`,
+  );
 console.log('\ndeath-test candidates:');
 for (const c of candidates.slice(0, 8))
-  console.log(`  [${c.count}] ${c.killer} '${c.cause}' ${c.areaKey} band${c.levelBand}: ${c.suggestedAssertion}`);
+  if (c.kind === 'stall')
+    console.log(`  [stall ${c.count}] ${c.areaKey} @${c.x},${c.y}${c.cell ? ` (${c.cell})` : ''}: ${c.suggestedAssertion}`);
+  else console.log(`  [${c.count}] ${c.killer} '${c.cause}' ${c.areaKey} band${c.levelBand}: ${c.suggestedAssertion}`);
 
 const candidatesPath = join(dirname(path), 'death-test-candidates.json');
 writeJsonAtomic(candidatesPath, {

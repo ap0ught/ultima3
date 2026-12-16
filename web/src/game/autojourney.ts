@@ -1431,11 +1431,13 @@ export interface TownRoutineResult {
  * Returns true once mounted (party shape Horse).
  */
 export async function buyHorsesAtEmporium(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<boolean> {
-  const goldBefore = world.party.gold;
-  const cost = world.party.size * 200;
+  const goldBefore = world.party.gold; // purchase cost (party.size*200) is excluded: see finish()
   const finish = (mounted: boolean): boolean => {
     world.setInfiniteGold(false);
-    world.party.gold = Math.max(0, goldBefore - (mounted ? cost : 0));
+    // Cost excluded from the run economy entirely (reported separately by
+    // the caller): restoring goldBefore-cost would clamp a 600gp starter
+    // purse to 0 and starve the diagnostic runs (measured seed 2/3).
+    world.party.gold = goldBefore;
     world.party.resetGoldCounters(); // the cheat-funded setup is not run income/spend
     return mounted;
   };

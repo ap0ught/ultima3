@@ -983,7 +983,7 @@ describe('horse diagnostic purchase + board/dismount (A/B harness)', () => {
     expect(world.cheats.infiniteGold).toBe(false);
     expect(world.party.infiniteGold).toBe(false);
     expect(() => assertNoCheats(world)).not.toThrow();
-    expect(world.party.gold).toBe(2000 - 800); // cost restored exactly, pin left no free purse
+    expect(world.party.gold).toBe(2000); // cost excluded from the run economy, pin left no free purse
     expect(world.party.goldSpent).toBe(0); // diagnostic setup excluded from run counters
     expect(world.party.goldEarned).toBe(0);
   }, 180000);

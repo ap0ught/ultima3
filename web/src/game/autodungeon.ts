@@ -70,6 +70,16 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   // attempt means the trap ate it — restore the cell and try again, bounded.
   let pendingChest: { key: string; goldBefore: number; attempts: number } | null = null;
   let markHealWait = 0; // turns waited for heal-mana while branding was burn-blocked (bounded)
+  // No-progress bound: consecutive prompts at the same (level, x, y, mode)
+  // with no movement. The Fires stall (map 413 (12,11) L7 Wind, rung1):
+  // ignite-before-BFS looped forever — Wind zeroes the torch each turn and
+  // the supplies cheat kept the ignite gate open. 260 sits above every
+  // legitimate same-cell wait (mark heal-wait <= 200, chest retries <= 3
+  // attempts, branding <= party size). Strikes escalate: climb out, then
+  // sidestep anywhere, then done (runDungeon exits; outcome 'stopped').
+  let stuckKey = '';
+  let stuckCount = 0;
+  let stuckStrikes = 0;
   const CHEST_ATTEMPTS = 3;
   let mode: 'target' | 'mark' | 'exit' = opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
@@ -135,6 +145,28 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
     }
     const cell = cellAt(d.level, world.x, world.y);
     const hereKey = cellKey(d.level, world.x, world.y);
+    // No-progress tracking (see stuckKey declaration): identical prompts
+    // at one cell in one mode, watchdogged below at the BFS fallback too.
+    const stuckNow = `${d.level},${world.x},${world.y},${mode}`;
+    if (stuckNow === stuckKey) stuckCount++;
+    else {
+      stuckKey = stuckNow;
+      stuckCount = 0;
+    }
+    if (stuckCount > 260) {
+      stuckCount = 0;
+      stuckStrikes++;
+      if (mode !== 'exit') {
+        unreachable = true;
+        mode = 'exit';
+      } else if (stuckStrikes < 3) {
+        const away = bfsFirstKey((level, x, y) => !(level === d.level && x === world.x && y === world.y));
+        if (away) return away; // sidestep off the cell and re-plan from there
+      } else {
+        world.done = true; // truly stuck (sealed pocket): end the run honestly instead of spinning
+        return Key.Escape;
+      }
+    }
     if (pendingChest) {
       if (world.party.gold > pendingChest.goldBefore || world.party.gold >= GOLD_MAX) {
         looted.add(pendingChest.key);
@@ -170,7 +202,12 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
       }
       looted.add(hereKey); // cannot survive the worst bomb roll and no caster: skip it
     }
-    if (d.torch === 0 && world.party.torches > 0) return 'I';
+    // Never ignite on a Wind cell: the encounter blows the torch out the
+    // same turn, so ignite-before-BFS loops there forever (Fires (12,11)
+    // L7 measured: every rung1 seed stalled at map 413 (12,11) on exactly
+    // this, supplies keeping the gate open). Move first (BFS below is
+    // darkness-safe — the driver holds the whole map); ignite once ashore.
+    if (d.torch === 0 && world.party.torches > 0 && cell !== DungeonCell.Wind) return 'I';
     if (mode === 'target' && opts.target && d.level === opts.target.level && world.x === opts.target.x && world.y === opts.target.y) {
       goalReached = true;
       mode = 'exit';

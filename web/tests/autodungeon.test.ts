@@ -141,3 +141,29 @@ describe('runAutoDungeon', () => {
     expect(outcome).toBe('stopped');
   });
 });
+it('wind cell on the route: moves off first instead of ignite-looping (Fires (12,11) stall)', async () => {
+  const { world, io } = dungeon();
+  world.dungeon.tiles[1 * 16 + 2] = DungeonCell.Wind; // east route passes over wind
+  world.dungeon.torch = 1; // expires on the step into the wind cell
+  world.party.torches = 5;
+  const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 6, y: 2 } });
+  expect(outcome).toBe('goal');
+  // Ignites: dungeon entry, after the chest, and at the ladder on the way
+  // out (the exit route re-crosses the wind cell, which blows the torch
+  // out again — that one is legitimate). The pre-fix driver instead
+  // re-ignited ON the wind cell until the whole stack (5) burned out.
+  expect(world.party.torches).toBe(2);
+}, 180000);
+
+it('sealed pocket: no-progress bound escalates to done instead of spinning prompts forever', async () => {
+  const { world, io } = dungeon();
+  world.dungeon.tiles.fill(DungeonCell.Wall);
+  world.dungeon.tiles[1 * 16 + 1] = DungeonCell.Writing; // one sealed cell, no ladders, no encounters
+  world.x = 1;
+  world.y = 1;
+  world.dungeon.level = 0;
+  world.dungeon.heading = 1;
+  const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 5, y: 5 } });
+  expect(outcome).toBe('stopped');
+  expect(world.done).toBe(true);
+}, 180000);

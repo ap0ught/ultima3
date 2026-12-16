@@ -429,6 +429,20 @@ describe('interaction legs', () => {
     return { world, io, h, savedTiles, ring };
   }
 
+  it('ambrosiaLeg: with every card banked, the tour still funds the INT/WIS unlock', async () => {
+    const { world, io, h } = ambrosiaScene([]);
+    // All four cards already held: the card tour has nothing left to seek.
+    for (let m = 0; m < 4; m++) world.member(m).bytes[14] |= 0x0f;
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(3).bytes[20] = 25; // wizard INT below the 50 unlock
+    world.member(2).bytes[21] = 50; // cleric WIS already at the threshold
+    expect(castersReady(world)).toBe(false);
+    const state = policyState();
+    state.shrineBudget = 1800;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    expect(world.member(3).intelligence).toBeGreaterThan(25); // donated at the INT shrine
+  }, 180000);
+
   it('ambrosiaLeg: a banked card makes a later failed entry return ok (party home), zero-progress returns failed', async () => {
     const { world, io, h, savedTiles, ring } = ambrosiaScene([]);
     const state = policyState();

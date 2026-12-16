@@ -1046,7 +1046,33 @@ export async function ambrosiaLeg(
   };
   const bitOf = (x: number) => 1 << (x & 3);
   const heldByAlive = (bit: number) => aliveMembers(world).some((m) => (world.member(m).marks & bit) !== 0);
-  const shrines = findTiles(world, MapValue.Shrine).filter((s) => !heldByAlive(bitOf(s.x)));
+  // A shrine is worth a visit while it holds an unbanked card OR its attribute
+  // still has an unlock target: once every card is held the tour must keep
+  // funding INT/WIS to the 50 castersReady line, or the Ambrosia goal can
+  // never complete (measured on the noHurt/all-assists ladder: stuck at the
+  // whirlpool with 5k+ gold and casters INT5/WIS25, INT25/WIS5 unchanged
+  // across 180 entries).
+  const statNeeded = (x: number): boolean => {
+    const which = x & 3;
+    if (which !== 2 && which !== 3) return false;
+    const races = world.resources.strings.Races.map((r) => r[0]);
+    const offset = [18, 19, 20, 21][which];
+    return aliveMembers(world).some((m) => {
+      const books = spellBooks(world, m);
+      if (!(which === 2 ? books.wizard : books.cleric)) return false;
+      const p = world.member(m);
+      const stat = p.bytes[offset];
+      const cap = statLimit(Math.max(0, races.indexOf(p.race)), which);
+      return stat < 50 && stat < cap;
+    });
+  };
+  const shrineTiles = findTiles(world, MapValue.Shrine);
+  const unheldShrines = shrineTiles.filter((s) => !heldByAlive(bitOf(s.x)));
+  const statShrines = shrineTiles.filter((s) => heldByAlive(bitOf(s.x)) && statNeeded(s.x));
+  // Cards first, exactly as before; stat-only shrines only once no card shrine
+  // is left unheld (or the tour would spend entries on donations while cards
+  // wait, and the 12-entry card tour runs out).
+  const shrines = unheldShrines.length ? unheldShrines : statShrines;
   let leg: LegResult = 'ok';
   if (shrines.length) {
     // Nearest remaining shrine by foot distance (snapshot navPath length;

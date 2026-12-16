@@ -323,6 +323,80 @@ export const localSave = {
   },
 };
 
+/** localStorage slot for one milestone checkpoint (see autoplay captureMilestone). */
+export const MILESTONE_SAVE_KEY = (id: string): string => `ultima3.milestone.${id}`;
+
+/**
+ * Milestone checkpoint persistence: one localStorage slot per milestone id,
+ * guarded like localSave.off (?peek writes nothing). Session World state
+ * (milestoneSaves) is the in-memory mirror; loadAll repopulates it at boot
+ * without disturbing the live game.
+ */
+export const milestoneSave = {
+  has(id: string): boolean {
+    try {
+      return localStorage.getItem(MILESTONE_SAVE_KEY(id)) !== null;
+    } catch {
+      return false;
+    }
+  },
+  writeData(id: string, data: SaveData): boolean {
+    if (localSave.off) return false;
+    try {
+      localStorage.setItem(MILESTONE_SAVE_KEY(id), JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  write(id: string, world: World): boolean {
+    return this.writeData(id, serialize(world));
+  },
+  /** The stored SaveData for `id`, or null. */
+  readData(id: string): SaveData | null {
+    try {
+      const raw = localStorage.getItem(MILESTONE_SAVE_KEY(id));
+      return raw ? (JSON.parse(raw) as SaveData) : null;
+    } catch {
+      return null;
+    }
+  },
+  /** Restore milestone `id` into the world (later-milestone clearing is the caller's job). */
+  read(world: World, id: string): boolean {
+    const data = this.readData(id);
+    return data !== null && restore(world, data);
+  },
+  clear(id: string): void {
+    try {
+      localStorage.removeItem(MILESTONE_SAVE_KEY(id));
+    } catch {
+      /* ignore */
+    }
+  },
+  /** Repopulate the session mirror from storage (boot; does not touch the live game). */
+  loadAll(world: World): void {
+    for (const id of ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'] as const) {
+      const data = this.readData(id);
+      if (data) {
+        world.milestoneSaves[id] = data;
+        world.milestoneCaptured.add(id);
+      }
+    }
+  },
+};
+
+/** Export-format JSON text for an already-captured save (batch milestone fixtures). */
+export function exportSaveData(data: SaveData): string {
+  const out: ExportedGame = {
+    game: 'ultima3',
+    format: EXPORT_FORMAT,
+    exported: new Date().toISOString(),
+    save: data,
+    automap: data.automap ?? null,
+  };
+  return JSON.stringify(out);
+}
+
 // ---------------------------------------------------------------------------
 // Export and import (this port): the save, the map within it, as one piece
 // of JSON text, carried through the clipboard or a file between browsers.

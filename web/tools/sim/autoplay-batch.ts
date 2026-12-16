@@ -202,6 +202,7 @@ for (let i = 0; i < SEEDS; i++) {
     log: LOG,
     retryEscalation: RETRY_ESCALATION_ARG,
     retryArming: RETRY_ARMING_ARG,
+    milestoneDir: join(scriptDir, 'milestone-saves'),
   });
   outcomes.push(o);
   writeTombstonesLive(false); // mid-run snapshot: watch deaths accumulate in tombstones.json
@@ -215,6 +216,7 @@ for (let i = 0; i < SEEDS; i++) {
       (HORSES ? ` horses:${o.horses}` : '') +
       (RESERVE !== 'off' ? ` reserve:${RESERVE}` : ''),
   );
+  if (o.milestoneFiles.length) console.log(`  milestone saves seed${o.seed}: ${o.milestoneFiles.join(', ')}`);
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
       console.log(

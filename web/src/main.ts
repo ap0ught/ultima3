@@ -15,7 +15,7 @@ import { World, RULES, STARVATION_MODES, TIMER_MODES, type Rules, type Starvatio
 import { Game } from './game/game.ts';
 import { navBlockers, navFirstStep, navPath, navStepAside, isMovableNpc } from './game/navigate.ts';
 import { takeOverAutoJourney, adjustAutoSpeed, placeSquare, journeyPlaces } from './game/autojourney.ts';
-import { localSave, exportGame, parseExport, restoreExported, SAVE_KEY } from './game/save.ts';
+import { localSave, exportGame, parseExport, restoreExported, SAVE_KEY, milestoneSave } from './game/save.ts';
 import { registerSW } from 'virtual:pwa-register';
 import type { Transfer } from './game/menu.ts';
 import { appQuit, launchWarning, warningDue, type NativeQuit } from './ui/platform.ts';
@@ -296,6 +296,11 @@ async function start(): Promise<void> {
     world.newGame();
     world.autoMap.clear();
   }
+  // Milestone checkpoints: persist captures to localStorage slots, mirror stored ones back in.
+  world.onMilestoneCaptured = (id, data) => {
+    milestoneSave.writeData(id, data);
+  };
+  milestoneSave.loadAll(world);
 
   const sounds = new SoundPlayer();
   sounds.set = prefs.soundSet;

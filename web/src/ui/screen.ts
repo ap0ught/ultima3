@@ -44,6 +44,8 @@ import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } 
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
 import { journeyPlaces, autoJourneySelection, nextAutoSpeed, autoSpeedLabel } from '../game/autojourney.ts';
+import { MILESTONE_ORDER, MILESTONE_NAMES, milestoneByKey, restoreMilestoneSave } from '../game/autoplay.ts';
+import { localSave, milestoneSave } from '../game/save.ts';
 import { inPlayWay, updateLabel, wrapWords, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
 import { ROSTER_SIZE } from '../game/player.ts';
@@ -1240,6 +1242,7 @@ export class Screen implements GameIO {
         ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
         ...(title === 'Paused' ? [{ key: 'S', label: `Auto speed: ${autoSpeedLabel(w.autoSpeed)}` }] : []),
         ...(title === 'Paused' ? [{ key: 'D', label: 'Tombstones' }] : []),
+        ...(title === 'Paused' ? [{ key: 'M', label: 'Milestone saves' }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -1298,6 +1301,9 @@ export class Screen implements GameIO {
           );
           break;
         }
+        case 'M':
+          if (await this.milestoneSavesMenu()) return null; // restored: leave the menu, back to the game
+          break;
         case 'P':
           await this.gameplayMenu();
           break;
@@ -2086,6 +2092,43 @@ export class Screen implements GameIO {
       w.autoJourney = true;
     }
     w.onAutoJourneyChange?.();
+  }
+
+  /**
+   * Milestone saves, from the Pause menu: captured checkpoints in order;
+   * choosing one confirms the overwrite, restores it (later milestones
+   * cleared, session + storage), writes the live save, and hands manual
+   * control back. True when restored (caller leaves the menu).
+   */
+  private async milestoneSavesMenu(): Promise<boolean> {
+    const w = this.world;
+    const captured = MILESTONE_ORDER.filter((id) => w.milestoneCaptured.has(id) || w.milestoneSaves[id]);
+    if (!captured.length) {
+      await this.showText('Milestone saves', ['No milestone saves yet.']);
+      return false;
+    }
+    const options: MenuOption[] = captured.map((id, i) => ({ key: String(i + 1), label: MILESTONE_NAMES[id] }));
+    const picked = await this.runMenu('Milestone saves', options, 1, { row: 8, title: 'Milestone saves' });
+    if (picked < 0) return false;
+    const id = milestoneByKey(captured, options[picked].key);
+    if (!id) return false;
+    const sure = await this.chooseOption(
+      [
+        { key: 'Y', label: `Restore ${MILESTONE_NAMES[id]} (overwrite)` },
+        { key: 'N', label: 'Cancel' },
+      ],
+      'key',
+    );
+    if (sure !== 'Y') return false;
+    const later = MILESTONE_ORDER.slice(MILESTONE_ORDER.indexOf(id) + 1);
+    if (!restoreMilestoneSave(w, id)) return false;
+    for (const l of later) milestoneSave.clear(l);
+    localSave.write(w);
+    w.autoJourney = false;
+    w.autoJourneyDestination = null;
+    w.onAutoJourneyChange?.();
+    this.print(`\nRestored milestone: ${MILESTONE_NAMES[id]}\n`);
+    return true;
   }
 
   /** The cheat menu, from the Pause menu. Returns a confirmation line for the message area, or '' when nothing was done. */

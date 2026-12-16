@@ -552,9 +552,10 @@ These apply whatever tile set and sound set are chosen.
   member's turn, the turn's own hits and spells following), and a member
   the fight killed is raised on the battlefield by a living cleric right
   after it — Surmandum, then Anju Sermani from ashes, once each — before
-  anyone walks on. Full autoplay also keeps a resurrection reserve in the
-  purse (500gp, 900gp with ashes it cannot field-raise), farming gold to
-  top it up before a leg when a death left it short.
+  anyone walks on. Full autoplay can also keep a resurrection reserve in
+  the purse (off by default; when on, 500gp — 900gp with ashes it cannot
+  field-raise — farming gold to top it up before a leg when a death left
+  it short).
 - Auto journey, off by default (Pause): the picker offers Off, "Full
   autoplay", "Town routine here" (in a town) and every place to travel
   to, and the party walks/sails there by itself (fighting with auto
@@ -574,8 +575,11 @@ These apply whatever tile set and sound set are chosen.
   Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'
   castle — re-preparing in town between legs (its travel legs stop to
   re-prepare below half health, its grind hunts below 70%), and stopping
-  cleanly whenever it is turned off. (Its long-haul reliability is still
-  being tuned: expect it to need rescuing occasionally, and say so.)
+  cleanly whenever it is turned off. As each milestone completes it
+  saves a checkpoint ("Milestone saved: ..."); Pause → Milestone saves
+  (M) restores one, clearing any later checkpoints. (Its long-haul
+  reliability is still being tuned: expect it to need rescuing
+  occasionally, and say so.)
 - Save at a death, off by default (Gameplay): with it on, a member's
   death saves the game as it then stands — on Sosaria, as every save here
   restores — so the death cannot be undone by reloading the door save. A

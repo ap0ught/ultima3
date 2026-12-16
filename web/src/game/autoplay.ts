@@ -18,8 +18,9 @@
  * restock loops between trips.
  */
 
-import type { World } from './world.ts';
+import type { World, MilestoneId } from './world.ts';
 import { hasAllExotics, exoticCount, type ResurrectionReserveMode } from './world.ts';
+import { serialize, restore, milestoneSave, type SaveData } from './save.ts';
 import { type GameIO, type MenuOption } from './io.ts';
 import {
   journeyTo,
@@ -154,6 +155,80 @@ export function ambrosiaStatGoldNeeded(world: World): number {
     if (b.cleric) points += Math.max(0, 50 - p.wisdom);
   }
   return points * 100;
+}
+
+export const MILESTONE_ORDER: MilestoneId[] = ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'];
+
+export const MILESTONE_NAMES: Record<MilestoneId, string> = {
+  kings: 'Mark of Kings',
+  exotics: 'Exotic Arms',
+  ambrosia: 'Ambrosia Cards',
+  marks: 'The Marks',
+  serpent: 'Crossing the Serpent',
+  exodus: 'Exodus Destroyed',
+};
+
+/** Whether milestone `id` is complete in live state (derived, never planner variables). */
+export function milestoneAchieved(world: World, id: MilestoneId): boolean {
+  switch (id) {
+    case 'kings':
+      return everyAliveHas(world, MarkBit.Kings);
+    case 'exotics':
+      return hasAllExotics(world);
+    case 'ambrosia':
+      return cardsHeld(world) === 0x0f && castersReady(world);
+    case 'marks':
+      return everyAliveHas(world, MarkBit.Fire) && everyAliveHas(world, MarkBit.Force) && everyAliveHas(world, MarkBit.Snake);
+    case 'serpent':
+      return world.journal.serpentParted;
+    case 'exodus':
+      return world.party.exodusDestroyed;
+  }
+}
+
+/**
+ * Capture the shallowest achieved-but-uncaptured milestone as a restartable
+ * checkpoint (serialize + session mirror + live persistence hook). Cheat
+ * guard: while any cheat toggle is on, captures nothing (a pinned purse or
+ * one-hit state baked into a "legit" checkpoint would poison restarts) —
+ * silent skip, by design. Idempotent per session: a second call with no new
+ * milestone returns null. Restoring an earlier checkpoint clears later ids
+ * (clearMilestonesAfter), so recapture after restore is consistent.
+ */
+export function captureMilestone(world: World): { id: MilestoneId; data: SaveData } | null {
+  if (world.activeCheatLabels().length) return null;
+  const id = MILESTONE_ORDER.find((m) => !world.milestoneCaptured.has(m) && milestoneAchieved(world, m));
+  if (!id) return null;
+  const data = serialize(world);
+  world.milestoneCaptured.add(id);
+  world.milestoneSaves[id] = data;
+  world.onMilestoneCaptured?.(id, data);
+  return { id, data };
+}
+
+/** Drop every milestone after `id` (session mirror + captured set; storage clearing is the caller's via milestoneSave.clear). */
+export function clearMilestonesAfter(world: World, id: MilestoneId): void {
+  for (const later of MILESTONE_ORDER.slice(MILESTONE_ORDER.indexOf(id) + 1)) {
+    delete world.milestoneSaves[later];
+    world.milestoneCaptured.delete(later);
+  }
+}
+
+/** Restore milestone `id` into the world, clearing later milestones. False when no slot/mirror entry exists. */
+export function restoreMilestoneSave(world: World, id: MilestoneId): boolean {
+  const stored = milestoneSave.readData(id) ?? world.milestoneSaves[id];
+  if (!stored || !restore(world, stored)) return false;
+  clearMilestonesAfter(world, id);
+  world.milestoneCaptured.add(id);
+  world.milestoneSaves[id] = serialize(world);
+  return true;
+}
+
+/** Pause-menu selection arithmetic: digit keys 1.. match the listed captured milestones in order. */
+export function milestoneByKey(captured: MilestoneId[], key: string): MilestoneId | null {
+  const n = Number(key);
+  if (!Number.isInteger(n) || n < 1) return null;
+  return captured[n - 1] ?? null;
 }
 
 /** The first incomplete milestone, read from live party state alone. */
@@ -1201,6 +1276,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   };
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
+    // Milestone checkpoint (loop top: manual play before autoplay also captures).
+    const capturedTop = captureMilestone(world);
+    if (capturedTop) printGoal(`Milestone saved: ${MILESTONE_NAMES[capturedTop.id]}`);
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
     if ([0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')))
@@ -1219,7 +1297,11 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         goals.push('exodus');
         printGoal(goalLine('exodus'));
         const leg = await insertExodusCards(world, io, hooks, travelOpts0, state);
-        if (leg === 'ok') return { goals, outcome: 'won' };
+        if (leg === 'ok') {
+          const capturedWin = captureMilestone(world);
+          if (capturedWin) printGoal(`Milestone saved: ${MILESTONE_NAMES[capturedWin.id]}`);
+          return { goals, outcome: 'won' };
+        }
         if (leg === 'hurt') {
           if (++hurtStreak > 3) return { goals, outcome: 'failed' };
           continue;
@@ -1455,6 +1537,8 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (leg === 'stopped') return { goals, outcome: 'stopped' };
     if (leg === 'dead') return { goals, outcome: 'dead' };
     if (leg !== 'ok') return { goals, outcome: 'failed' };
+    const capturedLeg = captureMilestone(world);
+    if (capturedLeg) printGoal(`Milestone saved: ${MILESTONE_NAMES[capturedLeg.id]}`);
   }
   return { goals, outcome: 'failed' };
 }

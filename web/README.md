@@ -350,7 +350,12 @@ src/game/   pure game logic, no DOM (save.ts's storage wrapper excepted: it
                   with markAll), ladders climbed out
   autoplay.ts     Level-2C, the milestone planner (kings → exotics → Ambrosia cards/shrines → remaining marks →
                   the serpent → INSERT in Exodus' castle), re-preparing in town between legs; resumable
-                  from live party state, stoppable between legs like the journey driver
+                  from live party state, stoppable between legs like the journey driver. As each
+                  milestone completes it captures a restartable checkpoint (serialize() snapshot,
+                  cheat-guarded, one per milestone per session): the Pause menu's Milestone saves
+                  (M) restores one — later checkpoints are cleared — and the batch runner writes
+                  export-JSON fixtures per seed to tools/sim/milestone-saves/. Live checkpoints
+                  persist in localStorage slots `ultima3.milestone.<id>`
   spells.ts       Cast and the spell effects
   dungeon.ts      the dungeon loop and what is visible in first person
   death.ts        party wipe and resurrection

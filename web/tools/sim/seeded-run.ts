@@ -11,7 +11,10 @@ import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
-import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
+import { runAutoplay, nextAutoplayGoal, MILESTONE_ORDER } from '../../src/game/autoplay.ts';
+import { exportSaveData } from '../../src/game/save.ts';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { assertNoCheats } from '../../src/game/cheats.ts';
 import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
@@ -33,6 +36,8 @@ export interface SeedOptions {
   log?: boolean;
   retryEscalation?: string;
   retryArming?: string;
+  /** Write captured milestone saves as export JSON fixtures here (batch default; tests omit). */
+  milestoneDir?: string;
 }
 
 /** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
@@ -230,6 +235,8 @@ export interface RunOutcome {
   amplifiedCasts: number;
   amplifiedPurchases: number;
   horses: string;
+  milestones: string[];
+  milestoneFiles: string[];
   lifetime: { taken: number; healed: number; dealt: number; kills: number; goldEarned: number; goldSpent: number };
   efficiency: {
     fights: number;
@@ -301,6 +308,17 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   }
   if (end === 'stalled' && !world.stallLog.some((s) => s.reason.startsWith('batch:')))
     recordStall(world, detail.startsWith('moves bound') ? 'batch:moves-bound' : 'batch:wait-bound', nextAutoplayGoal(world));
+  const milestoneFiles: string[] = [];
+  if (opts.milestoneDir) {
+    mkdirSync(opts.milestoneDir, { recursive: true });
+    for (const id of MILESTONE_ORDER) {
+      const data = world.milestoneSaves[id];
+      if (!data) continue;
+      const filename = `${seed}-${id}.json`;
+      writeFileSync(join(opts.milestoneDir, filename), exportSaveData(data));
+      milestoneFiles.push(filename);
+    }
+  }
   return {
     seed,
     end,
@@ -314,6 +332,8 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     stalls: [...world.stallLog],
     areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
     horses: horseMounted ? (world.party.shape === PartyShape.Horse ? 'mounted' : 'bought') : 'none',
+    milestones: MILESTONE_ORDER.filter((id) => world.milestoneCaptured.has(id)),
+    milestoneFiles,
     amplifiedCasts: world.cheatAmplifiedCasts,
     amplifiedPurchases: world.party.amplifiedPurchases,
     lifetime: {

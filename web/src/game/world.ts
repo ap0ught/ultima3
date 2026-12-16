@@ -281,6 +281,9 @@ export interface InventoryDiagnostics {
  * control), which is not a failure record at all. Batch reporting reads
  * both logs side by side (deaths per 1000 moves beside stalls per 1000).
  */
+/** Milestone checkpoint ids, shallowest first (capture order). */
+export type MilestoneId = 'kings' | 'exotics' | 'ambrosia' | 'marks' | 'serpent' | 'exodus';
+
 /** Resurrection-reserve policy: 'off' (no hold-back), 'auto' (dynamic 900/500 logic), or a flat gp amount. */
 export type ResurrectionReserveMode = 'off' | 'auto' | number;
 
@@ -694,6 +697,12 @@ export class World {
   deathLog: Tombstone[] = [];
   /** Session-only stall incidents (driver give-ups; NOT saved — see StallRecord). */
   stallLog: StallRecord[] = [];
+  /** Captured milestone saves this session (id -> SaveData); persisted to localStorage slots by main (save.ts milestoneSave). */
+  milestoneSaves: Partial<Record<MilestoneId, import('./save.ts').SaveData>> = {};
+  /** Milestones already captured this session (idempotence; restore clears later ones — see autoplay clearMilestonesAfter). */
+  milestoneCaptured: Set<MilestoneId> = new Set();
+  /** Live-game hook: persist a freshly captured milestone (main wires localStorage). */
+  onMilestoneCaptured: ((id: MilestoneId, data: import('./save.ts').SaveData) => void) | null = null;
   /** Resurrection-reserve policy (session/planner variable, NOT a saved setting): 'off' default — see resurrectionReserve in autoplay.ts. */
   resurrectionReserveMode: ResurrectionReserveMode = 'off';
   /** Party moves at the start of each party slot's current life (age = moves − this). */
@@ -1388,6 +1397,8 @@ export class World {
     this.gatesKnown = [];
     this.deathLog = [];
     this.stallLog = [];
+    this.milestoneSaves = {};
+    this.milestoneCaptured = new Set();
     this.lifeStartMoves = [0, 1, 2, 3].map(() => this.party.moves);
     this.deathCounts = [0, 0, 0, 0];
     this.revivedCounts = [0, 0, 0, 0];

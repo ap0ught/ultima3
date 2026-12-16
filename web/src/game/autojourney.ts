@@ -36,14 +36,14 @@
  */
 
 import type { World } from './world.ts';
-import { recordStall } from './world.ts';
+import { recordStall, hasAllExotics } from './world.ts';
 import type { GameIO, MenuOption, MenuPlacement, SpellFlash, AdjustRow, CommandScope } from './io.ts';
 import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
 import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
-import { autoSellPlan, autoUpgradePlan, shop } from './shops.ts';
+import { autoSellPlan, autoUpgradePlan, shop, postExoticsEquipSwaps } from './shops.ts';
 import { levelUpDue } from './player.ts';
 import { getChest, chestHere } from './actions.ts';
 import { partySurvivesBombTrap, quickSafeChest, safeChestCaster } from './spells.ts';
@@ -1554,6 +1554,16 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
     return false;
   };
 
+  // Post-exotics liquidation: equip swaps first (exotic armour on everyone
+  // who has one bagged; non-keeper readied weapons swapped to keepers),
+  // then the sell passes below run the keeper-only demand (shops.ts).
+  // Sell price equals buy price, so this is lossless; proceeds feed the
+  // healer/reserve/shrine logic below in their existing order.
+  if (hasAllExotics(world)) {
+    postExoticsEquipSwaps(world);
+    const proceeds = [...autoSellPlan(world, true), ...autoSellPlan(world, false)].reduce((s, x) => s + x.proceeds, 0);
+    if (proceeds > 0) result.actions.push(`post-exotics liquidation (+${proceeds}gp)`);
+  }
   // Sell spares first, in both equipment shops: gold for the rest.
   if (autoSellPlan(world, true).length) await visitShop(3, 'S', 'sold spare weapons');
   if (!result.stopped && autoSellPlan(world, false).length) await visitShop(4, 'S', 'sold spare armour');

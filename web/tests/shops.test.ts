@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
-import { shop, autoUpgradePlan, autoSellPlan } from '../src/game/shops.ts';
+import { shop, autoUpgradePlan, autoSellPlan, postExoticsEquipSwaps } from '../src/game/shops.ts';
+import { hasAllExotics } from '../src/game/world.ts';
 import { gearCard, hitChance } from '../src/game/cards.ts';
 import { ownedItems } from '../src/game/actions.ts';
 import { spellOption } from '../src/game/spells.ts';
@@ -811,5 +812,72 @@ describe('the shipped base party in a real shop (newWorld() defaults)', () => {
     const io = await runShop(world, 3, 3, ['S', '!', Key.Escape]);
     expect(io.output).toContain('No spares to sell.');
     expect(world.party.gear(true, 1)).toBe(1);
+  });
+});
+
+describe('post-exotics liquidation', () => {
+  function exoticsParty() {
+    const world = newWorld();
+    world.party.surfaceX = 37; // Dawn full stock: every index in the sell loop
+    party(world, [
+      ['T', 6, 3],
+      ['F', 5, 3],
+      ['C', 15, 7],
+      ['W', 15, 7],
+    ]);
+    world.party.setWeapons(15, 2);
+    world.party.setArmour(7, 2);
+    world.party.setWeapons(6, 3);
+    world.party.setWeapons(8, 2);
+    world.party.setWeapons(5, 3);
+    world.party.setWeapons(9, 2);
+    world.party.setWeapons(3, 1);
+    world.party.setWeapons(1, 7);
+    world.party.setArmour(2, 3);
+    world.party.setArmour(3, 2);
+    world.party.setArmour(4, 1);
+    return world;
+  }
+
+  it('swaps exotic armour on everyone and sells everything but keepers, proceeds exact by count', () => {
+    const world = exoticsParty();
+    expect(hasAllExotics(world)).toBe(true);
+    postExoticsEquipSwaps(world);
+    for (let m = 0; m < 4; m++) {
+      expect(world.member(m).bytes[40]).toBe(7); // exotic armour worn
+      expect(world.member(m).bytes[48]).toBe(15); // exotic readied (bag held 2, C/W already had theirs)
+    }
+    const weapons = autoSellPlan(world, true);
+    const byIndex = new Map(weapons.map((s) => [s.index, s]));
+    expect(byIndex.get(6)?.count).toBe(4); // 3 bagged + thief's returned sword: demand 0
+    expect(byIndex.get(8)?.count).toBe(2); // axes: demand 0
+    expect(byIndex.get(1)?.count).toBe(3); // daggers: keep 4 pooled of 7
+    expect(byIndex.has(5)).toBe(false); // plain bows: spare per exotic holder (4) covers the bag (3+1 returned)
+    const armour = autoSellPlan(world, false);
+    const armourByIndex = new Map(armour.map((s) => [s.index, s]));
+    expect(armourByIndex.get(2)?.count).toBe(3);
+    expect(armourByIndex.get(3)?.count).toBe(4); // 2 bagged + 2 returned by the armour swaps
+    expect(armourByIndex.get(4)?.count).toBe(1);
+    // Ranged keepers retained at least one per exotic holder across sling/bows.
+    const rangedKept = [3, 5, 9, 13].reduce((sum, i) => {
+      const supply = world.party.gear(true, i) + (i === 5 ? 0 : 0);
+      return sum + (supply - (byIndex.get(i)?.count ?? 0));
+    }, 0);
+    expect(rangedKept).toBeGreaterThanOrEqual(4);
+    // Castle availability post-liquidation: an exotic weapon per living member (equipped here).
+    const exoticWeapons = [0, 1, 2, 3].filter((m) => world.member(m).bytes[48] === 15).length + world.party.gear(true, 15);
+    expect(exoticWeapons).toBeGreaterThanOrEqual(4);
+  });
+
+  it('pre-exotics: no swaps and normal upgrade demand (a demanded sword is not fully sold)', () => {
+    const world = exoticsParty();
+    world.party.setArmour(7, 0);
+    world.member(2).bytes[40] = 3;
+    world.member(3).bytes[40] = 3;
+    expect(hasAllExotics(world)).toBe(false);
+    postExoticsEquipSwaps(world); // no-op pre-exotics
+    expect(world.member(1).bytes[48]).toBe(5);
+    const swordSale = autoSellPlan(world, true).find((s) => s.index === 6);
+    expect(swordSale?.count ?? 0).toBeLessThan(3); // fighter still demands the sword as an upgrade over his bow
   });
 });

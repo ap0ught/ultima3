@@ -9,7 +9,7 @@
  *   0 pub, 1 grocer, 2 healer, 3 weapons, 4 armour, 5 guild, 6 oracle, 7 horses
  */
 
-import { World } from './world.ts';
+import { World, hasAllExotics } from './world.ts';
 import { type GameIO, Sound, inputNumber, yesNo, letterOptions, type MenuOption } from './io.ts';
 import { PlayerRecord } from './player.ts';
 import { addGold } from './actions.ts';
@@ -232,19 +232,82 @@ export function autoSellPlan(world: World, isWeapon: boolean): AutoSellSale[] {
   const priceBase = isWeapon ? 24 : 40;
   const inUseBase = isWeapon ? 48 : 40;
   const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  // Post-exotics liquidation demand (owner policy, once every living member
+  // has an Exotic weapon+armour available): keepers only — exotic sets are
+  // outside the loop bound anyway (i < last <= 15/7), each missile member's
+  // best usable ranged weapon, one plain bow per Exotic holder (spare-bow
+  // logic), and up to 4 pooled spare daggers. Everything else sells: sell
+  // price equals buy price in this port (priceOf both ways), so liquidation
+  // is lossless. Pre-exotics demand is the classic strict-upgrade count.
+  const liquidate = hasAllExotics(world);
+  const bestRanged = new Map<number, number>();
+  if (liquidate && isWeapon) {
+    for (const m of living) {
+      let best = 0;
+      for (const i of SHOOTS) if (world.canUse(world.member(m), true, i) && weaponValue(i) > weaponValue(best)) best = i;
+      if (best > 0) bestRanged.set(m, best);
+    }
+  }
+  const keeperDemand = (i: number, supply: number): number => {
+    if (!isWeapon) return 0; // exotic armour (7) is outside the loop; all else sells
+    if (i === 1) return Math.min(supply, 4); // pooled spare daggers (manual throws; autocombat never throws)
+    let demand = 0;
+    for (const m of living) {
+      if (bestRanged.get(m) === i) demand++;
+      if (i === 5 && world.member(m).bytes[48] === 15) demand++; // spare bow per Exotic holder
+    }
+    return demand;
+  };
   const sales: AutoSellSale[] = [];
   for (let i = 1; i < last; i++) {
     const supply = world.party.gear(isWeapon, i);
     if (supply < 1) continue;
-    const demand = living.filter((m) => {
-      const equipped = world.member(m).bytes[inUseBase];
-      if (isWeapon && i === 5 && equipped === 15) return true; // a spare bow for an Exotic holder, kept
-      return isUpgrade(world, m, isWeapon, equipped, i);
-    }).length;
+    const demand = liquidate
+      ? keeperDemand(i, supply)
+      : living.filter((m) => {
+          const equipped = world.member(m).bytes[inUseBase];
+          if (isWeapon && i === 5 && equipped === 15) return true; // a spare bow for an Exotic holder, kept
+          return isUpgrade(world, m, isWeapon, equipped, i);
+        }).length;
     const count = supply - demand;
     if (count > 0) sales.push({ index: i, count, proceeds: count * priceOf(world, priceBase + i) });
   }
   return sales;
+}
+
+/**
+ * Post-exotics equip swaps (policy-IO equivalent of Ready/Wear: World.equip
+ * is the same mutation the Ready command performs). Every living member
+ * wears Exotic Armour when the bag holds one; a member readied with a
+ * non-keeper weapon (not Exotic, not their best ranged, not a kept dagger)
+ * swaps to a keeper from the bag (Exotic first), returning the old weapon
+ * to the bag for the sell pass. No-op before exotics complete.
+ */
+export function postExoticsEquipSwaps(world: World): void {
+  if (!hasAllExotics(world)) return;
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  const bestRangedOf = (m: number): number => {
+    let best = 0;
+    for (const i of SHOOTS) if (world.canUse(world.member(m), true, i) && weaponValue(i) > weaponValue(best)) best = i;
+    return best;
+  };
+  for (const m of living) {
+    const p = world.member(m);
+    if (p.bytes[40] !== 7 && world.party.gear(false, 7) > 0 && world.canUse(p, false, 7)) world.equip(p, false, 7);
+  }
+  for (const m of living) {
+    const p = world.member(m);
+    const equipped = p.bytes[48];
+    if (equipped === 15) continue;
+    const best = bestRangedOf(m);
+    if (equipped !== 0 && equipped !== best && equipped !== 1) {
+      if (world.party.gear(true, 15) > 0 && world.canUse(p, true, 15)) world.equip(p, true, 15);
+      else if (best > 0 && world.party.gear(true, best) > 0) world.equip(p, true, best);
+    } else if (equipped === 0) {
+      if (world.party.gear(true, 15) > 0 && world.canUse(p, true, 15)) world.equip(p, true, 15);
+      else if (best > 0 && world.party.gear(true, best) > 0) world.equip(p, true, best);
+    }
+  }
 }
 
 /** Mirrors `Shop()`. `shop` is the Y coordinate & 7; `member` is 0..3. */

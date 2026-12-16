@@ -195,6 +195,20 @@ export interface TombstoneInventory {
   betterArmourInBag: boolean;
 }
 
+/** Exotic weapons/armour in all: equipped, plus the pooled bag's. (Moved from autoplay.ts.) */
+export function exoticCount(world: World, isWeapon: boolean): number {
+  const base = isWeapon ? PlayerOffset.WeaponReadied : PlayerOffset.ArmourWorn;
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  const equipped = living.filter((m) => world.member(m).bytes[base] === (isWeapon ? 15 : 7)).length;
+  return equipped + world.party.gear(isWeapon, isWeapon ? 15 : 7);
+}
+
+/** One exotic weapon AND armour per living member, equipped or bagged (post-exotics liquidation gate). */
+export function hasAllExotics(world: World): boolean {
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m)).length;
+  return exoticCount(world, true) >= living && exoticCount(world, false) >= living && living > 0;
+}
+
 /** Snapshot the party inventory for a death/stall record (deep-copied counts). */
 export function captureInventory(world: World, slot: number): TombstoneInventory {
   const p = world.member(slot);

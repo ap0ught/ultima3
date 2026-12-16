@@ -31,6 +31,7 @@ import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
 import type { World } from '../src/game/world.ts';
+import { autoSellPlan, postExoticsEquipSwaps } from '../src/game/shops.ts';
 
 const hooks = (world: World, io: FakeIO): TurnHooks => makeHooks(world, io, { showBall: async () => {} });
 
@@ -434,6 +435,46 @@ describe('townRoutine', () => {
     expect(result.actions).not.toContain('bought food');
     expect(result.actions.join(' ')).not.toContain('auto-upgraded');
   });
+
+  it('post-exotics liquidation: swaps, sells to keepers, gold delta exact, labelled', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['T', 6, 3],
+      ['F', 5, 3],
+      ['C', 15, 7],
+      ['W', 15, 7],
+    ]);
+    world.autoJourney = true;
+    world.party.surfaceX = 37; // Dawn full stock for the sell loops
+    world.party.setWeapons(15, 2);
+    world.party.setArmour(7, 2);
+    world.party.setWeapons(6, 3);
+    world.party.setWeapons(1, 7);
+    world.party.setArmour(2, 3);
+    world.party.gold = 2000;
+    world.party.food = 400;
+    world.party.keys = 5;
+    world.party.torches = 10;
+    // Expected proceeds: swaps first (idempotent when the routine re-runs them).
+    postExoticsEquipSwaps(world);
+    const expected = [...autoSellPlan(world, true), ...autoSellPlan(world, false)].reduce((s, x) => s + x.proceeds, 0);
+    expect(expected).toBeGreaterThan(0);
+    const goldBefore = world.party.gold;
+    const result = await townRoutine(world, io, hooks(world, io), {
+      foodTarget: 400,
+      keysTarget: 5,
+      torchesTarget: 10,
+      powdersTarget: 0,
+      gemsTarget: 0,
+    });
+    expect(result.stopped).toBe(false);
+    expect(result.actions.some((a) => a.startsWith('post-exotics liquidation'))).toBe(true);
+    expect(world.party.gold).toBe(goldBefore + expected); // nothing else spent: targets met, nobody hurt, no upgrades past exotic
+    expect(world.party.gear(true, 6)).toBe(0); // swords all sold
+    expect(world.party.gear(false, 2)).toBe(0); // leather all sold
+    expect(world.party.gear(true, 1)).toBeLessThanOrEqual(4); // daggers kept <= 4
+    for (let m = 0; m < 4; m++) expect(world.member(m).bytes[40]).toBe(7);
+  }, 180000);
 
   it('heals even when the healer merchant has wandered off his counter', async () => {
     const { world, io } = townScene();

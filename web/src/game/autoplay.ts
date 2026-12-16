@@ -19,6 +19,7 @@
  */
 
 import type { World } from './world.ts';
+import { hasAllExotics, exoticCount } from './world.ts';
 import { type GameIO, type MenuOption } from './io.ts';
 import {
   journeyTo,
@@ -90,13 +91,8 @@ const everyAliveHas = (world: World, bit: number) => {
   const alive = aliveMembers(world);
   return alive.length > 0 && alive.every((m) => (world.member(m).marks & bit) !== 0);
 };
-/** Exotic weapons/armour in all: equipped, plus the pooled bag's. One per living member is the goal. */
-const exoticCount = (world: World, isWeapon: boolean) =>
-  aliveMembers(world).filter(
-    (m) => world.member(m).bytes[isWeapon ? PlayerOffset.WeaponReadied : PlayerOffset.ArmourWorn] === (isWeapon ? 15 : 7),
-  ).length + world.party.gear(isWeapon, isWeapon ? 15 : 7);
-const hasAllExotics = (world: World) =>
-  exoticCount(world, true) >= aliveMembers(world).length && exoticCount(world, false) >= aliveMembers(world).length;
+/** Exotic weapons/armour in all: equipped, plus the pooled bag's. One per living member is the goal.
+ * (hasAllExotics itself lives in world.ts, shared with shops liquidation.) */
 
 /**
  * Free-equip pass before Exodus' castle (no purchases, no town trip):

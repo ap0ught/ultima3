@@ -120,6 +120,25 @@ contains except the pooled gold, food and gear.
   armour. Gems, keys, powders and torches are bytes 56-59 of the party
   record. Forming a party pools everything; dispersing deals it out, to
   members who can use each item first.
+  Exotic weapons, against the Codex [Exotic Weapons page](https://wiki.ultimacodex.com/wiki/Exotic_Weapons)
+  (CC BY-SA 3.0, own-words summary): the only weapons that harm Castle
+  Death's creatures — the only ones that work inside the castle on the
+  Isle of Fire — rated 4-49 damage, buried on a small island southeast
+  of Fawn, with clues spoken by the inhabitants of Grey and Dawn. Here
+  the DIG word at (33,3) adds weapon 15 to the bag (`interact.ts`): three
+  east and one south of Fawn's portal square (30,2) (`journeyPlaces`),
+  the journal hint's "islet east of Fawn, its east square" (`journal.ts`).
+  Inside Exodus' castle every other weapon simply misses (`combat.ts`).
+  The page's 49 is exactly the exotic's weapon term in our damage roll
+  (3×15+4, within `rand(0, strength|1) + strength/2 + 3×weapon + 4`), so
+  the ratings correspond at the weapon term — but our totals run higher,
+  by the strength terms on top. The clue chain is ours as well: Grey#3-5
+  (Grey#4 reveals Dawn), Dawn#2-3 teaching DIG, plus LCB Towne#3 and
+  East Montor#7 stops (`journal.ts` CLUES). The FM Towns version's
+  credits plaque on a neighbouring islet is trivia absent here (no
+  plaque dig exists in the tree). Planner-side this is already embodied:
+  spare-bow switching in `autocombat.ts` keeps an Exotic readied only
+  where it can reach a target (see Auto combat above).
 - **The save file** is at version 6: the journal came in at 5 and the
   moongate marks on the cloth map at 6. Older saves load with those empty.
   `Export game` writes `{ game, format, exported, save, automap }` as JSON;
@@ -394,7 +413,7 @@ that project's JSONL schema, `py_exodus/autoplay/tracer.py`; summarised with
 its `scripts/autoplay_atlas.py`), not the published 484/500. Reproduce
 commands are in `DEVELOPMENT.md`'s tools section.
 
-- Command: `uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir /tmp/opencode/pybatch-doc`
+- Command: `uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir traces/pybatch-doc`
   (canonical Thief/Fighter/Cleric/Wizard party, fresh per seed; ~200 s CPU
   per finished run).
 - Outcome: 4/5 won — seeds 0, 2, 3, 4 at 83,265 / 85,254 / 81,389 / 80,844

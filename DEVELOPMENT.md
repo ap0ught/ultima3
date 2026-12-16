@@ -40,9 +40,9 @@ the development build in a browser with a controller's keys only, and
 The py-exodus reference run documented in [`web/README.md`](web/README.md)
 (Autoplay) can be re-measured from a py-exodus checkout — a separate tree,
 used read-only here. In that tree:
-`uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir /tmp/opencode/pybatch-doc`
+`uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir traces/pybatch-doc`
 plays seeds 0-4 with the canonical party and writes one gzipped trace per
-seed, and `uv run python scripts/autoplay_atlas.py /tmp/opencode/pybatch-doc --list`
+seed, and `uv run python scripts/autoplay_atlas.py traces/pybatch-doc --list`
 summarises outcomes, milestone steps and goal shares. The documented
 2026-12-15 sample (4/5 won) came from exactly that command; a finished
 seed takes ~200 s CPU, so keep the seed set small.

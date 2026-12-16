@@ -281,6 +281,9 @@ export interface InventoryDiagnostics {
  * control), which is not a failure record at all. Batch reporting reads
  * both logs side by side (deaths per 1000 moves beside stalls per 1000).
  */
+/** Resurrection-reserve policy: 'off' (no hold-back), 'auto' (dynamic 900/500 logic), or a flat gp amount. */
+export type ResurrectionReserveMode = 'off' | 'auto' | number;
+
 export interface StallRecord {
   /** Which bound/locus tripped: journey:passes, journey:aside, journey:no-progress, journey:bump-gave-up, journey:maxSteps, dungeon:unreachable, dungeon:no-progress, batch:wait-bound, batch:moves-bound. */
   reason: string;
@@ -685,6 +688,8 @@ export class World {
   deathLog: Tombstone[] = [];
   /** Session-only stall incidents (driver give-ups; NOT saved — see StallRecord). */
   stallLog: StallRecord[] = [];
+  /** Resurrection-reserve policy (session/planner variable, NOT a saved setting): 'off' default — see resurrectionReserve in autoplay.ts. */
+  resurrectionReserveMode: ResurrectionReserveMode = 'off';
   /** Party moves at the start of each party slot's current life (age = moves − this). */
   lifeStartMoves: number[] = [0, 0, 0, 0];
   /** Deaths per party slot so far (drives Tombstone.lifeNumber). */

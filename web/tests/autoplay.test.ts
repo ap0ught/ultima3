@@ -827,6 +827,7 @@ describe('resurrection reserve + gold farm', () => {
     }
     world.member(1).status = 'D';
     world.member(1).hitPoints = 0;
+    world.resurrectionReserveMode = 'auto'; // farm/reserve tests pin the legacy auto reserve explicitly (default is now off)
     world.party.gold = 100;
     world.party.food = 500;
     return { world, io: new FallbackIO(world.resources) };
@@ -847,6 +848,11 @@ describe('resurrection reserve + gold farm', () => {
     world.member(2).bytes[23] = 'C'.charCodeAt(0);
     world.member(2).mana = 99;
     expect(resurrectionReserve(world, false)).toBe(0);
+    // Mode flag: off zeroes even an unfieldable dead member; numeric is a flat amount.
+    world.member(2).bytes[23] = 'F'.charCodeAt(0);
+    expect(resurrectionReserve(world, false, 'off')).toBe(0);
+    expect(resurrectionReserve(world, false, 'auto')).toBe(500);
+    expect(resurrectionReserve(world, false, 300)).toBe(300);
   });
 
   it('farms chests to the reserve before the leg, then proceeds', async () => {
@@ -865,6 +871,21 @@ describe('resurrection reserve + gold farm', () => {
       expect(result.outcome).toBe('stopped');
       expect(io.output).toContain('Gold farm');
       expect(world.party.gold).toBeGreaterThanOrEqual(500);
+    } finally {
+      restoreGates();
+    }
+  }, 180000);
+
+  it('reserve off: the farm step is skipped entirely (no Gold farm leg)', async () => {
+    const { world, io } = farmScene(); // pins world mode 'auto' in the helper; opts override to off
+    const restoreGates = silenceMoongates(world);
+    try {
+      const result = await runAutoplay(world, io, hooks(world, io), {
+        resurrectionReserve: 'off',
+        shouldStop: () => io.output.includes('Kings:'),
+      });
+      expect(result.outcome).toBe('stopped');
+      expect(io.output).not.toContain('Gold farm');
     } finally {
       restoreGates();
     }

@@ -36,7 +36,7 @@
  */
 
 import type { World } from './world.ts';
-import { recordStall, hasAllExotics } from './world.ts';
+import { recordStall, hasAllExotics, type ResurrectionReserveMode } from './world.ts';
 import type { GameIO, MenuOption, MenuPlacement, SpellFlash, AdjustRow, CommandScope } from './io.ts';
 import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
@@ -1415,6 +1415,8 @@ export interface TownRoutineOptions extends JourneyOptions {
   /** Powders/gems are bought only to an explicit target; keys and torches are the routine's defaults. */
   powdersTarget?: number;
   gemsTarget?: number;
+  /** Resurrection-reserve policy override (default: World.resurrectionReserveMode, 'off'). */
+  resurrectionReserve?: ResurrectionReserveMode;
 }
 
 export interface TownRoutineResult {
@@ -1588,7 +1590,8 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
     const s = world.member(m).status;
     return sum + (s === 'A' ? HEALER_COST['4'] : s === 'D' ? HEALER_COST['3'] : 0);
   }, 0);
-  const reserveHeld = raisingOwed > 0 && world.plannerGold() < raisingOwed;
+  const reserveMode = opts.resurrectionReserve ?? world.resurrectionReserveMode;
+  const reserveHeld = reserveMode !== 'off' && raisingOwed > 0 && world.plannerGold() < raisingOwed;
 
   // Guild supplies, then food.
   if (
@@ -1607,8 +1610,8 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
     await visitShop(1, 'B', 'bought food');
 
   // Auto-upgrade equipment, weapons then armour.
-  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, true).length) await visitShop(3, 'B', 'auto-upgraded weapons');
-  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, false).length) await visitShop(4, 'B', 'auto-upgraded armour');
+  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, true, reserveMode).length) await visitShop(3, 'B', 'auto-upgraded weapons');
+  if (!result.stopped && !reserveHeld && autoUpgradePlan(world, false, reserveMode).length) await visitShop(4, 'B', 'auto-upgraded armour');
 
   // Lord British's level-ups, one audience per member due.
   const lbSlot = Array.from({ length: 32 }, (_, i) => i).find((i) => world.monsters.type(i) === MapValue.LordBritish);

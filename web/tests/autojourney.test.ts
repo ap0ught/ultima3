@@ -424,6 +424,7 @@ describe('townRoutine', () => {
     world.member(3).status = 'D';
     world.member(3).hitPoints = 0;
     world.autoJourney = true;
+    world.resurrectionReserveMode = 'auto'; // pin the legacy reserve explicitly (default is now off)
     world.party.gold = 300; // resurrection costs 500: not yet affordable
     world.party.keys = 0;
     world.party.torches = 0;
@@ -434,6 +435,27 @@ describe('townRoutine', () => {
     expect(result.actions).not.toContain('guild supplies');
     expect(result.actions).not.toContain('bought food');
     expect(result.actions.join(' ')).not.toContain('auto-upgraded');
+  });
+
+  it('reserve off (default): the same dead-member purse buys guild supplies instead of holding back', async () => {
+    const { world, io } = townScene();
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(3).status = 'D';
+    world.member(3).hitPoints = 0;
+    world.autoJourney = true; // resurrectionReserveMode defaults to 'off'
+    world.party.gold = 300;
+    world.party.keys = 0;
+    world.party.torches = 0;
+    world.party.food = 150;
+    const result = await townRoutine(world, io, hooks(world, io));
+    expect(result.stopped).toBe(false);
+    expect(result.actions).toContain('guild supplies');
+    expect(world.party.keys).toBeGreaterThan(0);
   });
 
   it('post-exotics liquidation: swaps, sells to keepers, gold delta exact, labelled', async () => {

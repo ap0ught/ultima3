@@ -9,7 +9,7 @@
  *   0 pub, 1 grocer, 2 healer, 3 weapons, 4 armour, 5 guild, 6 oracle, 7 horses
  */
 
-import { World, hasAllExotics } from './world.ts';
+import { World, hasAllExotics, type ResurrectionReserveMode } from './world.ts';
 import { type GameIO, Sound, inputNumber, yesNo, letterOptions, type MenuOption } from './io.ts';
 import { PlayerRecord } from './player.ts';
 import { addGold } from './actions.ts';
@@ -142,14 +142,18 @@ export interface AutoUpgradeStep {
  * phase) the whole purse may go on gear. The plan is shown and confirmed
  * before anything is bought. Pure: it changes nothing.
  */
-export function autoUpgradePlan(world: World, isWeapon: boolean): AutoUpgradeStep[] {
+export function autoUpgradePlan(
+  world: World,
+  isWeapon: boolean,
+  mode: ResurrectionReserveMode = world.resurrectionReserveMode,
+): AutoUpgradeStep[] {
   const last = stockTop(world, isWeapon);
   const priceBase = isWeapon ? 24 : 40;
   const inUseBase = isWeapon ? 48 : 40;
   const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
   const simEquipped = [0, 1, 2, 3].map((m) => world.member(m).bytes[inUseBase]);
   const simBag = Array.from({ length: 16 }, (_, i) => (i > 0 ? world.party.gear(isWeapon, i) : 0));
-  const reserve = living.some((m) => world.member(m).level >= 3) ? 500 : 0; // keep a raising affordable (see header)
+  const reserve = mode === 'auto' ? (living.some((m) => world.member(m).level >= 3) ? 500 : 0) : typeof mode === 'number' ? mode : 0; // keep a raising affordable (see header)
   let gold = Math.max(0, world.plannerGold() - reserve);
   const steps: AutoUpgradeStep[] = [];
 

@@ -24,7 +24,7 @@
  */
 
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
-import type { World, Tombstone } from '../../src/game/world.ts';
+import type { World, Tombstone, ResurrectionReserveMode } from '../../src/game/world.ts';
 import {
   aggregateTombstones,
   aggregateAreaDanger,
@@ -230,6 +230,16 @@ if (RULES !== 'story' && RULES !== 'modern' && RULES !== 'classic') {
   process.exit(2);
 }
 console.log(`rules: ${RULES}`);
+/** Resurrection reserve (--reserve auto|off|<gp>, default off = the World session default). */
+const RESERVE_ARG = arg('reserve') ?? (args.includes('--reserve') ? args[args.indexOf('--reserve') + 1] : undefined) ?? 'off';
+const RESERVE_MODE: ResurrectionReserveMode | 'invalid' =
+  RESERVE_ARG === 'auto' || RESERVE_ARG === 'off' ? RESERVE_ARG : /^\d+$/.test(RESERVE_ARG) ? Number(RESERVE_ARG) : 'invalid';
+if (RESERVE_MODE === 'invalid') {
+  console.log(`error: unknown --reserve '${RESERVE_ARG}' (known: auto, off, <gp>)`);
+  process.exit(2);
+}
+const RESERVE: ResurrectionReserveMode = RESERVE_MODE;
+if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 function applyRules(world: World, rules: string): void {
   world.poisonKills = rules === 'classic';
   world.starvation = rules === 'classic' ? 'classic' : rules === 'modern' ? 'mild' : 'none';
@@ -322,6 +332,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
   const world = newWorld(seed);
   standardParty(world);
   applyRules(world, RULES);
+  world.resurrectionReserveMode = RESERVE;
   if (FAITHFUL) world.cheatFaithfulDecisions = true;
   if (DIAGNOSTIC) {
     for (const name of DIAGNOSTIC_CHEATS) {
@@ -349,6 +360,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
   try {
     const r = await runAutoplay(world, io, seedHooks, {
       horses: HORSES || undefined,
+      resurrectionReserve: RESERVE,
       shouldStop,
       onProgress: (line) => {
         trace.push(line);
@@ -413,7 +425,8 @@ for (let i = 0; i < SEEDS; i++) {
       `eff fights${o.efficiency.fights} rounds${o.efficiency.rounds} kills${o.lifetime.kills} xp${o.efficiency.xpGained} ` +
       `taken/kill${o.lifetime.kills ? (o.lifetime.taken / o.lifetime.kills).toFixed(1) : '-'} healed/taken${o.lifetime.taken ? Math.round((o.lifetime.healed * 100) / o.lifetime.taken) : 0}% ` +
       `overhead${o.efficiency.journey.planned ? (o.efficiency.journey.steps / o.efficiency.journey.planned).toFixed(2) : '-'} goldnet${o.lifetime.goldEarned - o.lifetime.goldSpent} viol${o.efficiency.reserveViolations}` +
-      (HORSES ? ` horses:${o.horses}` : ''),
+      (HORSES ? ` horses:${o.horses}` : '') +
+      (RESERVE !== 'off' ? ` reserve:${RESERVE}` : ''),
   );
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)

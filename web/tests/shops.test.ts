@@ -458,6 +458,25 @@ describe('Auto upgrade and Auto sell spares (from py-exodus autoplay equipment l
   });
 });
 
+describe('resurrection reserve mode in the upgrade plan', () => {
+  it('auto holds 500 back at level 3 (no buys on 400gp); off spends the purse', () => {
+    const world = newWorld();
+    world.party.surfaceX = 0;
+    party(world, [
+      ['F', 1, 1],
+      ['F', 1, 1],
+      ['W', 0, 1],
+      ['C', 2, 1],
+    ]);
+    world.member(0).bytes[30] = 2; // level 3: the legacy auto reserve engages
+    world.party.gold = 400;
+    expect(autoUpgradePlan(world, true, 'auto')).toEqual([]);
+    const offPlan = autoUpgradePlan(world, true, 'off');
+    expect(offPlan.some((s) => s.member === 0 && s.price > 0)).toBe(true); // held-back gold spent on the level-3 fighter
+    expect(autoUpgradePlan(world, true)).toEqual(offPlan); // world default is now off
+  });
+});
+
 describe('confirmations refused, the gold cap, a full bag, and the dead', () => {
   it('Auto upgrade at No spends no gold and changes no weapon or bag count', async () => {
     const world = newWorld();

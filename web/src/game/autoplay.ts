@@ -19,7 +19,7 @@
  */
 
 import type { World } from './world.ts';
-import { hasAllExotics, exoticCount } from './world.ts';
+import { hasAllExotics, exoticCount, type ResurrectionReserveMode } from './world.ts';
 import { type GameIO, type MenuOption } from './io.ts';
 import {
   journeyTo,
@@ -80,6 +80,8 @@ export interface AutoplayOptions extends JourneyOptions {
   torchesTarget?: number;
   /** Progress trace sink (batch runner, diagnostics): grind rounds and fight starts. */
   onProgress?: (line: string) => void;
+  /** Resurrection-reserve policy override (default: World.resurrectionReserveMode, 'off'). */
+  resurrectionReserve?: ResurrectionReserveMode;
 }
 
 type LegResult = 'ok' | 'stopped' | 'dead' | 'failed' | 'hurt';
@@ -521,7 +523,13 @@ export async function grindUntilReady(
  * died this run (measured death spiral: upgrades+food drained the starter
  * purse to 38gp, then a bad hunt's deaths were unaffordable to mend).
  */
-export function resurrectionReserve(world: World, diedThisRun: boolean): number {
+export function resurrectionReserve(
+  world: World,
+  diedThisRun: boolean,
+  mode: ResurrectionReserveMode = world.resurrectionReserveMode,
+): number {
+  if (mode === 'off') return 0;
+  if (typeof mode === 'number') return Math.max(0, Math.floor(mode)); // flat hold-back amount
   const inParty = (m: number) => world.party.memberSlot(m) >= 0;
   const ashesUnfieldable =
     [0, 1, 2, 3].some((m) => inParty(m) && world.member(m).status === 'A') && fieldResurrectCaster(world, 31) === null;
@@ -1143,7 +1151,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   // below the current resurrection reserve target.
   world.party.onGoldDelta = (delta) => {
     if (delta < 0) {
-      const r = resurrectionReserve(world, diedThisRun || world.diedThisRunEver);
+      const r = resurrectionReserve(world, diedThisRun || world.diedThisRunEver, opts.resurrectionReserve);
       if (r > 0 && world.plannerGold() < r) world.reserveViolations++;
     }
   };
@@ -1203,7 +1211,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // Resurrection reserve (spell first, gold second — see resurrectionReserve):
     // prepare already resurrects when affordable; farm only tops the purse
     // back up when a death is unfieldable/unaffordable or contingency applies.
-    const reserve = resurrectionReserve(world, diedThisRun);
+    const reserve = resurrectionReserve(world, diedThisRun, opts.resurrectionReserve);
     if (reserve > 0 && world.plannerGold() < reserve) {
       printGoal(`Gold farm: resurrection reserve ${reserve}gp`);
       const farmed = await farmResurrectionReserve(world, io, hooks, opts, reserve);

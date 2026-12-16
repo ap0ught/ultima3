@@ -89,6 +89,23 @@ describe('auto-combat planning', () => {
     expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']);
   });
 
+  it('faithful FULLMP: the combat planner judges raw mana, not the cheat 99', () => {
+    const { world, c } = arena();
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.bytes[48] = 0;
+    p.mana = 0;
+    p.hitPoints = 150;
+    monster(c, 0, 5, 2);
+    world.spellFlags.repond = true; // past the free Repond cast (which plans at any mana, legit quirk)
+    world.cheats.fullMp = true;
+    world.cheatFaithfulDecisions = true;
+    // Legit choice set at 0 mana: a move/attack key, never a cast the
+    // faithful payment path would refuse (Mittar costs 5 > raw 0).
+    expect(autoCombatKeys(world, 0)[0]).not.toBe('C');
+    p.mana = 30; // raw mana the legit planner could spend: the cast returns
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']);
+  });
   it('asks a multi-class member which spell list to use', () => {
     const { world, c } = arena();
     const p = world.member(0);

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO, savedCopy } from './helpers.ts';
 import { CHEATS, activeCheats, assertNoCheats } from '../src/game/cheats.ts';
-import { quickHeal, processMagic, manaCap } from '../src/game/spells.ts';
+import { quickHeal, processMagic, manaCap, cast } from '../src/game/spells.ts';
+import { Key } from '../src/game/io.ts';
 import { grocerAmount } from '../src/game/autojourney.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
@@ -438,6 +439,19 @@ describe('diagnostic toggles: one-hit kills + infinite gold', () => {
       expect(world.cheatAmplifiedCasts).toBe(0); // cost 10 <= cap 25 (default WIS)
     });
 
+    it('cast() does not top up or refund raw mana in faithful mode', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.mana = 25;
+      world.cheats.fullMp = true;
+      world.cheatFaithfulDecisions = true;
+      io.keys.push('C', Key.Escape); // Heal (cost 10), then nobody: the cast cancels
+      expect(await cast(world, io, 2)).toBe(false);
+      expect(cleric.mana).toBe(25); // no top-up to 99, no refund above raw
+      expect(world.manaOf(2)).toBe(25);
+    });
     it('counts casts costing more than the raw mana cap as cheat-amplified', async () => {
       const world = newWorld();
       const io = new FakeIO(world.resources);

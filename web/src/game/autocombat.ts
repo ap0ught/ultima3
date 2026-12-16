@@ -405,7 +405,7 @@ class Planner {
     const isMulti = classIndex === 8 || classIndex === 10; // Druid, Ranger
     const isWizard = classIndex === 2 || classIndex === 6 || classIndex === 9 || isMulti; // Wizard, Lark, Alchemist
     const isCleric = classIndex === 1 || classIndex === 4 || classIndex === 7 || isMulti; // Cleric, Paladin, Illusionist
-    const magic = world.cheats.fullMp ? 99 : p.mana;
+    const magic = world.manaOf(member); // faithful FULLMP judges raw mana here too (no cheat-99 leak)
     const me = c.members[member];
     const x = me.x;
     const y = me.y;

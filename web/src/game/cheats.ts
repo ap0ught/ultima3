@@ -215,7 +215,8 @@ export const CHEATS: Cheat[] = [
     available: () => true,
     apply(world) {
       world.cheats.fullMp = !world.cheats.fullMp;
-      if (world.cheats.fullMp) for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0) world.member(m).mana = 99;
+      if (world.cheats.fullMp && !world.cheatFaithfulDecisions)
+        for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0) world.member(m).mana = 99; // faithful: topping raw mana would leak the cheat into decisions
       return `Full magic ${world.cheats.fullMp ? 'on' : 'off'}.`;
     },
   },

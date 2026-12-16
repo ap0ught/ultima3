@@ -70,7 +70,7 @@ export async function cast(world: World, io: GameIO, member?: number): Promise<b
       return false;
     }
   }
-  if (world.cheats.fullMp) world.member(member).mana = 99; // FULL MP: topped up before the spell lists are built
+  if (world.cheats.fullMp && !world.cheatFaithfulDecisions) world.member(member).mana = 99; // FULL MP: topped up before the spell lists are built (faithful: raw mana is the choice set)
   const books = spellBooks(world, member);
   let spell = NOT_A_MAGE;
   if (books.wizard && books.cleric) spell = await chooseEither(world, io, member);
@@ -591,7 +591,8 @@ export function failed(io: GameIO): void {
  * original said "Failed" and kept the mana.
  */
 function refund(world: World, io: GameIO, caster: number, spell: number): void {
-  world.member(caster).mana += spellCost(spell);
+  // Faithful FULLMP never deducted, so a refund would inflate raw mana past the legit purse.
+  if (!(world.cheats.fullMp && world.cheatFaithfulDecisions)) world.member(caster).mana += spellCost(spell);
   io.updateStats();
   cancelled(world, io);
 }
@@ -678,7 +679,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
       if (chosen < 0) return refund(world, io, member, spell);
       await processMagic(world, io, member, chosen);
       // The cleric's spell backed out of at its own prompt (its mana given back): Fal Divi's comes back with it.
-      if (world.commandCancelled) {
+      if (world.commandCancelled && !(world.cheats.fullMp && world.cheatFaithfulDecisions)) {
         p.mana += spellCost(spell);
         io.updateStats();
       }

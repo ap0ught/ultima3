@@ -48,6 +48,14 @@ export interface AutoDungeonOptions {
   markAll?: boolean;
   /** Only brand mark cells giving this bit (e.g. 0x20 Fire past a nearer 0x10 Force cell in the same dungeon). */
   markBit?: number;
+  /**
+   * Gold raid (Snake level 1 pattern): loot every reachable chest cell on
+   * level 0 (Appar Unem-first via the pending-chest discipline), healing in
+   * place when a heal is affordable, climbing out when hurt below the
+   * fight line or when no unlooted chest remains reachable. Outcome 'goal'
+   * when the raid completes (all reachable L1 chests looted).
+   */
+  raid?: boolean;
   shouldStop?: () => boolean;
   paceMs?: number;
 }
@@ -81,7 +89,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   let stuckCount = 0;
   let stuckStrikes = 0;
   const CHEST_ATTEMPTS = 3;
-  let mode: 'target' | 'mark' | 'exit' = opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
+  let mode: 'target' | 'mark' | 'raid' | 'exit' = opts.raid ? 'raid' : opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
   let markTaken = false;
   let goalReached = false;
@@ -238,18 +246,33 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
         mode = 'exit';
       }
     }
+    if (mode === 'raid') {
+      const hurt = [0, 1, 2, 3].some((m) => world.memberAlive(m) && world.member(m).hitPoints * 100 < world.member(m).maxHitPoints * 35);
+      if (hurt) {
+        if (healPlan(world) !== null) return QUICK_CAST_KEY; // mend in place, raid on
+        mode = 'exit'; // too hurt to mend here: climb out (caller heals at town)
+      }
+    }
     if (mode === 'exit' && d.level === 0 && (cell & DungeonCell.LadderUp) !== 0) return 'K';
     const goal =
-      mode === 'target' && opts.target
-        ? (level: number, x: number, y: number) => level === opts.target!.level && x === opts.target!.x && y === opts.target!.y
-        : mode === 'mark'
-          ? (level: number, x: number, y: number) =>
-              cellAt(level, x, y) === DungeonCell.Mark &&
-              (opts.markBit === undefined || 1 << ((x & 3) + 4) === opts.markBit) &&
-              (!opts.markAll || [0, 1, 2, 3].some((m) => world.memberAlive(m) && (world.member(m).marks & (1 << ((x & 3) + 4))) === 0))
-          : (level: number, x: number, y: number) => level === 0 && (cellAt(level, x, y) & DungeonCell.LadderUp) !== 0;
+      mode === 'raid'
+        ? (level: number, x: number, y: number) =>
+            level === 0 && cellAt(level, x, y) === DungeonCell.Chest && !looted.has(cellKey(level, x, y))
+        : mode === 'target' && opts.target
+          ? (level: number, x: number, y: number) => level === opts.target!.level && x === opts.target!.x && y === opts.target!.y
+          : mode === 'mark'
+            ? (level: number, x: number, y: number) =>
+                cellAt(level, x, y) === DungeonCell.Mark &&
+                (opts.markBit === undefined || 1 << ((x & 3) + 4) === opts.markBit) &&
+                (!opts.markAll || [0, 1, 2, 3].some((m) => world.memberAlive(m) && (world.member(m).marks & (1 << ((x & 3) + 4))) === 0))
+            : (level: number, x: number, y: number) => level === 0 && (cellAt(level, x, y) & DungeonCell.LadderUp) !== 0;
     const key = bfsFirstKey(goal);
     if (key) return key;
+    if (mode === 'raid') {
+      goalReached = true; // every reachable level-0 chest looted (or skipped): raid complete
+      mode = 'exit';
+      return nextKey(scope, timeoutMs);
+    }
     if (mode !== 'exit') {
       unreachable = true;
       mode = 'exit';

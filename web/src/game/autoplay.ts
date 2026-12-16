@@ -34,7 +34,7 @@ import {
   type JourneyResult,
 } from './autojourney.ts';
 import { runAutoDungeon } from './autodungeon.ts';
-import { otherCommand, enterShrine } from './interact.ts';
+import { otherCommand, enterShrine, statLimit } from './interact.ts';
 import { endTurn, exitToSurface, type TurnHooks } from './turn.ts';
 import { levelUpDue, PlayerOffset, MarkBit } from './player.ts';
 import { wrapWords } from './updateOffer.ts';
@@ -100,12 +100,47 @@ const hasAllExotics = (world: World) =>
 const cardsHeld = (world: World) =>
   [0, 1, 2, 3].reduce((bits, i) => bits | (aliveMembers(world).some((m) => (world.member(m).marks & (1 << i)) !== 0) ? 1 << i : 0), 0);
 
+/**
+ * Ambrosia stat unlock: every living caster's relevant casting stat at the
+ * area-spell threshold 50 (wizard-book INT, cleric-book WIS; multi-book
+ * casters need both — manaCap halves both stats for them, so 50 is the
+ * literal spec, not a cap-50 promise). Measured rationale: the cheapest
+ * area spell (Noxum) costs 50 mana, unreachable below stat 50 at the
+ * regen cap (spells.manaCap). Non-casters carry no target.
+ */
+export function castersReady(world: World): boolean {
+  const casters = aliveMembers(world).filter((m) => {
+    const b = spellBooks(world, m);
+    return b.wizard || b.cleric;
+  });
+  if (!casters.length) return false;
+  return casters.every((m) => {
+    const b = spellBooks(world, m);
+    const p = world.member(m);
+    if (b.wizard && p.intelligence < 50) return false;
+    if (b.cleric && p.wisdom < 50) return false;
+    return true;
+  });
+}
+
+/** Gold the remaining stat unlock costs at the shrines (100gp per point). */
+export function ambrosiaStatGoldNeeded(world: World): number {
+  let points = 0;
+  for (const m of aliveMembers(world)) {
+    const b = spellBooks(world, m);
+    const p = world.member(m);
+    if (b.wizard) points += Math.max(0, 50 - p.intelligence);
+    if (b.cleric) points += Math.max(0, 50 - p.wisdom);
+  }
+  return points * 100;
+}
+
 /** The first incomplete milestone, read from live party state alone. */
 export function nextAutoplayGoal(world: World): AutoplayGoalId {
   if (world.party.exodusDestroyed) return 'done';
   if (!everyAliveHas(world, MarkBit.Kings)) return 'kings';
   if (!hasAllExotics(world)) return 'exotics';
-  if (cardsHeld(world) !== 0x0f) return 'ambrosia';
+  if (cardsHeld(world) !== 0x0f || !castersReady(world)) return 'ambrosia'; // cards AND the stat unlock (repeated entries)
   if (!everyAliveHas(world, MarkBit.Fire) || !everyAliveHas(world, MarkBit.Force) || !everyAliveHas(world, MarkBit.Snake)) return 'marks';
   if (!world.journal.serpentParted) return 'serpent';
   return 'exodus';
@@ -533,6 +568,30 @@ async function dungeonMarkLeg(
   return everyAliveHas(world, bit) ? 'ok' : 'failed';
 }
 
+/**
+ * One Snake level-1 gold raid: travel to the Snake, drive L1 looting every
+ * chest (Appar Unem-first inside the driver), climb out. The measured-best
+ * gold source for shrine funding (21 chest cells on L1 at ~59gp mean loot
+ * vs sparse surface chest tiles; weakest encounter tier) — see the raid
+ * mode in autodungeon.ts. Bounded by the caller (trip count + gold target).
+ */
+async function raidSnakeLeg(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
+  const out = await journeyToPlace(world, io, 'snake', hooks, opts);
+  const leg = legOf(out.result);
+  if (leg !== 'ok') return leg;
+  if (out.entered !== 'dungeon') return 'failed';
+  enter(world, io);
+  const outcome = await runAutoDungeon(world, io, {
+    raid: true,
+    shouldStop: opts.shouldStop,
+    paceMs: opts.paceMs,
+  });
+  exitToSurface(world, io, hooks);
+  if (outcome === 'dead' || world.resurrecting) return 'dead';
+  if (outcome === 'stopped') return 'stopped';
+  return 'ok';
+}
+
 // ---------------------------------------------------------------------------
 // The autoplay policy IO: answers Other/shrine prompts from leg state,
 // delegating everything else (printing included) to the real IO.
@@ -554,10 +613,21 @@ interface AutoPolicyState {
 function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): GameIO {
   const policy = delegateIo(io) as unknown as Record<string, unknown>;
   const firstLiving = () => [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
-  const shrineMember = () => {
-    const offset = [18, 19, 20, 21][world.x & 3];
-    return aliveMembers(world).reduce((a, b) => (world.member(b).bytes[offset] < world.member(a).bytes[offset] ? b : a), firstLiving());
+  // Shrine donations target the stat unlock only: INT shrines raise the
+  // lowest-INT wizard-book caster, WIS shrines the lowest-WIS cleric-book
+  // caster; STR/DEX shrines (no unlock target) donate nothing. Measured
+  // against the old lowest-of-anyone policy, which spent purse on fighters'
+  // STR/DEX while casters stayed below the area-spell threshold.
+  const shrineTarget = (): number | null => {
+    const which = world.x & 3;
+    const want = which === 2 ? 'wizard' : which === 3 ? 'cleric' : null;
+    if (!want) return null;
+    const cands = aliveMembers(world).filter((m) => spellBooks(world, m)[want]);
+    if (!cands.length) return null;
+    const offset = [18, 19, 20, 21][which];
+    return cands.reduce((a, b) => (world.member(b).bytes[offset] < world.member(a).bytes[offset] ? b : a));
   };
+  const shrineMember = () => shrineTarget() ?? firstLiving();
   Object.assign(policy, {
     chooseMember: async (only?: number[], preferred?: number) => {
       if (world.combat) return io.chooseMember(only, preferred);
@@ -570,9 +640,17 @@ function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): Gam
     chooseOption: async (options: MenuOption[], echo: 'none' | 'key' | 'line', place?: Parameters<GameIO['chooseOption']>[2]) => {
       if (state.cardLetter && options.some((o) => o.key === state.cardLetter)) return state.cardLetter;
       if (state.shrine && options.some((o) => o.key === '0' && o.label.includes('nothing'))) {
-        const offset = [18, 19, 20, 21][world.x & 3];
-        const stat = world.member(shrineMember()).bytes[offset];
-        const digit = Math.max(0, Math.min(9, Math.floor(state.shrineBudget / 100), Math.floor(world.plannerGold() / 100), 99 - stat));
+        const target = shrineTarget();
+        if (target === null) return '0'; // no unlock target at this shrine: donate nothing
+        const which = world.x & 3;
+        const p = world.member(target);
+        const races = world.resources.strings.Races.map((r) => r[0]);
+        const cap = statLimit(Math.max(0, races.indexOf(p.race)), which);
+        const stat = p.bytes[[18, 19, 20, 21][which]];
+        const digit = Math.max(
+          0,
+          Math.min(9, Math.floor(state.shrineBudget / 100), Math.floor(world.plannerGold() / 100), Math.min(99, cap) - stat),
+        );
         state.shrineBudget -= digit * 100;
         return String(digit);
       }
@@ -738,6 +816,7 @@ export async function ambrosiaLeg(
   // and retries the entry — the whirlpool sail itself can fail on one wind
   // phase (measured seed 13: entry 3 unreachable with two cards banked).
   // Four consecutive card-less legs exhaust the bound and fail honestly.
+  state.shrineBudget = opts.shrineBudgetGold ?? 1800; // per whirlpool entry (the stat unlock costs more than one flat budget)
   const cardsNow = [0, 1, 2, 3].filter((i) => (cardsHeld(world) & (1 << i)) !== 0).length;
   if (cardsNow > state.ambrosiaCardsSeen) {
     state.ambrosiaCardsSeen = cardsNow;
@@ -756,7 +835,9 @@ export async function ambrosiaLeg(
     const r = await sailWhirlpool(world, io, hooks, legOpts);
     const leg = legOf(r);
     if (leg === 'stopped' || leg === 'dead') return leg;
-    if (leg !== 'ok') return partialProgressOk(); // party still home on Sosaria: retry after prepare
+    // Hurt on the entry sail: party still home — the planner mends and
+    // retries (hurtStreak owns that bound), do not burn no-progress.
+    if (leg !== 'ok') return leg === 'hurt' ? 'hurt' : partialProgressOk();
   }
   const policy = autoplayPolicyIo(world, io, state);
   // Field-heal between shrine legs (Sanctu via the quick cast, as the
@@ -818,7 +899,10 @@ export async function ambrosiaLeg(
     // seeds 2-5 stalled at (2,62) with Love banked). Zero cards held still
     // reports the failure honestly; repeated card-less bails exhaust the
     // retry bound (partialProgressOk) instead of looping forever.
-    if (world.party.location !== Location.Ambrosia) return partialProgressOk();
+    // Hurt-exhaustion is NOT partial progress: it sails home and returns
+    // 'hurt' so the planner's mend-and-retry rhythm (hurtStreak bound)
+    // owns the retry instead of burning the no-progress counter.
+    if (world.party.location !== Location.Ambrosia) return fallback === 'hurt' ? 'hurt' : partialProgressOk();
     return fallback;
   };
   const bitOf = (x: number) => 1 << (x & 3);
@@ -1171,9 +1255,50 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       case 'exotics':
         leg = await digExotics(world, io, hooks, travelOpts, state);
         break;
-      case 'ambrosia':
+      case 'ambrosia': {
+        // Fund the stat unlock first: raid Snake L1 until the purse covers
+        // the remaining shrine points (bounded trips; the leg proceeds
+        // anyway on bound exhaustion, like the grind gates). Between raids
+        // mend in the field (Sanctu) or re-prepare when below the line.
+        const needed = ambrosiaStatGoldNeeded(world);
+        for (let trip = 0; needed > 0 && world.plannerGold() < needed && trip < 6; trip++) {
+          printGoal(`Gold farm: Snake level 1 raid ${trip + 1}`);
+          const r = await raidSnakeLeg(world, io, hooks, travelOpts);
+          if (r === 'stopped') return { goals, outcome: 'stopped' };
+          if (r === 'dead') return { goals, outcome: 'dead' };
+          if (r !== 'ok') break;
+          if (opts.onProgress) opts.onProgress(`snake raid ${trip + 1}: gold ${world.plannerGold()}gp (stat unlock needs ${needed}gp)`);
+          if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) {
+            const prepared = await prepareAtTown(world, io, hooks, travelOpts);
+            if (prepared === 'stopped') return { goals, outcome: 'stopped' };
+            if (prepared === 'dead') return { goals, outcome: 'dead' };
+          } else {
+            for (let cast = 0; cast < 6 && healPlan(world) !== null; cast++) {
+              if (!aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 9)) break;
+              await quickHeal(world, io);
+              if (world.resurrecting) return { goals, outcome: 'dead' };
+            }
+          }
+        }
         leg = ambrosiaProceedable(world) ? await ambrosiaLeg(world, io, hooks, travelOpts, state) : 'failed';
+        if (opts.onProgress) {
+          const casters = aliveMembers(world)
+            .filter((m) => {
+              const b = spellBooks(world, m);
+              return b.wizard || b.cleric;
+            })
+            .map((m) => {
+              const p = world.member(m);
+              return `${p.classLetter} INT${p.intelligence}/WIS${p.wisdom}`;
+            })
+            .join(' ');
+          const cardBits = [0, 1, 2, 3].filter((i) => (cardsHeld(world) & (1 << i)) !== 0).length;
+          opts.onProgress(
+            `ambrosia entry done: leg=${leg} cards ${cardBits}/4 casters[${casters}] gold ${world.plannerGold()}gp unlock-need ${ambrosiaStatGoldNeeded(world)}gp`,
+          );
+        }
         break;
+      }
       case 'marks': {
         leg = 'ok';
         for (const [bit, place] of [

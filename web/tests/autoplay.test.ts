@@ -8,6 +8,8 @@ import {
   digExotics,
   evocareSerpent,
   ambrosiaLeg,
+  ambrosiaStatGoldNeeded,
+  castersReady,
   insertExodusCards,
   grindUntilReady,
   partyReady,
@@ -100,6 +102,10 @@ describe('nextAutoplayGoal', () => {
     expect(nextAutoplayGoal(world)).toBe('exotics');
     world.party.setWeapons(15, 4);
     world.party.setArmour(7, 4);
+    // Casters at the ambrosia unlock (default roster slot1 is a Ranger).
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(2).bytes[21] = 50;
+    world.member(3).bytes[20] = 50;
     expect(nextAutoplayGoal(world)).toBe('ambrosia');
     world.member(0).bytes[14] |= 0x0f;
     expect(nextAutoplayGoal(world)).toBe('marks');
@@ -310,6 +316,7 @@ describe('interaction legs', () => {
       world.returnY = 19;
       world.party.surfaceX = 46;
       world.party.surfaceY = 19;
+      world.party.gold = 5000; // scene purse refilled: mend/donation spend is plumbing here, not the tour's subject
       expect((await townRoutine(world, io, h)).stopped).toBe(false);
     };
     let hurtStreak = 0;
@@ -454,6 +461,9 @@ describe('interaction legs', () => {
 
   it('runAutoplay: failed prepare with a banked card still attempts the ambrosia leg', async () => {
     const { world, io, h } = ambrosiaScene([]);
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(2).bytes[21] = 50; // casters already unlocked: no raid-farm loop in this test
+    world.member(3).bytes[20] = 50;
     for (let m = 0; m < 4; m++) {
       const p = world.member(m);
       p.bytes[14] |= 0x80; // Kings done (marks byte)
@@ -469,6 +479,24 @@ describe('interaction legs', () => {
     expect(result.outcome).toBe('stopped');
     expect(result.goals).toContain('ambrosia');
     expect(cardsNow()).toBeGreaterThanOrEqual(2);
+  }, 180000);
+
+  it('shrine donations raise the wizard INT at the INT shrine, not the low-INT fighter', async () => {
+    const { world, io, h } = ambrosiaScene([
+      [53, 57, 25, 29],
+      [2, 6, 34, 38],
+      [43, 47, 50, 54],
+    ]);
+    const state = policyState();
+    state.shrineBudget = 1800;
+    // Fighter INT lowest of all (old policy would raise him); wizard INT 5.
+    // (Set classes explicitly: the default roster's slot1 is a Ranger.)
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(1).bytes[20] = 2;
+    world.member(3).bytes[20] = 5;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    expect(world.member(3).intelligence).toBeGreaterThan(5); // wizard raised
+    expect(world.member(1).intelligence).toBe(2); // fighter untouched
   }, 180000);
 
   it('digAtSite re-prepares (grocer) before travelling on an empty larder', async () => {
@@ -892,5 +920,41 @@ describe('runAutoplay', () => {
     const io = new FakeIO(world.resources);
     const result = await runAutoplay(world, io, hooks(world, io), { shouldStop: () => true });
     expect(result).toEqual({ goals: [], outcome: 'stopped' });
+  });
+});
+describe('ambrosia stat unlock (castersReady + shrine targeting)', () => {
+  it('castersReady gates on wizard INT / cleric WIS 50; needed gold counts points', () => {
+    const world = newWorld(5);
+    // Explicit classes (default roster slot1 is a Ranger multi-caster).
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    expect(world.member(2).classLetter).toBe('C');
+    expect(world.member(3).classLetter).toBe('W');
+    world.member(2).bytes[21] = 25; // cleric WIS
+    world.member(3).bytes[20] = 25; // wizard INT
+    expect(castersReady(world)).toBe(false);
+    expect(ambrosiaStatGoldNeeded(world)).toBe(5000);
+    world.member(2).bytes[21] = 49;
+    expect(castersReady(world)).toBe(false);
+    world.member(2).bytes[21] = 50;
+    expect(castersReady(world)).toBe(false); // wizard still short
+    world.member(3).bytes[20] = 50;
+    expect(castersReady(world)).toBe(true);
+    expect(ambrosiaStatGoldNeeded(world)).toBe(0);
+  });
+
+  it('goal stays ambrosia with cards complete but casters below 50', () => {
+    const world = newWorld(5);
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    for (let m = 0; m < 4; m++) {
+      world.member(m).bytes[14] |= 0x80; // Kings
+      world.member(m).bytes[48] = 15; // exotic weapon readied
+      world.member(m).bytes[40] = 7; // exotic armour worn
+    }
+    world.member(0).bytes[14] |= 0x0f; // all four cards
+    world.member(2).bytes[21] = 50;
+    world.member(3).bytes[20] = 25;
+    expect(nextAutoplayGoal(world)).toBe('ambrosia');
+    world.member(3).bytes[20] = 50;
+    expect(nextAutoplayGoal(world)).toBe('marks');
   });
 });

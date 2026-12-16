@@ -167,3 +167,14 @@ it('sealed pocket: no-progress bound escalates to done instead of spinning promp
   expect(outcome).toBe('stopped');
   expect(world.done).toBe(true);
 }, 180000);
+
+it('raid: loots every reachable level-0 chest, then climbs out with goal', async () => {
+  const { world, io } = dungeon();
+  world.dungeon.tiles[3 * 16 + 6] = DungeonCell.Chest; // second chest off the east route
+  const gold0 = world.party.gold;
+  const outcome = await runAutoDungeon(world, io, { raid: true });
+  expect(outcome).toBe('goal');
+  expect(world.party.gold).toBeGreaterThan(gold0 + 30); // at least the (3,1) chest looted
+  expect(world.dungeon.tiles[1 * 16 + 3] & DungeonCell.Chest).toBe(0);
+  expect(world.dungeon.tiles[3 * 16 + 6] & DungeonCell.Chest).toBe(0);
+}, 180000);

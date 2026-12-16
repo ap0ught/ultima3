@@ -27,7 +27,7 @@ import { BASERES } from '../data/resources.ts';
 import { limitShips } from './pirates.ts';
 import { checkAllDead } from './death.ts';
 import { VIEW_SIZE } from './viewport.ts';
-import { autoCombatKeys } from './autocombat.ts';
+import { autoCombatKeys, fieldResurrectAfterCombat } from './autocombat.ts';
 import { wrapWords } from './updateOffer.ts';
 import { combatTip, noteSnapTarget, SNAP_KEY, SNAP_KEYS, snapTarget, stepSnapTarget } from './snap.ts';
 
@@ -399,6 +399,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
       } else if (++stalemateRounds > 300) {
         world.party.location = c.previousLocation;
         io.print('\nStalemate: the fight breaks off.\n');
+        await fieldResurrectAfterCombat(world, io);
         return;
       }
       // A party wiped outside combat (poison/starvation in endTurn) has no
@@ -422,6 +423,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         io.updateStats();
         if (c.monsters.every((m) => m.hp === 0)) {
           await victory(world, io, previousMusic);
+          await fieldResurrectAfterCombat(world, io);
           return;
         }
       }

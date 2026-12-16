@@ -30,6 +30,9 @@
  *  8. A hand weapon: attack an adjacent monster, else step toward the
  *     nearest. With Balanced XP off, kills may be left to a lagging
  *     member (the Classic XP rules).
+ *  (Post-combat, not a decision: fieldResurrectAfterCombat raises any
+ *  member the fight killed, on the spot — resurrection spells refuse to
+ *  work during a fight, so this runs at victory, never inside it.)
  *  There is no distance-maximising flee: item 1 steps one square out of
  *  reach, and a nearly-dead member otherwise passes (if another can
  *  fight) or fights on; it does not retreat to gain distance.
@@ -50,8 +53,11 @@
 
 import { World } from './world.ts';
 import { Shape } from './tiles.ts';
-import { Key } from './io.ts';
+import { Key, type GameIO } from './io.ts';
 import { monsterAt, heaviestBlow, playerDamageMax } from './combat.ts';
+import { processMagic, spellCost, spellBooks } from './spells.ts';
+import { delegateIo } from './autojourney.ts';
+import { Location } from './party.ts';
 
 const MISSING = 255;
 /** The plain bow and the Exotic, by weapon index (actions.ts Ready letters F and P). */
@@ -722,4 +728,69 @@ class Planner {
 export function autoCombatKeys(world: World, member: number): string[] {
   if (!world.combat) return [];
   return new Planner(world, member).plan();
+}
+
+// ---------------------------------------------------------------------------
+// Battlefield resurrection: POST-combat, not a combat decision (item 9 would
+// be wrong — Surmandum/Anju Sermani refuse to work in combat, spells.ts).
+// When auto-combat ends a fight with a member dead (D) or ashes (A), a living
+// cleric-book caster raises them here, on the spot, before anyone moves on:
+// one Surmandum attempt per dead member; on its 1-in-4 ashes failure (or for
+// an ashes target outright) one Anju Sermani attempt by a cleric with WIS to
+// spare and mana to pay. Then it stops — the town healer is the fallback, and
+// burning the whole mana pool/WIS on repeated rolls is never worth it.
+// Called from combat.ts at victory/stalemate exits (location already
+// restored), so batch/trial fights get it identically.
+// ---------------------------------------------------------------------------
+
+const SURMANDUM = 29;
+const ANJU = 31;
+
+/** Living cleric-book caster who can pay for `spell` (most mana first); Anju also demands WIS > 5 to spend. */
+export function fieldResurrectCaster(world: World, spell: number): number | null {
+  const cost = spellCost(spell);
+  let best: number | null = null;
+  let bestMana = -1;
+  for (let m = 0; m < 4; m++) {
+    if (!world.memberAlive(m) || !spellBooks(world, m).cleric) continue;
+    const mana = world.manaOf(m);
+    if (mana < cost) continue;
+    if (spell === ANJU && world.member(m).wisdom <= 5) continue;
+    if (mana > bestMana) {
+      bestMana = mana;
+      best = m;
+    }
+  }
+  return best;
+}
+
+/** Is any dead/ashes member field-resurrectable right now (the planner's gold-reserve test)? */
+export function fieldResurrectAvailable(world: World): boolean {
+  const anyDead = [0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && world.member(m).status === 'D');
+  const anyAshes = [0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && world.member(m).status === 'A');
+  return (anyDead && fieldResurrectCaster(world, SURMANDUM) !== null) || (anyAshes && fieldResurrectCaster(world, ANJU) !== null);
+}
+
+/** Cast a resurrection spell at one named target through the real spell path (policy answers only "whom"). */
+async function castFieldResurrect(world: World, io: GameIO, caster: number, spell: number, target: number): Promise<boolean> {
+  const policy = delegateIo(io) as unknown as Record<string, unknown>;
+  policy.chooseMember = async () => target + 1;
+  await processMagic(world, policy as unknown as GameIO, caster, spell);
+  return world.member(target).status === 'G';
+}
+
+export async function fieldResurrectAfterCombat(world: World, io: GameIO): Promise<void> {
+  if (!world.autoCombat || world.party.location === Location.Combat) return;
+  for (let target = 0; target < 4; target++) {
+    if (world.party.memberSlot(target) < 0) continue;
+    if (world.member(target).status === 'D') {
+      const caster = fieldResurrectCaster(world, SURMANDUM);
+      if (caster !== null && (await castFieldResurrect(world, io, caster, SURMANDUM, target))) continue;
+      if (world.member(target).status !== 'A') continue; // no caster, or refused: town healer's job
+    }
+    if (world.member(target).status === 'A') {
+      const caster = fieldResurrectCaster(world, ANJU);
+      if (caster !== null) await castFieldResurrect(world, io, caster, ANJU, target);
+    }
+  }
 }

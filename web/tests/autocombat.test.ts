@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
 import { combat, loadArena, playerDamageMax } from '../src/game/combat.ts';
-import { autoCombatKeys } from '../src/game/autocombat.ts';
+import { autoCombatKeys, fieldResurrectAfterCombat } from '../src/game/autocombat.ts';
 import { MapValue, Shape } from '../src/game/tiles.ts';
 import { Key } from '../src/game/io.ts';
 import { PlayerOffset } from '../src/game/player.ts';
@@ -236,6 +236,84 @@ describe('auto-combat in a fight', () => {
     // Killer-only XP under Classic rules: the lagging cleric (member 1) lands most of the kills.
     expect(gained[1]).toBeGreaterThan(gained[0]);
     expect(gained[1]).toBeGreaterThan(0);
+  });
+});
+
+describe('battlefield resurrection (post-combat, auto-combat only)', () => {
+  /** Party of the default T/R/C/W with member 0 dead and the cleric (2) funded. */
+  function fallenScene(): { world: World; io: FakeIO } {
+    const world = newWorld(42);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 32;
+    world.y = 32;
+    for (let m = 0; m < 4; m++) world.member(m).hitPoints = 400;
+    world.member(0).status = 'D';
+    world.member(0).hitPoints = 0;
+    world.member(2).mana = 99;
+    world.autoCombat = true;
+    return { world, io: new FakeIO(world.resources) };
+  }
+
+  it('raises a dead member on the spot after the fight, mana spent', async () => {
+    const { world, io } = fallenScene();
+    await fieldResurrectAfterCombat(world, io);
+    expect(world.member(0).status).toBe('G');
+    expect(world.member(2).mana).toBe(99 - 65); // Surmandum paid once
+    expect([world.x, world.y]).toEqual([32, 32]); // same square she fell on
+  });
+
+  it('on the 1-in-4 ashes failure, recalls with Anju Sermani (WIS -5)', async () => {
+    const { world, io } = fallenScene();
+    world.cheats.fullMp = true;
+    world.member(1).bytes[21] = 25; // WIS (Ranger and Cleric both qualify; Ranger ties first)
+    world.member(2).bytes[21] = 25;
+    const realRange = world.rng.range.bind(world.rng);
+    world.rng.range = (min: number) => min; // Surmandum ashes roll: 0 & 3 === 0
+    try {
+      await fieldResurrectAfterCombat(world, io);
+    } finally {
+      world.rng.range = realRange;
+    }
+    expect(world.member(0).status).toBe('G');
+    // Anju spent 5 WIS on whichever cleric-book caster tied first (Ranger 1).
+    expect(world.member(1).bytes[21]).toBe(20);
+  });
+
+  it('does nothing without a funded living cleric (town healer still handles it)', async () => {
+    const { world, io } = fallenScene();
+    world.member(2).mana = 10; // Surmandum costs 65
+    await fieldResurrectAfterCombat(world, io);
+    expect(world.member(0).status).toBe('D');
+    expect(world.member(2).mana).toBe(10);
+    // No cleric-book member at all: same quiet no-op.
+    world.member(2).bytes[23] = 'F'.charCodeAt(0);
+    world.member(1).bytes[23] = 'F'.charCodeAt(0);
+    world.member(2).mana = 99;
+    await fieldResurrectAfterCombat(world, io);
+    expect(world.member(0).status).toBe('D');
+    expect(world.member(2).mana).toBe(99);
+  });
+
+  it('is wired into real combat endings: a member who falls is raised before the party moves on', async () => {
+    const world = newWorld(42);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 32;
+    world.y = 32;
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.hitPoints = 400;
+      p.bytes[48] = 2;
+    }
+    world.member(0).hitPoints = 1; // the thief will not survive the first orc blow
+    world.member(2).mana = 99; // cleric can pay Surmandum after the win
+    world.autoCombat = true;
+    const io = new FakeIO(world.resources);
+    await combat(world, io, MapValue.Orc >> 1, 0);
+    expect(io.output).toContain('VICTORY');
+    expect(world.member(0).status).toBe('G'); // raised on the battlefield, not left dead
+    expect(world.party.location).toBe(Location.Sosaria);
   });
 });
 

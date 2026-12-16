@@ -42,7 +42,7 @@ import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft,
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
 import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
-import { autoSellPlan, autoUpgradePlan } from './shops.ts';
+import { autoSellPlan, autoUpgradePlan, shop } from './shops.ts';
 import { levelUpDue } from './player.ts';
 import { getChest, chestHere } from './actions.ts';
 import { partySurvivesBombTrap, quickSafeChest, safeChestCaster } from './spells.ts';
@@ -95,6 +95,15 @@ export interface JourneyOptions {
    * sail out of it.
    */
   destHint?: { x: number; y: number };
+  /**
+   * Horse experiment (diagnostic): board a horse set standing on the
+   * party's square at journey start. Once boarded the party stays mounted
+   * across consecutive legs (town/dungeon entries keep the shape in this
+   * port) until a frigate boarding dismounts it where it stands — the
+   * horse is NEVER teleported to the party; re-boarding happens only by
+   * arriving on its tile again (World.horseAt tracks where it was left).
+   */
+  horses?: boolean;
 }
 
 const keyOf = (x: number, y: number) => `${x},${y}`;
@@ -226,6 +235,7 @@ export async function journeyToGoal(
   // Efficiency accounting: planned = initial navPath length; actual = steps
   // taken (move attempts incl. detours). Overhead samples attach to the
   // planner's current leg name when set (batch medians per goal).
+  if (opts.horses && world.party.shape === PartyShape.OnFoot && world.getXYVal(world.x, world.y) === MapValue.Horse) board(world, io);
   const planned = navPath(world, goal)?.length ?? 0;
   const steps0 = world.journeyStats.steps;
   world.journeyStats.planned += planned;
@@ -1409,6 +1419,58 @@ export interface TownRoutineResult {
  * torches 10 — while the planner's prepare passes phase targets; py-exodus
  * stocks per-member instead, food rising to 400 each, torches 30 deep.)
  */
+
+/**
+ * DIAGNOSTIC horse purchase (the horse A/B measurement, labelled): cheat-fund
+ * a ONE-TIME emporium purchase (shop 7, 200gp/member through the real shop()
+ * flow at a real counter), then restore the purse to goldBefore-cost and turn
+ * infinite gold back OFF, so the rest of the run is uncheated. The purchase
+ * cost is excluded from the run's gold counters (reset here) and reported
+ * separately by the caller. Never used by the planner itself — legit horse
+ * gating only returns if the A/B proves benefit (see batch --horses).
+ * Returns true once mounted (party shape Horse).
+ */
+export async function buyHorsesAtEmporium(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<boolean> {
+  const goldBefore = world.party.gold;
+  const cost = world.party.size * 200;
+  const finish = (mounted: boolean): boolean => {
+    world.setInfiniteGold(false);
+    world.party.gold = Math.max(0, goldBefore - (mounted ? cost : 0));
+    world.party.resetGoldCounters(); // the cheat-funded setup is not run income/spend
+    return mounted;
+  };
+  if (world.party.shape === PartyShape.Horse) return finish(true);
+  world.setInfiniteGold(true);
+  const tryTown = async (): Promise<boolean> => {
+    if (!world.inTownOrCastle) return false;
+    const stands = [...(findCounterStand(world, 7) ? [findCounterStand(world, 7)!] : []), ...findCounterStandsStatic(world, 7)];
+    for (const stand of stands.slice(0, 3)) {
+      if ((await journeyTo(world, io, stand, hooks, opts)) !== 'arrived') continue;
+      for (let waited = 0; waited < 40; waited++) {
+        if (counterWithMerchant(world, stand.x + stand.dx, stand.y + stand.dy, stand.dx, stand.dy)) break;
+        await endTurn(world, io, hooks);
+      }
+      await shop(world, io, 7, 0);
+      if (world.party.shape === PartyShape.Horse) return true;
+    }
+    return false;
+  };
+  if (await tryTown()) return finish(true);
+  let townsTried = 0;
+  for (const place of journeyPlaces(world)) {
+    if (townsTried >= 4) break;
+    const tile = world.getXYVal(place.x, place.y) >> 1;
+    if (tile !== Shape.Town) continue;
+    townsTried++;
+    const out = await journeyToPlace(world, io, place.name, hooks, opts);
+    if (out.result === 'arrived' && (out.entered === 'town' || out.entered === 'castle')) {
+      if (await tryTown()) return finish(true);
+      await walkOutOfTown(world, io, hooks, opts);
+    }
+  }
+  return finish(false);
+}
+
 export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, opts: TownRoutineOptions = {}): Promise<TownRoutineResult> {
   const result: TownRoutineResult = { actions: [], stopped: false };
   if (world.combat || !world.inTownOrCastle) return { actions: result.actions, stopped: true };

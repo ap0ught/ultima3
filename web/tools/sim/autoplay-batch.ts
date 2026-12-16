@@ -31,6 +31,7 @@ import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
 import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
+import { buyHorsesAtEmporium } from '../../src/game/autojourney.ts';
 import { assertNoCheats } from '../../src/game/cheats.ts';
 import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
@@ -68,6 +69,14 @@ const FAITHFUL = args.includes('--faithful') || arg('faithful') !== undefined;
 if (DIAGNOSTIC)
   console.log(
     `DIAGNOSTIC RUN (cheats on: ${DIAGNOSTIC_CHEATS.join(', ')}${FAITHFUL ? '; faithful decisions' : ''}) — results are NOT legitimate wins`,
+  );
+/** Horse A/B (--horses): cheat-fund a one-time emporium purchase, then run
+ * uncheated. DIAGNOSTIC — never a legit win or legit horse endorsement;
+ * the 800gp cost is excluded from gold counters and restored at purchase. */
+const HORSES = args.includes('--horses');
+if (HORSES)
+  console.log(
+    'DIAGNOSTIC RUN (horses cheat-funded once at the emporium, then infinite gold off) — results are NOT legitimate wins/horse endorsements',
   );
 
 /** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
@@ -203,14 +212,54 @@ function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
   });
 }
 
-/** The standard party: Thief / Fighter / Cleric / Wizard, fresh level 1, explicit stats and arms. */
+/** Ruleset (--rules story|modern|classic, default modern): the same
+ * assignments as menu.ts chooseRules, labelled in the output. clean-batch
+ * baselines before this flag ran on World defaults (Modern values except
+ * the turn timer, which batch IO never times out on). */
+const RULES = arg('rules') ?? (args.includes('--rules') ? args[args.indexOf('--rules') + 1] : undefined) ?? 'modern';
+if (RULES !== 'story' && RULES !== 'modern' && RULES !== 'classic') {
+  console.log(`error: unknown --rules '${RULES}' (known: story, modern, classic)`);
+  process.exit(2);
+}
+console.log(`rules: ${RULES}`);
+function applyRules(world: World, rules: string): void {
+  world.poisonKills = rules === 'classic';
+  world.starvation = rules === 'classic' ? 'classic' : rules === 'modern' ? 'mild' : 'none';
+  world.balancedXp = rules !== 'classic';
+  world.timer = rules === 'classic' ? 'fast' : rules === 'modern' ? 'slow' : 'off';
+  world.shipHelp = rules !== 'classic';
+  world.rules = rules === 'classic' ? 'classic' : rules === 'modern' ? 'modern' : 'story';
+  world.party.rulesPending = false;
+}
+
+/** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
+const PARTY = arg('party') ?? (args.includes('--party') ? args[args.indexOf('--party') + 1] : undefined) ?? 'standard';
+if (PARTY !== 'standard' && PARTY !== 'allhealer') {
+  console.log(`error: unknown --party '${PARTY}' (known: standard, allhealer)`);
+  process.exit(2);
+}
+console.log(`party: ${PARTY}${PARTY === 'allhealer' ? ' [DIAGNOSTIC variant — standard party remains the headline metric]' : ''}`);
+
+/** The standard party: Thief / Fighter / Cleric / Wizard, fresh level 1, explicit stats and arms.
+ * The all-healer variant (Codex walkthrough's "even better party", summarised
+ * in our own words): Cleric / Illusionist / Paladin / Ranger, everyone at
+ * WIS 20 so every member can cast Sanctu (cost 10) from the start under this
+ * port's mana caps (C 20, I 10, P 10, R 10 with INT 20). Diagnostic only. */
 function standardParty(world: World): void {
-  const specs = [
-    { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
-    { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
-    { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
-    { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
-  ];
+  const specs =
+    PARTY === 'allhealer'
+      ? [
+          { cls: 'C', stats: [10, 10, 5, 20], weapon: 2, armour: 2 },
+          { cls: 'I', stats: [5, 25, 10, 20], weapon: 1, armour: 1 },
+          { cls: 'P', stats: [25, 10, 5, 20], weapon: 6, armour: 3 },
+          { cls: 'R', stats: [10, 20, 20, 20], weapon: 5, armour: 2 },
+        ]
+      : [
+          { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
+          { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+          { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
+          { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
+        ];
   for (let m = 0; m < 4; m++) {
     const p = world.member(m);
     const s = specs[m];
@@ -240,6 +289,7 @@ interface RunOutcome {
   areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
   amplifiedCasts: number;
   amplifiedPurchases: number;
+  horses: string;
   lifetime: { taken: number; healed: number; dealt: number; kills: number; goldEarned: number; goldSpent: number };
   efficiency: {
     fights: number;
@@ -262,6 +312,7 @@ const snapshot = (world: World): string => {
 async function playSeed(seed: number): Promise<RunOutcome> {
   const world = newWorld(seed);
   standardParty(world);
+  applyRules(world, RULES);
   if (FAITHFUL) world.cheatFaithfulDecisions = true;
   if (DIAGNOSTIC) {
     for (const name of DIAGNOSTIC_CHEATS) {
@@ -272,16 +323,23 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     assertNoCheats(world);
   }
   const io = new BatchIO(world, world.resources);
+  const trace: string[] = [];
+  const seedHooks = hooks(world, io, trace);
+  let horseMounted = false;
+  if (HORSES) {
+    horseMounted = await buyHorsesAtEmporium(world, io, seedHooks);
+    if (!DIAGNOSTIC) assertNoCheats(world); // post-purchase state must be clean
+  }
   const xpAtStart = [0, 1, 2, 3].reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
   const levelsAtStart = [0, 1, 2, 3].reduce((s, m) => s + (world.party.memberSlot(m) >= 0 ? world.member(m).level : 0), 0);
   const started = Date.now();
-  const trace: string[] = [];
   const shouldStop = () => world.party.moves > MAX_MOVES || Date.now() - started > MAX_MS;
   let end: RunOutcome['end'];
   let goals: string[] = [];
   let detail: string;
   try {
-    const r = await runAutoplay(world, io, hooks(world, io, trace), {
+    const r = await runAutoplay(world, io, seedHooks, {
+      horses: HORSES || undefined,
       shouldStop,
       onProgress: (line) => {
         trace.push(line);
@@ -308,6 +366,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     trace,
     tombstones: [...world.deathLog],
     areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
+    horses: horseMounted ? (world.party.shape === PartyShape.Horse ? 'mounted' : 'bought') : 'none',
     amplifiedCasts: world.cheatAmplifiedCasts,
     amplifiedPurchases: world.party.amplifiedPurchases,
     lifetime: {
@@ -341,7 +400,8 @@ for (let i = 0; i < SEEDS; i++) {
       ` dmg taken/healed/dealt ${o.lifetime.taken}/${o.lifetime.healed}/${o.lifetime.dealt} gold +${o.lifetime.goldEarned}/-${o.lifetime.goldSpent} ` +
       `eff fights${o.efficiency.fights} rounds${o.efficiency.rounds} kills${o.lifetime.kills} xp${o.efficiency.xpGained} ` +
       `taken/kill${o.lifetime.kills ? (o.lifetime.taken / o.lifetime.kills).toFixed(1) : '-'} healed/taken${o.lifetime.taken ? Math.round((o.lifetime.healed * 100) / o.lifetime.taken) : 0}% ` +
-      `overhead${o.efficiency.journey.planned ? (o.efficiency.journey.steps / o.efficiency.journey.planned).toFixed(2) : '-'} goldnet${o.lifetime.goldEarned - o.lifetime.goldSpent} viol${o.efficiency.reserveViolations}`,
+      `overhead${o.efficiency.journey.planned ? (o.efficiency.journey.steps / o.efficiency.journey.planned).toFixed(2) : '-'} goldnet${o.lifetime.goldEarned - o.lifetime.goldSpent} viol${o.efficiency.reserveViolations}` +
+      (HORSES ? ` horses:${o.horses}` : ''),
   );
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)

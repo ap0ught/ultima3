@@ -20,9 +20,12 @@ import {
   prevAutoSpeed,
   adjustAutoSpeed,
   autoSpeedLabel,
+  buyHorsesAtEmporium,
+  journeyToGoal,
 } from '../src/game/autojourney.ts';
 import { Game } from '../src/game/game.ts';
-import { move } from '../src/game/commands.ts';
+import { move, board, exit as exitCraft, PartyShape } from '../src/game/commands.ts';
+import { assertNoCheats } from '../src/game/cheats.ts';
 import { whirlpoolTick, type TurnHooks } from '../src/game/turn.ts';
 import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
@@ -938,4 +941,87 @@ describe('picker selection and takeover', () => {
     expect(tookOver).toBe(true); // and a keypress then does take over
     expect(world.autoJourneyRunning).toBe(false); // unmarked when the run ends
   });
+});
+
+describe('horse diagnostic purchase + board/dismount (A/B harness)', () => {
+  /** A Yes-answering IO for the emporium's Y/N (the batch IO does the same). */
+  class YesIO extends FakeIO {
+    override async chooseOption(options: { key: string; disabled?: boolean }[]): Promise<string> {
+      if (options.some((o) => o.key === 'Y')) return 'Y';
+      return options.find((o) => !o.disabled)?.key ?? '';
+    }
+  }
+
+  /** townScene extended with a shop-7 (emporium) counter row: y=39 is 39&7=7. */
+  function horseTownScene(withEmporium: boolean): { world: World; io: YesIO } {
+    const world = newWorld(5);
+    world.enterMap(MapId.FirstTown);
+    world.party.location = Location.Town;
+    world.current.tiles.fill(MapValue.Water);
+    world.monsters.bytes.fill(0);
+    rect(world, 0, 15, 30, 42);
+    const rows = withEmporium ? [33, 34, 35, 36, 37, 39] : [33, 34, 35, 36, 37];
+    rows.forEach((y, i) => {
+      world.current.tiles[y * world.current.size + 11] = MapValue.Wall2;
+      world.current.tiles[y * world.current.size + 12] = MapValue.Merchant;
+      const m = world.monsters;
+      m.setType(i, MapValue.Merchant);
+      m.setPosition(i, 12, y);
+      m.setHp(i, 0);
+    });
+    world.x = 5;
+    world.y = 39;
+    world.autoJourney = true;
+    world.party.gold = 2000;
+    return { world, io: new YesIO(world.resources) };
+  }
+
+  it('cheat-funds one emporium purchase, restores the purse, turns infinite gold back off', async () => {
+    const { world, io } = horseTownScene(true);
+    expect(await buyHorsesAtEmporium(world, io, hooks(world, io))).toBe(true);
+    expect(world.party.shape).toBe(PartyShape.Horse);
+    expect(world.cheats.infiniteGold).toBe(false);
+    expect(world.party.infiniteGold).toBe(false);
+    expect(() => assertNoCheats(world)).not.toThrow();
+    expect(world.party.gold).toBe(2000 - 800); // cost restored exactly, pin left no free purse
+    expect(world.party.goldSpent).toBe(0); // diagnostic setup excluded from run counters
+    expect(world.party.goldEarned).toBe(0);
+  }, 180000);
+
+  it('restores the purse and stays on foot when no emporium counter exists', async () => {
+    const { world, io } = horseTownScene(false);
+    expect(await buyHorsesAtEmporium(world, io, hooks(world, io))).toBe(false);
+    expect(world.party.shape).toBe(PartyShape.OnFoot);
+    expect(world.cheats.infiniteGold).toBe(false);
+    expect(world.party.gold).toBe(2000);
+  }, 180000);
+
+  it('board/exit track the riderless horse tile; journey wrapper mounts en route', async () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    world.x = 10;
+    world.y = 10;
+    world.autoJourney = true;
+    const io = new FakeIO(world.resources);
+    // Not standing on a horse: journey stays on foot.
+    expect(await journeyToGoal(world, io, (x, y) => x === 14 && y === 10, hooks(world, io), { horses: true })).toBe('arrived');
+    expect(world.party.shape).toBe(PartyShape.OnFoot);
+    // Standing on the horse tile: wrapper boards, leg arrives mounted.
+    world.x = 10;
+    world.y = 10;
+    world.current.tiles[10 * world.current.size + 10] = MapValue.Horse;
+    expect(await journeyToGoal(world, io, (x, y) => x === 14 && y === 10, hooks(world, io), { horses: true })).toBe('arrived');
+    expect(world.party.shape).toBe(PartyShape.Horse);
+    expect(world.horseAt).toBeNull();
+    // Dismount on grass leaves the horse set behind, tracked.
+    exitCraft(world, io);
+    expect(world.party.shape).toBe(PartyShape.OnFoot);
+    expect(world.getXYVal(world.x, world.y)).toBe(MapValue.Horse);
+    expect(world.horseAt).toEqual({ map: world.current.id, x: 14, y: 10 });
+    // board() again picks it up.
+    board(world, io);
+    expect(world.party.shape).toBe(PartyShape.Horse);
+    expect(world.horseAt).toBeNull();
+  }, 180000);
 });

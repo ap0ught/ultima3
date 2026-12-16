@@ -490,6 +490,8 @@ export class World {
   reserveViolations = 0;
   /** Anyone died yet this run (noteMemberDeath sets it; planner reserve contingency). */
   diedThisRunEver = false;
+  /** Where the riderless horse set stands (map id + square), when dismounted; null while boarded/never bought. Session-only diagnostic state. */
+  horseAt: { map: number; x: number; y: number } | null = null;
   /** Whether this game has pointed to Tips (Game.run, on a new game's first turn); a game from an older save has. */
   tipsNudged = true;
 

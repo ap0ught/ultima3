@@ -349,6 +349,7 @@ export function board(world: World, io: GameIO): void {
   if (here === MapValue.Horse) {
     world.putXYVal(MapValue.Grass, world.x, world.y);
     world.party.shape = PartyShape.Horse;
+    world.horseAt = null; // boarded: no riderless set standing anywhere
     io.printMessage(Msg.MountHorse);
     io.sound(Sound.MountHorse);
   } else if (here === MapValue.Frigate) {
@@ -379,8 +380,10 @@ export function exit(world: World, io: GameIO): void {
     notHere(io);
     return;
   }
-  world.putXYVal(world.party.shape * 2, world.x, world.y);
-  io.printMessage(world.party.shape === PartyShape.Horse ? Msg.Dismount : Msg.ExitCraft);
+  const wasShape = world.party.shape;
+  world.putXYVal(wasShape * 2, world.x, world.y);
+  if (wasShape === PartyShape.Horse) world.horseAt = { map: world.current.id, x: world.x, y: world.y };
+  io.printMessage(wasShape === PartyShape.Horse ? Msg.Dismount : Msg.ExitCraft);
   world.party.shape = PartyShape.OnFoot;
 }
 

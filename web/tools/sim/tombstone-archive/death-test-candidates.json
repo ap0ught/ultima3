@@ -42,11 +42,11 @@
       "cause": "fireball",
       "areaKey": "map:420",
       "levelBand": "1-4",
-      "count": 14,
+      "count": 15,
       "seeds": [
         2,
+        3,
         4,
-        9,
         10,
         15,
         16,
@@ -127,7 +127,7 @@
         },
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 tombstones with killer=Pirate cause='fireball' areaKey=map:420 band=1-4 (was 14)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 tombstones with killer=Pirate cause='fireball' areaKey=map:420 band=1-4 (was 15)"
     },
     {
       "kind": "death",
@@ -135,9 +135,8 @@
       "cause": "Thief hit",
       "areaKey": "map:420",
       "levelBand": "1-4",
-      "count": 10,
+      "count": 7,
       "seeds": [
-        2,
         6,
         13,
         19
@@ -217,7 +216,7 @@
         },
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 tombstones with killer=Thief cause='Thief hit' areaKey=map:420 band=1-4 (was 10)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 tombstones with killer=Thief cause='Thief hit' areaKey=map:420 band=1-4 (was 7)"
     },
     {
       "kind": "death",
@@ -657,47 +656,48 @@
     },
     {
       "kind": "death",
-      "killer": "Wyvern",
-      "cause": "Wyvern hit",
-      "areaKey": "map:420",
+      "killer": "Bomb trap",
+      "cause": "Bomb trap",
+      "areaKey": "dungeon:415:L0",
       "levelBand": "1-4",
       "count": 2,
       "seeds": [
-        9
+        3
       ],
       "exampleTombstone": {
-        "seed": 9,
-        "slot": 2,
-        "name": "Norric",
-        "classLetter": "C",
-        "race": "B",
-        "level": 4,
-        "maxHitPoints": 300,
-        "cause": "Wyvern hit",
-        "killer": "Wyvern",
+        "seed": 3,
+        "slot": 3,
+        "name": "Ghiselle",
+        "classLetter": "W",
+        "race": "F",
+        "level": 3,
+        "maxHitPoints": 200,
+        "cause": "Bomb trap",
+        "killer": "Bomb trap",
         "accomplishment": "Bore the Mark of Kings",
         "accomplishments": [
           "Bore the Mark of Kings",
           "Equipped the Exotic Weapon",
           "Wore the Exotic Armour",
-          "Reached level 4"
+          "Reached level 3"
         ],
-        "mapId": 420,
-        "place": "Sosaria",
-        "areaKey": "map:420",
-        "x": 47,
-        "y": 41,
-        "inCombatMonsterShape": 58,
-        "movesAtDeath": 52588,
-        "ageMoves": 12564,
+        "mapId": 415,
+        "place": "Dungeon Snake L0",
+        "areaKey": "dungeon:415:L0",
+        "x": 7,
+        "y": 7,
+        "dungeonLevel": 0,
+        "inCombatMonsterShape": null,
+        "movesAtDeath": 43128,
+        "ageMoves": 20780,
         "lifeNumber": 2,
         "cheatsActive": [],
         "revivedCount": 1,
         "revivalMethod": "Healer: Resurrection",
-        "damageTaken": 1123,
-        "damageHealed": 1023,
-        "damageDealt": 3758,
-        "kills": 74,
+        "damageTaken": 641,
+        "damageHealed": 541,
+        "damageDealt": 4149,
+        "kills": 94,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -705,259 +705,8 @@
             0,
             1,
             0,
-            0,
-            0,
             1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            2,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1381,
-            "foodHundredths": 2140,
-            "keys": 3,
-            "gems": 0,
-            "powders": 0,
-            "torches": 12
-          },
-          "mana": 6,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "head": "dirty"
-      },
-      "suggestedAssertion": "runAutoplay seed 9: expect no tombstone with killer=Wyvern cause='Wyvern hit' areaKey=map:420 at 47,41 before ageMoves 12564"
-    },
-    {
-      "kind": "death",
-      "killer": "Wyvern",
-      "cause": "Wyvern spell",
-      "areaKey": "map:420",
-      "levelBand": "1-4",
-      "count": 1,
-      "seeds": [
-        9
-      ],
-      "exampleTombstone": {
-        "seed": 9,
-        "slot": 1,
-        "name": "Roderic",
-        "classLetter": "F",
-        "race": "H",
-        "level": 4,
-        "maxHitPoints": 400,
-        "cause": "Wyvern spell",
-        "killer": "Wyvern",
-        "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": [
-          "Bore the Mark of Kings",
-          "Equipped the Exotic Weapon",
-          "Wore the Exotic Armour",
-          "Reached level 4"
-        ],
-        "mapId": 420,
-        "place": "Sosaria",
-        "areaKey": "map:420",
-        "x": 47,
-        "y": 41,
-        "inCombatMonsterShape": 58,
-        "movesAtDeath": 52588,
-        "ageMoves": 52588,
-        "lifeNumber": 1,
-        "cheatsActive": [],
-        "revivedCount": 0,
-        "revivalMethod": null,
-        "damageTaken": 1161,
-        "damageHealed": 1061,
-        "damageDealt": 2139,
-        "kills": 45,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
             1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            2,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1381,
-            "foodHundredths": 2170,
-            "keys": 3,
-            "gems": 0,
-            "powders": 0,
-            "torches": 12
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "head": "dirty"
-      },
-      "suggestedAssertion": "runAutoplay seed 9: expect no tombstone with killer=Wyvern cause='Wyvern spell' areaKey=map:420 at 47,41 before ageMoves 52588"
-    },
-    {
-      "kind": "death",
-      "killer": "Wyvern",
-      "cause": "Wyvern hit",
-      "areaKey": "map:420",
-      "levelBand": "5-9",
-      "count": 1,
-      "seeds": [
-        9
-      ],
-      "exampleTombstone": {
-        "seed": 9,
-        "slot": 0,
-        "name": "Tatiana",
-        "classLetter": "T",
-        "race": "E",
-        "level": 5,
-        "maxHitPoints": 400,
-        "cause": "Wyvern hit",
-        "killer": "Wyvern",
-        "accomplishment": "Bore the Mark of Kings",
-        "accomplishments": [
-          "Bore the Mark of Kings",
-          "Equipped the Exotic Weapon",
-          "Wore the Exotic Armour",
-          "Reached level 5"
-        ],
-        "mapId": 420,
-        "place": "Sosaria",
-        "areaKey": "map:420",
-        "x": 47,
-        "y": 41,
-        "inCombatMonsterShape": 58,
-        "movesAtDeath": 52588,
-        "ageMoves": 52588,
-        "lifeNumber": 1,
-        "cheatsActive": [],
-        "revivedCount": 0,
-        "revivalMethod": null,
-        "damageTaken": 1629,
-        "damageHealed": 1529,
-        "damageDealt": 5404,
-        "kills": 90,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            2,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1381,
-            "foodHundredths": 2140,
-            "keys": 3,
-            "gems": 0,
-            "powders": 0,
-            "torches": 12
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "head": "dirty"
-      },
-      "suggestedAssertion": "runAutoplay seed 9: expect no tombstone with killer=Wyvern cause='Wyvern hit' areaKey=map:420 at 47,41 before ageMoves 52588"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:400",
-      "x": 29,
-      "y": 18,
-      "count": 56,
-      "seeds": [
-        3,
-        5,
-        10,
-        16
-      ],
-      "reasons": [
-        "journey:aside",
-        "journey:bump-gave-up"
-      ],
-      "exampleStall": {
-        "reason": "journey:bump-gave-up",
-        "goal": "exotics",
-        "areaKey": "map:400",
-        "place": "Lord British Castle",
-        "x": 29,
-        "y": 18,
-        "movesAtStall": 13700,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
             0,
             0,
             0,
@@ -973,7 +722,7 @@
           "bagArmour": [
             0,
             0,
-            0,
+            1,
             0,
             0,
             0,
@@ -981,29 +730,27 @@
             0
           ],
           "supplies": {
-            "gold": 0,
-            "foodHundredths": 25960,
-            "keys": 0,
+            "gold": 1383,
+            "foodHundredths": 0,
+            "keys": 2,
             "gems": 0,
             "powders": 0,
             "torches": 0
           },
-          "mana": 0,
+          "mana": 25,
           "betterWeaponInBag": false,
           "betterArmourInBag": false
         },
-        "cheatsActive": [],
-        "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 29,18 (was 56 across seeds 3,5,10,16)"
+      "suggestedAssertion": "runAutoplay seed 3: expect no tombstone with killer=Bomb trap cause='Bomb trap' areaKey=dungeon:415:L0 at 7,7 before ageMoves 20780"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 1,
       "y": 20,
-      "count": 40,
+      "count": 92,
       "seeds": [
         1,
         2,
@@ -1084,14 +831,14 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 1,20 (was 40 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 1,20 (was 92 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 1,
       "y": 8,
-      "count": 40,
+      "count": 92,
       "seeds": [
         1,
         2,
@@ -1172,14 +919,14 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 1,8 (was 40 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 1,8 (was 92 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 2,
       "y": 5,
-      "count": 40,
+      "count": 92,
       "seeds": [
         1,
         2,
@@ -1260,14 +1007,87 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 2,5 (was 40 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 2,5 (was 92 across seeds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:400",
+      "x": 29,
+      "y": 18,
+      "count": 40,
+      "seeds": [
+        3,
+        5,
+        10,
+        16
+      ],
+      "reasons": [
+        "journey:aside",
+        "journey:bump-gave-up"
+      ],
+      "exampleStall": {
+        "reason": "journey:bump-gave-up",
+        "goal": "exotics",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 29,
+        "y": 18,
+        "movesAtStall": 13700,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 0,
+            "foodHundredths": 25960,
+            "keys": 0,
+            "gems": 0,
+            "powders": 0,
+            "torches": 0
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 3,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 29,18 (was 40 across seeds 3,5,10,16)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 55,
       "y": 15,
-      "count": 36,
+      "count": 35,
       "seeds": [
         1,
         2,
@@ -1341,14 +1161,91 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 55,15 (was 36 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 55,15 (was 35 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:400",
+      "x": 51,
+      "y": 21,
+      "count": 26,
+      "seeds": [
+        2,
+        3,
+        5,
+        8,
+        9,
+        12,
+        13,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 53128,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 400,
+            "foodHundredths": 34540,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 15
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 2,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 51,21 (was 26 across seeds 2,3,5,8,9,12,13,16,20)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 54,
       "y": 8,
-      "count": 25,
+      "count": 24,
       "seeds": [
         1,
         2,
@@ -1422,15 +1319,16 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 54,8 (was 25 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 54,8 (was 24 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 20,
       "y": 10,
-      "count": 22,
+      "count": 24,
       "seeds": [
+        3,
         4,
         6,
         10,
@@ -1441,15 +1339,15 @@
       ],
       "exampleStall": {
         "reason": "journey:aside",
-        "goal": "kings",
+        "goal": "ambrosia",
         "areaKey": "map:402",
         "place": "LCB Towne",
         "x": 20,
         "y": 10,
-        "movesAtStall": 1556,
+        "movesAtStall": 22444,
         "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
           "bagWeapons": [
             0,
             0,
@@ -1479,29 +1377,29 @@
             0
           ],
           "supplies": {
-            "gold": 57,
-            "foodHundredths": 51840,
-            "keys": 0,
+            "gold": 65,
+            "foodHundredths": 16680,
+            "keys": 1,
             "gems": 0,
             "powders": 0,
-            "torches": 0
+            "torches": 5
           },
           "mana": 0,
           "betterWeaponInBag": false,
           "betterArmourInBag": false
         },
         "cheatsActive": [],
-        "seed": 4,
+        "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 20,10 (was 22 across seeds 4,6,10,12)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 20,10 (was 24 across seeds 3,4,6,10,12)"
     },
     {
       "kind": "stall",
       "areaKey": "map:420",
       "x": 46,
       "y": 31,
-      "count": 19,
+      "count": 24,
       "seeds": [
         1,
         3,
@@ -1509,6 +1407,7 @@
         5,
         6,
         8,
+        9,
         10
       ],
       "reasons": [
@@ -1569,102 +1468,21 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 46,31 (was 19 across seeds 1,3,4,5,6,8,10)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:400",
-      "x": 51,
-      "y": 21,
-      "count": 18,
-      "seeds": [
-        2,
-        3,
-        5,
-        8,
-        9,
-        12,
-        13,
-        16,
-        20
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "ambrosia",
-        "areaKey": "map:400",
-        "place": "Lord British Castle",
-        "x": 51,
-        "y": 21,
-        "movesAtStall": 53128,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 400,
-            "foodHundredths": 34540,
-            "keys": 4,
-            "gems": 0,
-            "powders": 0,
-            "torches": 15
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 51,21 (was 18 across seeds 2,3,5,8,9,12,13,16,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 46,31 (was 24 across seeds 1,3,4,5,6,8,9,10)"
     },
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 45,
-      "y": 30,
-      "count": 16,
+      "x": 46,
+      "y": 19,
+      "count": 15,
       "seeds": [
+        1,
         2,
         3,
-        4,
-        5,
+        8,
         9,
-        12,
-        13,
-        15,
-        16,
-        20
+        10
       ],
       "reasons": [
         "journey:aside"
@@ -1674,9 +1492,9 @@
         "goal": "exotics",
         "areaKey": "map:420",
         "place": "Sosaria",
-        "x": 45,
-        "y": 30,
-        "movesAtStall": 12768,
+        "x": 46,
+        "y": 19,
+        "movesAtStall": 15332,
         "inventory": {
           "equippedWeapon": 6,
           "equippedArmour": 2,
@@ -1710,7 +1528,7 @@
           ],
           "supplies": {
             "gold": 0,
-            "foodHundredths": 19580,
+            "foodHundredths": 21140,
             "keys": 2,
             "gems": 0,
             "powders": 0,
@@ -1721,17 +1539,17 @@
           "betterArmourInBag": false
         },
         "cheatsActive": [],
-        "seed": 2,
+        "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,30 (was 16 across seeds 2,3,4,5,9,12,13,15,16,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 46,19 (was 15 across seeds 1,2,3,8,9,10)"
     },
     {
       "kind": "stall",
       "areaKey": "map:402",
       "x": 55,
       "y": 7,
-      "count": 15,
+      "count": 14,
       "seeds": [
         1,
         2,
@@ -1805,7 +1623,7 @@
         "seed": 1,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 55,7 (was 15 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 55,7 (was 14 across seeds 1,2,3,5,7,8,9,13,14,15,16,19,20)"
     },
     {
       "kind": "stall",
@@ -1965,10 +1783,160 @@
     },
     {
       "kind": "stall",
+      "areaKey": "map:420",
+      "x": 45,
+      "y": 30,
+      "count": 14,
+      "seeds": [
+        2,
+        3,
+        4,
+        5,
+        9,
+        12,
+        13,
+        15,
+        16,
+        20
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 45,
+        "y": 30,
+        "movesAtStall": 12768,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 0,
+            "foodHundredths": 19580,
+            "keys": 2,
+            "gems": 0,
+            "powders": 0,
+            "torches": 5
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 2,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,30 (was 14 across seeds 2,3,4,5,9,12,13,15,16,20)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:405",
+      "x": 1,
+      "y": 20,
+      "count": 13,
+      "seeds": [
+        1,
+        3,
+        7,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:405",
+        "place": "East Montor",
+        "x": 1,
+        "y": 20,
+        "movesAtStall": 10048,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 120,
+            "foodHundredths": 6980,
+            "keys": 2,
+            "gems": 0,
+            "powders": 0,
+            "torches": 5
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 1,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:405 1,20 (was 13 across seeds 1,3,7,12)"
+    },
+    {
+      "kind": "stall",
       "areaKey": "map:402",
       "x": 19,
       "y": 10,
-      "count": 13,
+      "count": 12,
       "seeds": [
         2,
         3,
@@ -2038,80 +2006,7 @@
         "seed": 2,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 19,10 (was 13 across seeds 2,3,5,7,9,10,15,16,20)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 46,
-      "y": 19,
-      "count": 12,
-      "seeds": [
-        1,
-        2,
-        3,
-        8,
-        10
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 46,
-        "y": 19,
-        "movesAtStall": 15332,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 0,
-            "foodHundredths": 21140,
-            "keys": 2,
-            "gems": 0,
-            "powders": 0,
-            "torches": 5
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 1,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 46,19 (was 12 across seeds 1,2,3,8,10)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 19,10 (was 12 across seeds 2,3,5,7,9,10,15,16,20)"
     },
     {
       "kind": "stall",
@@ -2186,14 +2081,85 @@
     },
     {
       "kind": "stall",
+      "areaKey": "map:402",
+      "x": 1,
+      "y": 6,
+      "count": 7,
+      "seeds": [
+        2,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:402",
+        "place": "LCB Towne",
+        "x": 1,
+        "y": 6,
+        "movesAtStall": 101276,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 0,
+            "foodHundredths": 37240,
+            "keys": 1,
+            "gems": 0,
+            "powders": 0,
+            "torches": 15
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 2,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 1,6 (was 7 across seeds 2,10)"
+    },
+    {
+      "kind": "stall",
       "areaKey": "map:420",
       "x": 45,
       "y": 10,
-      "count": 9,
+      "count": 6,
       "seeds": [
         3,
         5,
-        6
+        6,
+        9
       ],
       "reasons": [
         "journey:aside"
@@ -2205,7 +2171,7 @@
         "place": "Sosaria",
         "x": 45,
         "y": 10,
-        "movesAtStall": 27748,
+        "movesAtStall": 23604,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -2238,9 +2204,9 @@
             0
           ],
           "supplies": {
-            "gold": 1814,
-            "foodHundredths": 32740,
-            "keys": 0,
+            "gold": 116,
+            "foodHundredths": 16620,
+            "keys": 1,
             "gems": 0,
             "powders": 0,
             "torches": 5
@@ -2253,77 +2219,7 @@
         "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,10 (was 9 across seeds 3,5,6)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 44,
-      "y": 19,
-      "count": 7,
-      "seeds": [
-        3,
-        6
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "ambrosia",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 44,
-        "y": 19,
-        "movesAtStall": 27876,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1814,
-            "foodHundredths": 31460,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 5
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 3,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 44,19 (was 7 across seeds 3,6)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,10 (was 6 across seeds 3,5,6,9)"
     },
     {
       "kind": "stall",
@@ -2469,77 +2365,6 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 34,
-      "y": 32,
-      "count": 5,
-      "seeds": [
-        2,
-        5,
-        9
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "ambrosia",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 34,
-        "y": 32,
-        "movesAtStall": 63976,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 257,
-            "foodHundredths": 37810,
-            "keys": 4,
-            "gems": 0,
-            "powders": 0,
-            "torches": 15
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 34,32 (was 5 across seeds 2,5,9)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
       "x": 41,
       "y": 5,
       "count": 5,
@@ -2679,149 +2504,6 @@
     },
     {
       "kind": "stall",
-      "areaKey": "map:420",
-      "x": 45,
-      "y": 19,
-      "count": 5,
-      "seeds": [
-        5,
-        7,
-        9,
-        10
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 45,
-        "y": 19,
-        "movesAtStall": 3328,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 230,
-            "foodHundredths": 41080,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 5,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,19 (was 5 across seeds 5,7,9,10)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:405",
-      "x": 1,
-      "y": 20,
-      "count": 4,
-      "seeds": [
-        1,
-        7,
-        12
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:405",
-        "place": "East Montor",
-        "x": 1,
-        "y": 20,
-        "movesAtStall": 10048,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 120,
-            "foodHundredths": 6980,
-            "keys": 2,
-            "gems": 0,
-            "powders": 0,
-            "torches": 5
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 1,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:405 1,20 (was 4 across seeds 1,7,12)"
-    },
-    {
-      "kind": "stall",
       "areaKey": "map:411",
       "x": 56,
       "y": 33,
@@ -2889,78 +2571,6 @@
         "head": "dirty"
       },
       "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:411 56,33 (was 4 across seeds 2,5)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 45,
-      "y": 32,
-      "count": 4,
-      "seeds": [
-        2,
-        5,
-        7,
-        9
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 45,
-        "y": 32,
-        "movesAtStall": 2784,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 189,
-            "foodHundredths": 49480,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,32 (was 4 across seeds 2,5,7,9)"
     },
     {
       "kind": "stall",
@@ -3109,76 +2719,6 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 42,
-      "y": 9,
-      "count": 4,
-      "seeds": [
-        3,
-        12
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "ambrosia",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 42,
-        "y": 9,
-        "movesAtStall": 24572,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            0,
-            1,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1755,
-            "foodHundredths": 31980,
-            "keys": 1,
-            "gems": 0,
-            "powders": 0,
-            "torches": 5
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 3,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 42,9 (was 4 across seeds 3,12)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
       "x": 33,
       "y": 16,
       "count": 4,
@@ -3250,12 +2790,12 @@
     {
       "kind": "stall",
       "areaKey": "map:400",
-      "x": 33,
-      "y": 51,
+      "x": 52,
+      "y": 12,
       "count": 3,
       "seeds": [
-        3,
-        9
+        2,
+        8
       ],
       "reasons": [
         "journey:aside"
@@ -3265,9 +2805,9 @@
         "goal": "ambrosia",
         "areaKey": "map:400",
         "place": "Lord British Castle",
-        "x": 33,
-        "y": 51,
-        "movesAtStall": 51300,
+        "x": 52,
+        "y": 12,
+        "movesAtStall": 112684,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -3275,7 +2815,7 @@
             0,
             0,
             0,
-            1,
+            0,
             0,
             0,
             0,
@@ -3300,22 +2840,22 @@
             0
           ],
           "supplies": {
-            "gold": 864,
-            "foodHundredths": 38340,
-            "keys": 2,
+            "gold": 68,
+            "foodHundredths": 32380,
+            "keys": 1,
             "gems": 0,
             "powders": 0,
-            "torches": 5
+            "torches": 15
           },
           "mana": 0,
           "betterWeaponInBag": false,
           "betterArmourInBag": false
         },
         "cheatsActive": [],
-        "seed": 3,
+        "seed": 2,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 33,51 (was 3 across seeds 3,9)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 52,12 (was 3 across seeds 2,8)"
     },
     {
       "kind": "stall",
@@ -3386,6 +2926,77 @@
         "head": "dirty"
       },
       "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 31,18 (was 3 across seeds 5,16)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:402",
+      "x": 18,
+      "y": 10,
+      "count": 3,
+      "seeds": [
+        3,
+        4,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:402",
+        "place": "LCB Towne",
+        "x": 18,
+        "y": 10,
+        "movesAtStall": 22396,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 65,
+            "foodHundredths": 16800,
+            "keys": 1,
+            "gems": 0,
+            "powders": 0,
+            "torches": 5
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 3,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 18,10 (was 3 across seeds 3,4,12)"
     },
     {
       "kind": "stall",
@@ -3531,152 +3142,83 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 41,
-      "y": 16,
-      "count": 3,
-      "seeds": [
-        2,
-        9
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 41,
-        "y": 16,
-        "movesAtStall": 5876,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 237,
-            "foodHundredths": 25260,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 41,16 (was 3 across seeds 2,9)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 41,
-      "y": 22,
-      "count": 3,
-      "seeds": [
-        2,
-        3
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 41,
-        "y": 22,
-        "movesAtStall": 8892,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 186,
-            "foodHundredths": 17140,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 41,22 (was 3 across seeds 2,3)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
       "x": 45,
-      "y": 28,
+      "y": 32,
       "count": 3,
       "seeds": [
         2,
-        9
+        5,
+        7
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 45,
+        "y": 32,
+        "movesAtStall": 2784,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 189,
+            "foodHundredths": 49480,
+            "keys": 0,
+            "gems": 0,
+            "powders": 0,
+            "torches": 0
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 2,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,32 (was 3 across seeds 2,5,7)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 34,
+      "y": 32,
+      "count": 3,
+      "seeds": [
+        2,
+        5
       ],
       "reasons": [
         "journey:aside"
@@ -3686,9 +3228,9 @@
         "goal": "ambrosia",
         "areaKey": "map:420",
         "place": "Sosaria",
-        "x": 45,
-        "y": 28,
-        "movesAtStall": 62444,
+        "x": 34,
+        "y": 32,
+        "movesAtStall": 63976,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -3721,8 +3263,8 @@
             0
           ],
           "supplies": {
-            "gold": 309,
-            "foodHundredths": 38220,
+            "gold": 257,
+            "foodHundredths": 37810,
             "keys": 4,
             "gems": 0,
             "powders": 0,
@@ -3736,7 +3278,7 @@
         "seed": 2,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,28 (was 3 across seeds 2,9)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 34,32 (was 3 across seeds 2,5)"
     },
     {
       "kind": "stall",
@@ -3812,12 +3354,12 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 41,
-      "y": 11,
+      "x": 8,
+      "y": 33,
       "count": 3,
       "seeds": [
         3,
-        20
+        9
       ],
       "reasons": [
         "journey:aside"
@@ -3827,9 +3369,9 @@
         "goal": "ambrosia",
         "areaKey": "map:420",
         "place": "Sosaria",
-        "x": 41,
-        "y": 11,
-        "movesAtStall": 32408,
+        "x": 8,
+        "y": 33,
+        "movesAtStall": 42924,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -3862,9 +3404,9 @@
             0
           ],
           "supplies": {
-            "gold": 2139,
-            "foodHundredths": 23660,
-            "keys": 0,
+            "gold": 0,
+            "foodHundredths": 33480,
+            "keys": 2,
             "gems": 0,
             "powders": 0,
             "torches": 5
@@ -3877,7 +3419,148 @@
         "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 41,11 (was 3 across seeds 3,20)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 8,33 (was 3 across seeds 3,9)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 45,
+      "y": 13,
+      "count": 3,
+      "seeds": [
+        3,
+        12
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 45,
+        "y": 13,
+        "movesAtStall": 91608,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 329,
+            "foodHundredths": 35320,
+            "keys": 3,
+            "gems": 0,
+            "powders": 0,
+            "torches": 15
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 3,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,13 (was 3 across seeds 3,12)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 45,
+      "y": 19,
+      "count": 3,
+      "seeds": [
+        5,
+        7,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 45,
+        "y": 19,
+        "movesAtStall": 3328,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 230,
+            "foodHundredths": 41080,
+            "keys": 0,
+            "gems": 0,
+            "powders": 0,
+            "torches": 0
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 5,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 45,19 (was 3 across seeds 5,7,10)"
     },
     {
       "kind": "stall",
@@ -3948,77 +3631,6 @@
         "head": "dirty"
       },
       "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 44,12 (was 3 across seeds 8,9)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 39,
-      "y": 8,
-      "count": 3,
-      "seeds": [
-        9,
-        10,
-        14
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "ambrosia",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 39,
-        "y": 8,
-        "movesAtStall": 38680,
-        "inventory": {
-          "equippedWeapon": 15,
-          "equippedArmour": 7,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 1438,
-            "foodHundredths": 26920,
-            "keys": 4,
-            "gems": 0,
-            "powders": 0,
-            "torches": 15
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 9,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 39,8 (was 3 across seeds 9,10,14)"
     },
     {
       "kind": "stall",
@@ -4163,30 +3775,100 @@
     {
       "kind": "stall",
       "areaKey": "map:400",
-      "x": 29,
-      "y": 14,
+      "x": 32,
+      "y": 27,
       "count": 2,
       "seeds": [
         2,
-        3
+        5
       ],
       "reasons": [
         "journey:aside"
       ],
       "exampleStall": {
         "reason": "journey:aside",
-        "goal": "exotics",
+        "goal": "ambrosia",
         "areaKey": "map:400",
         "place": "Lord British Castle",
-        "x": 29,
-        "y": 14,
-        "movesAtStall": 15672,
+        "x": 32,
+        "y": 27,
+        "movesAtStall": 111712,
         "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
           "bagWeapons": [
             0,
             0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 68,
+            "foodHundredths": 34210,
+            "keys": 1,
+            "gems": 0,
+            "powders": 0,
+            "torches": 15
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 2,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 32,27 (was 2 across seeds 2,5)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:402",
+      "x": 4,
+      "y": 1,
+      "count": 2,
+      "seeds": [
+        2,
+        10
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:402",
+        "place": "LCB Towne",
+        "x": 4,
+        "y": 1,
+        "movesAtStall": 101228,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
             0,
             0,
             0,
@@ -4214,11 +3896,11 @@
           ],
           "supplies": {
             "gold": 0,
-            "foodHundredths": 16730,
-            "keys": 0,
+            "foodHundredths": 37330,
+            "keys": 1,
             "gems": 0,
             "powders": 0,
-            "torches": 5
+            "torches": 15
           },
           "mana": 0,
           "betterWeaponInBag": false,
@@ -4228,17 +3910,17 @@
         "seed": 2,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 29,14 (was 2 across seeds 2,3)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 4,1 (was 2 across seeds 2,10)"
     },
     {
       "kind": "stall",
-      "areaKey": "map:400",
-      "x": 32,
-      "y": 50,
+      "areaKey": "map:402",
+      "x": 24,
+      "y": 17,
       "count": 2,
       "seeds": [
         3,
-        13
+        16
       ],
       "reasons": [
         "journey:aside"
@@ -4246,11 +3928,11 @@
       "exampleStall": {
         "reason": "journey:aside",
         "goal": "ambrosia",
-        "areaKey": "map:400",
-        "place": "Lord British Castle",
-        "x": 32,
-        "y": 50,
-        "movesAtStall": 51252,
+        "areaKey": "map:402",
+        "place": "LCB Towne",
+        "x": 24,
+        "y": 17,
+        "movesAtStall": 26752,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -4258,7 +3940,7 @@
             0,
             0,
             0,
-            1,
+            0,
             0,
             0,
             0,
@@ -4283,9 +3965,9 @@
             0
           ],
           "supplies": {
-            "gold": 864,
-            "foodHundredths": 38460,
-            "keys": 2,
+            "gold": 121,
+            "foodHundredths": 14140,
+            "keys": 1,
             "gems": 0,
             "powders": 0,
             "torches": 5
@@ -4298,77 +3980,7 @@
         "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:400 32,50 (was 2 across seeds 3,13)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:402",
-      "x": 18,
-      "y": 10,
-      "count": 2,
-      "seeds": [
-        4,
-        12
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "kings",
-        "areaKey": "map:402",
-        "place": "LCB Towne",
-        "x": 18,
-        "y": 10,
-        "movesAtStall": 1508,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 57,
-            "foodHundredths": 51960,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 4,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 18,10 (was 2 across seeds 4,12)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:402 24,17 (was 2 across seeds 3,16)"
     },
     {
       "kind": "stall",
@@ -4443,146 +4055,6 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 38,
-      "y": 15,
-      "count": 2,
-      "seeds": [
-        1,
-        3
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 38,
-        "y": 15,
-        "movesAtStall": 13716,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 202,
-            "foodHundredths": 9060,
-            "keys": 2,
-            "gems": 0,
-            "powders": 0,
-            "torches": 5
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 1,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 38,15 (was 2 across seeds 1,3)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
-      "x": 41,
-      "y": 4,
-      "count": 2,
-      "seeds": [
-        2,
-        9
-      ],
-      "reasons": [
-        "journey:aside"
-      ],
-      "exampleStall": {
-        "reason": "journey:aside",
-        "goal": "exotics",
-        "areaKey": "map:420",
-        "place": "Sosaria",
-        "x": 41,
-        "y": 4,
-        "movesAtStall": 6004,
-        "inventory": {
-          "equippedWeapon": 6,
-          "equippedArmour": 2,
-          "bagWeapons": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "bagArmour": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "supplies": {
-            "gold": 237,
-            "foodHundredths": 23980,
-            "keys": 0,
-            "gems": 0,
-            "powders": 0,
-            "torches": 0
-          },
-          "mana": 0,
-          "betterWeaponInBag": false,
-          "betterArmourInBag": false
-        },
-        "cheatsActive": [],
-        "seed": 2,
-        "head": "dirty"
-      },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 41,4 (was 2 across seeds 2,9)"
-    },
-    {
-      "kind": "stall",
-      "areaKey": "map:420",
       "x": 44,
       "y": 28,
       "count": 2,
@@ -4653,8 +4125,8 @@
     {
       "kind": "stall",
       "areaKey": "map:420",
-      "x": 42,
-      "y": 16,
+      "x": 44,
+      "y": 38,
       "count": 2,
       "seeds": [
         3,
@@ -4668,9 +4140,9 @@
         "goal": "ambrosia",
         "areaKey": "map:420",
         "place": "Sosaria",
-        "x": 42,
-        "y": 16,
-        "movesAtStall": 46832,
+        "x": 44,
+        "y": 38,
+        "movesAtStall": 25684,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
@@ -4703,8 +4175,79 @@
             0
           ],
           "supplies": {
-            "gold": 1094,
-            "foodHundredths": 19880,
+            "gold": 0,
+            "foodHundredths": 20500,
+            "keys": 1,
+            "gems": 0,
+            "powders": 0,
+            "torches": 5
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 3,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 44,38 (was 2 across seeds 3,9)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 40,
+      "y": 21,
+      "count": 2,
+      "seeds": [
+        3,
+        10
+      ],
+      "reasons": [
+        "journey:aside",
+        "journey:maxSteps"
+      ],
+      "exampleStall": {
+        "reason": "journey:maxSteps",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 40,
+        "y": 21,
+        "movesAtStall": 35432,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 221,
+            "foodHundredths": 26840,
             "keys": 0,
             "gems": 0,
             "powders": 0,
@@ -4718,7 +4261,77 @@
         "seed": 3,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 42,16 (was 2 across seeds 3,9)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 40,21 (was 2 across seeds 3,10)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 44,
+      "y": 16,
+      "count": 2,
+      "seeds": [
+        3,
+        6
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 44,
+        "y": 16,
+        "movesAtStall": 91752,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 329,
+            "foodHundredths": 34240,
+            "keys": 3,
+            "gems": 0,
+            "powders": 0,
+            "torches": 15
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 3,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 44,16 (was 2 across seeds 3,6)"
     },
     {
       "kind": "stall",
@@ -5354,11 +4967,11 @@
       "kind": "stall",
       "areaKey": "map:420",
       "x": 42,
-      "y": 29,
+      "y": 9,
       "count": 2,
       "seeds": [
         9,
-        13
+        12
       ],
       "reasons": [
         "journey:aside"
@@ -5369,18 +4982,18 @@
         "areaKey": "map:420",
         "place": "Sosaria",
         "x": 42,
-        "y": 29,
-        "movesAtStall": 48952,
+        "y": 9,
+        "movesAtStall": 80208,
         "inventory": {
           "equippedWeapon": 15,
           "equippedArmour": 7,
           "bagWeapons": [
             0,
-            0,
-            0,
-            0,
-            0,
             1,
+            0,
+            0,
+            0,
+            0,
             0,
             0,
             0,
@@ -5403,8 +5016,8 @@
             0
           ],
           "supplies": {
-            "gold": 98,
-            "foodHundredths": 35650,
+            "gold": 261,
+            "foodHundredths": 25760,
             "keys": 3,
             "gems": 0,
             "powders": 0,
@@ -5418,7 +5031,7 @@
         "seed": 9,
         "head": "dirty"
       },
-      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 42,29 (was 2 across seeds 9,13)"
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 42,9 (was 2 across seeds 9,12)"
     },
     {
       "kind": "stall",
@@ -5629,6 +5242,76 @@
         "head": "dirty"
       },
       "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 38,17 (was 2 across seeds 10,14)"
+    },
+    {
+      "kind": "stall",
+      "areaKey": "map:420",
+      "x": 39,
+      "y": 8,
+      "count": 2,
+      "seeds": [
+        10,
+        14
+      ],
+      "reasons": [
+        "journey:aside"
+      ],
+      "exampleStall": {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 8,
+        "movesAtStall": 9204,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 549,
+            "foodHundredths": 26180,
+            "keys": 0,
+            "gems": 0,
+            "powders": 0,
+            "torches": 0
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": [],
+        "seed": 10,
+        "head": "dirty"
+      },
+      "suggestedAssertion": "batch seeds 1-20: expect 0 stalls at map:420 39,8 (was 2 across seeds 10,14)"
     },
     {
       "kind": "stall",

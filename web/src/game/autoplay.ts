@@ -494,6 +494,13 @@ export async function grindUntilReady(
     // kill the party earning it (other types still intercept en route).
     // Legs seek a square beside one (bumping it fights, as on any journey);
     // others march in during the travel turns regardless.
+    // py-exodus grind rule (_DRAGON_CHASE_LEVEL=8): don't deliberately chase
+    // dragons while anyone is below level 8. Extended to Pirate (fireball,
+    // #1 cohort killer) — type/level gate, grind-chase only (travel fights
+    // still intercept en route). Not the inert HP-vs-XP selectivity knob.
+    const lowLevelGrind = aliveMembers(world).some((m) => world.member(m).level < 8);
+    const grindDangerous = (t: number) =>
+      lowLevelGrind && (t === MapValue.Dragon || t === MapValue.Pirate);
     const besideMonster = (x: number, y: number) => {
       if (!withinPatrol(x, y)) return false;
       const m = world.monsters;
@@ -510,7 +517,8 @@ export async function grindUntilReady(
       if (!withinPatrol(x, y)) return false;
       const m = world.monsters;
       for (let i = 0; i < 32; i++) {
-        if (m.type(i) === 0) continue;
+        const t = m.type(i);
+        if (t === 0 || grindDangerous(t)) continue;
         if (Math.abs(m.x(i) - x) + Math.abs(m.y(i) - y) <= 1) return true;
       }
       return false;
@@ -565,11 +573,12 @@ export async function grindUntilReady(
       let orcNear = false;
       let anyNear = false;
       for (let i = 0; i < 32 && !(orcNear && anyNear); i++) {
-        if (world.monsters.type(i) === 0) continue;
+        const t = world.monsters.type(i);
+        if (t === 0 || grindDangerous(t)) continue;
         const near = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= radiusNow + 1;
         if (!near) continue;
         anyNear = true;
-        if (world.monsters.type(i) === MapValue.Orc) orcNear = true;
+        if (t === MapValue.Orc) orcNear = true;
       }
       const huntGoal = orcNear ? besideMonster : anyNear ? besideAnyMonster : null;
       const hunt = huntGoal

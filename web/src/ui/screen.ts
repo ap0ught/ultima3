@@ -44,7 +44,7 @@ import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } 
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
 import { journeyPlaces, autoJourneySelection, nextAutoSpeed, autoSpeedLabel } from '../game/autojourney.ts';
-import { inPlayWay, updateLabel, type UpdateHook } from '../game/updateOffer.ts';
+import { inPlayWay, updateLabel, wrapWords, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
 import { ROSTER_SIZE } from '../game/player.ts';
 import { borderToneAt } from './borderTone.ts';
@@ -1239,6 +1239,7 @@ export class Screen implements GameIO {
         { key: 'A', label: `Auto combat: ${onOff(w.autoCombat)}` },
         ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
         ...(title === 'Paused' ? [{ key: 'S', label: `Auto speed: ${autoSpeedLabel(w.autoSpeed)}` }] : []),
+        ...(title === 'Paused' ? [{ key: 'D', label: 'Tombstones' }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -1270,6 +1271,23 @@ export class Screen implements GameIO {
         case 'S':
           w.autoSpeed = nextAutoSpeed(w.autoSpeed); // flips in place, like Auto combat; Pause-only for now (see autojourney.ts)
           break;
+        case 'D': {
+          const careers = String.fromCharCode(...w.resources.misc.careerTable);
+          const className = (l: string) => w.resources.strings.Classes[Math.max(0, careers.indexOf(l))] ?? l;
+          const lines = w.deathLog.length
+            ? w.deathLog.flatMap((t) => [
+                `${t.name}, ${className(t.classLetter)} lv${t.level} — age ${t.ageMoves.toLocaleString('en-US')} moves (life ${t.lifeNumber})`,
+                `Died of ${t.cause} in ${t.place} at ${t.x},${t.y}`,
+                `Slain by: ${t.killer}`,
+                `Prize deed: ${t.accomplishment}`,
+              ])
+            : ['No tombstones yet.'];
+          await this.showText(
+            'Tombstones',
+            lines.flatMap((l) => wrapWords(l, 16)),
+          );
+          break;
+        }
         case 'P':
           await this.gameplayMenu();
           break;

@@ -1006,9 +1006,11 @@ async function damageMember(world: World, io: GameIO, target: number, ballShape:
   const p = world.member(target);
   const me = c.members[target];
   const damage = world.rng.range(0, monsterRoll(world, target)) + 1;
-  let died = world.hurt(p, damage);
+  const killer = monsterName(world, c.monsterShape, c.monsterVariant, false);
+  const cause = `${killer} ${ballShape === Shape.MagicBall ? 'spell' : 'hit'}`;
+  let died = world.hurt(p, damage, cause, killer);
   // Fights in towns and castles hurt more (a quirk of the original: location & 3, times 16).
-  died = world.hurt(p, (c.previousLocation & 3) * 16) || died;
+  died = world.hurt(p, (c.previousLocation & 3) * 16, cause, killer) || died;
   if (died) io.sound(deathSound(p.sex));
   await io.flashMember(target);
   await showHit(world, io, me.x, me.y, ballShape);

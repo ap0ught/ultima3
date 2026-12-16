@@ -17,7 +17,7 @@ import { AutoMap, type MapMode } from './automap.ts';
 import { type GameResources, MapId, BASERES } from '../data/resources.ts';
 import { MonsterTable } from './monsterTable.ts';
 import { Party, Location, PARTY_RECORD_SIZE } from './party.ts';
-import { Roster, PLAYER_RECORD_SIZE, ROSTER_SIZE } from './player.ts';
+import { Roster, PlayerOffset, PLAYER_RECORD_SIZE, ROSTER_SIZE } from './player.ts';
 import { Random } from './random.ts';
 import { MapValue } from './tiles.ts';
 import { type JournalState, emptyJournal } from './journal.ts';
@@ -112,6 +112,100 @@ const MAP_SLIPS: { id: number; x: number; y: number; wrong: number; right: numbe
 ];
 
 /** The state of a fight. See combat.ts. */
+/**
+ * One death, recorded at the hurt() choke point: who, why, how old (party
+ * moves lived this life), where. `slot` is the party slot (0..3); `cause` is
+ * the specific string the killing site passed to hurt().
+ */
+export interface Tombstone {
+  slot: number;
+  name: string;
+  classLetter: string;
+  race: string;
+  level: number;
+  maxHitPoints: number;
+  /** Mechanism ("Orc hit", "Chest trap (acid)", "Lava"). */
+  cause: string;
+  /** Who/what did it ("Daemon", "Bomb trap", "Poison") — distinct from cause. */
+  killer: string;
+  /** Headline deed (first by the ladder in personalMilestones). */
+  accomplishment: string;
+  /** Every personal milestone achieved this life, ladder-ordered. */
+  accomplishments: string[];
+  mapId: number;
+  place: string;
+  x: number;
+  y: number;
+  dungeonLevel?: number;
+  inCombatMonsterShape: number | null;
+  movesAtDeath: number;
+  ageMoves: number;
+  lifeNumber: number;
+}
+
+/**
+ * A member's personal milestones at death, ladder-ordered (headline = first):
+ * Destroyed Exodus > Crossed the Serpent > all Four Marks > a Mark (deepest
+ * first: Snake > Fire > Force > Kings) > all four Cards > a Card (deepest:
+ * Death > Moons > Sol > Love) > Exotic weapon equipped > Exotic armour worn
+ * > level 25 > level N. Cards/marks read the member's own marks byte;
+ * exotics count only personally readied/worn (the pooled bag does not).
+ */
+export function personalMilestones(world: World, p: PlayerRecord): string[] {
+  const list: string[] = [];
+  if (world.party.exodusDestroyed) list.push('Destroyed Exodus');
+  if (world.journal.serpentParted) list.push('Crossed the Great Earth Serpent');
+  const marks = p.bytes[PlayerOffset.Marks];
+  const markDefs = [
+    { bit: 0x40, label: 'Snake' },
+    { bit: 0x20, label: 'Fire' },
+    { bit: 0x10, label: 'Force' },
+    { bit: 0x80, label: 'Kings' },
+  ];
+  const heldMarks = markDefs.filter((m) => (marks & m.bit) !== 0);
+  if (heldMarks.length === 4) list.push('Bore all Four Marks');
+  for (const m of heldMarks) list.push(`Bore the Mark of ${m.label}`);
+  const cardDefs = [
+    { bit: 0x08, label: 'Death' },
+    { bit: 0x04, label: 'Moons' },
+    { bit: 0x02, label: 'Sol' },
+    { bit: 0x01, label: 'Love' },
+  ];
+  const heldCards = cardDefs.filter((c) => (marks & c.bit) !== 0);
+  if (heldCards.length === 4) list.push('Held all four Cards');
+  for (const c of heldCards) list.push(`Held the ${c.label} Card`);
+  if (p.bytes[PlayerOffset.WeaponReadied] === 15) list.push('Equipped the Exotic Weapon');
+  if (p.bytes[PlayerOffset.ArmourWorn] === 7) list.push('Wore the Exotic Armour');
+  if (p.level >= 25) list.push('Reached level 25');
+  else if (p.level >= 2) list.push(`Reached level ${p.level}`);
+  return list;
+}
+
+/** Aggregate counts over tombstones (batch reporting; pure). */
+export function aggregateTombstones(all: (Tombstone & { seed: number })[]): {
+  total: number;
+  avgAgeMoves: number;
+  byCause: Map<string, number[]>;
+  byKiller: Map<string, number[]>;
+  byPlace: Map<string, number>;
+} {
+  const byCause = new Map<string, number[]>();
+  const byKiller = new Map<string, number[]>();
+  const byPlace = new Map<string, number>();
+  for (const t of all) {
+    byCause.set(t.cause, [...(byCause.get(t.cause) ?? []), t.seed]);
+    byKiller.set(t.killer, [...(byKiller.get(t.killer) ?? []), t.seed]);
+    byPlace.set(t.place, (byPlace.get(t.place) ?? 0) + 1);
+  }
+  return {
+    total: all.length,
+    avgAgeMoves: all.length ? Math.round(all.reduce((s, t) => s + t.ageMoves, 0) / all.length) : 0,
+    byCause,
+    byKiller,
+    byPlace,
+  };
+}
+
 export interface CombatState {
   /** 11x11 arena shapes (same numbering as the viewport). */
   tiles: Uint8Array;
@@ -253,6 +347,12 @@ export class World {
    * View map marks each with the moon that opens it. Saved with the game.
    */
   gatesKnown: number[] = [];
+  /** Per-character death log, this port (Pause → Tombstones; saved with the game). */
+  deathLog: Tombstone[] = [];
+  /** Party moves at the start of each party slot's current life (age = moves − this). */
+  lifeStartMoves: number[] = [0, 0, 0, 0];
+  /** Deaths per party slot so far (drives Tombstone.lifeNumber). */
+  deathCounts: number[] = [0, 0, 0, 0];
   /** Whether this game has pointed to Tips (Game.run, on a new game's first turn); a game from an older save has. */
   tipsNudged = true;
 
@@ -700,11 +800,17 @@ export class World {
    * source (a blow, a trap, lava, poison, starving). Returns true when the
    * member died, as `PlayerRecord.subtractHitPoints` does.
    */
-  hurt(p: PlayerRecord, amount: number): boolean {
+  hurt(p: PlayerRecord, amount: number, cause = 'health loss', killer = cause): boolean {
     if (amount <= 0 || this.cheats.noHurt || p.status === 'D') return false; // a corpse takes no second death blow
+    const wasCorpse = p.status === 'A'; // ashes: a further blow re-kills nothing (no second tombstone)
     const died = p.subtractHitPoints(amount);
-    if (died) this.noteMemberDeath();
+    if (died && !wasCorpse) this.noteMemberDeath(p, cause, killer);
     return died;
+  }
+
+  /** A resurrection-to-Good transition: this slot's current life starts now. */
+  markLifeBegin(slot: number): void {
+    if (slot >= 0 && slot < 4) this.lifeStartMoves[slot] = this.party.moves;
   }
 
   /** A member's effective mana: 99 under the FULLMP cheat, else the record's. */
@@ -726,7 +832,35 @@ export class World {
    * its unspoiled door save. A save taken this way restores on Sosaria
    * (save.ts serialize/restore), as every save here does.
    */
-  private noteMemberDeath(): void {
+  private noteMemberDeath(p: PlayerRecord, cause: string, killer: string): void {
+    const slot = [0, 1, 2, 3].find((m) => this.member(m).bytes === p.bytes) ?? -1;
+    if (slot >= 0) {
+      this.deathCounts[slot] = (this.deathCounts[slot] ?? 0) + 1;
+      const mapId = this.current.id;
+      const placeName = this.resources.mapNames.get(mapId) ?? `Map ${mapId}`;
+      const accomplishments = personalMilestones(this, p);
+      this.deathLog.push({
+        slot,
+        name: p.name,
+        classLetter: p.classLetter,
+        race: p.race,
+        level: p.level,
+        maxHitPoints: p.maxHitPoints,
+        cause,
+        killer,
+        accomplishment: accomplishments[0] ?? 'No great deeds',
+        accomplishments,
+        mapId,
+        place: this.party.location === Location.Dungeon ? `${placeName} L${this.dungeon.level}` : placeName,
+        x: this.x,
+        y: this.y,
+        dungeonLevel: this.party.location === Location.Dungeon ? this.dungeon.level : undefined,
+        inCombatMonsterShape: this.combat ? this.combat.monsterShape : null,
+        movesAtDeath: this.party.moves,
+        ageMoves: Math.max(0, this.party.moves - (this.lifeStartMoves[slot] ?? 0)),
+        lifeNumber: this.deathCounts[slot],
+      });
+    }
     if (!this.saveAtDeath) return;
     if (![0, 1, 2, 3].some((m) => this.memberAlive(m))) return;
     this.onMemberDeath?.();
@@ -751,6 +885,9 @@ export class World {
     this.party.rulesPending = true; // "Choose Thine Adventure!" at the first Journey onward
     this.journal = emptyJournal();
     this.gatesKnown = [];
+    this.deathLog = [];
+    this.lifeStartMoves = [0, 1, 2, 3].map(() => this.party.moves);
+    this.deathCounts = [0, 0, 0, 0];
     this.tipsNudged = false;
     this.party.location = Location.Sosaria;
     this.party.shape = 0x7e;

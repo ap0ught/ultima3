@@ -373,7 +373,7 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
             break;
           case 2: // damage
             io.printMessage(Msg.Argh);
-            if (world.hurt(p, 25)) io.sound(deathSound(p.sex));
+            if (world.hurt(p, 25, 'Fountain')) io.sound(deathSound(p.sex));
             await io.flashTiles();
             await io.flashMember(n - 1);
             io.sound(Sound.Hit);
@@ -419,7 +419,7 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
         p.bytes[14] |= mark;
         await io.flashMember(n - 1);
         io.sound(Sound.Hit);
-        if (world.hurt(p, ROD_BURN)) io.sound(deathSound(p.sex));
+        if (world.hurt(p, ROD_BURN, 'Rod burn', 'Red-hot rod')) io.sound(deathSound(p.sex));
         io.printMessage(Msg.LeftAMark);
       }
       io.updateStats();

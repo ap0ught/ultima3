@@ -813,6 +813,7 @@ export async function formParty(world: World, io: GameIO): Promise<void> {
   chosen.forEach((slot, i) => {
     world.party.setMemberRosterNumber(i, slot + 1);
     world.roster.get(slot).inParty = true;
+    world.markLifeBegin(i); // a newly formed party member's life starts now (tombstones)
   });
   world.poolPurses();
   world.poolGear();

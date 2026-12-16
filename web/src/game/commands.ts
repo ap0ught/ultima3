@@ -130,7 +130,7 @@ export async function validDir(world: World, io: GameIO, value: number): Promise
       const p = world.member(m);
       if (!(p.marks & 0x10)) {
         // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
-        if (world.hurt(p, 99)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+        if (world.hurt(p, 99, 'Forcefield')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
         await io.flashMember(m);
         io.sound(Sound.Hit);
         await io.flashTiles();
@@ -147,7 +147,7 @@ export async function validDir(world: World, io: GameIO, value: number): Promise
       if (world.party.memberSlot(m) < 0) continue;
       const p = world.member(m);
       if (!(p.marks & 0x20) && p.alive) {
-        if (world.hurt(p, 50)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+        if (world.hurt(p, 50, 'Lava')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
         await io.flashMember(m);
         io.sound(Sound.Hit);
       }

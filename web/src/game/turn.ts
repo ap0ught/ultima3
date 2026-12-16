@@ -158,10 +158,10 @@ export async function ageChars(world: World, io: GameIO): Promise<void> {
       starving = true;
       const floor = world.starvation === 'classic' ? 0 : world.starvation === 'mild' ? Math.ceil(p.maxHitPoints / 2) : p.hitPoints;
       const loss = Math.min(5, Math.max(0, p.hitPoints - floor));
-      if (loss > 0 && world.hurt(p, loss)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      if (loss > 0 && world.hurt(p, loss, 'Starvation')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
     }
     if (p.status === 'P' && (world.poisonKills || p.hitPoints > 1)) {
-      if (world.hurt(p, 1)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      if (world.hurt(p, 1, 'Poison')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
       if (!world.cheats.noHurt) stung.push(m);
     }
     if (world.ageTimer[1] === 0) p.addHitPoints(1);

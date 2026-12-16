@@ -24,7 +24,8 @@
  */
 
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
-import type { World } from '../../src/game/world.ts';
+import type { World, Tombstone } from '../../src/game/world.ts';
+import { aggregateTombstones } from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
@@ -207,6 +208,7 @@ interface RunOutcome {
   detail: string;
   tail: string;
   trace: string[];
+  tombstones: Tombstone[];
 }
 
 const snapshot = (world: World): string => {
@@ -252,6 +254,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     detail: `${detail}; ${snapshot(world)}`,
     tail: io.output.slice(-1200),
     trace,
+    tombstones: [...world.deathLog],
   };
 }
 
@@ -261,6 +264,12 @@ for (let i = 0; i < SEEDS; i++) {
   const o = await playSeed(FIRST + i);
   outcomes.push(o);
   console.log(`seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}`);
+  if (o.end === 'dead' || o.end === 'failed') {
+    for (const t of o.tombstones)
+      console.log(
+        `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}`,
+      );
+  }
   if (LOG && o.end !== 'won') {
     if (o.trace.length)
       console.log(`  trace (last ${Math.min(o.trace.length, 60)}):\n${o.trace.slice(-60).join('\n').replace(/^/gm, '    | ')}`);
@@ -284,5 +293,37 @@ if (failed.length) {
     byGoal.set(g, [...(byGoal.get(g) ?? []), o.seed]);
   }
   for (const [g, seeds] of byGoal) console.log(`  ${g}: ${seeds.length} (seeds ${seeds.join(',')})`);
+}
+// Tombstone aggregate: the "how far are we getting, and what kills us" view.
+{
+  const all = outcomes.flatMap((o) => o.tombstones.map((t) => ({ seed: o.seed, ...t })));
+  if (all.length) {
+    const agg = aggregateTombstones(all);
+    console.log(`tombstones: ${agg.total} deaths, average age ${agg.avgAgeMoves} moves`);
+    console.log('  by killer:');
+    for (const [k, seeds] of [...agg.byKiller.entries()].sort((a, b) => b[1].length - a[1].length))
+      console.log(`    ${k}: ${seeds.length} (seeds ${[...new Set(seeds)].join(',')})`);
+    console.log('  by cause:');
+    for (const [c, seeds] of [...agg.byCause.entries()].sort((a, b) => b[1].length - a[1].length))
+      console.log(`    ${c}: ${seeds.length} (seeds ${[...new Set(seeds)].join(',')})`);
+    console.log('  by place:');
+    for (const [pl, n] of [...agg.byPlace.entries()].sort((a, b) => b[1] - a[1])) console.log(`    ${pl}: ${n}`);
+  }
+  const ORDER = ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'];
+  const deepest = new Map<string, number>();
+  for (const o of outcomes) {
+    let d = -1;
+    for (const g of o.goals) d = Math.max(d, ORDER.indexOf(g));
+    if (o.end === 'won') d = Math.max(d, ORDER.length - 1);
+    const key = d >= 0 ? ORDER[d] : 'prepare';
+    deepest.set(key, (deepest.get(key) ?? 0) + 1);
+  }
+  console.log(
+    `deepest goal reached: ${
+      ORDER.filter((g) => deepest.has(g))
+        .map((g) => `${g} ${deepest.get(g)}`)
+        .join(', ') || 'none'
+    }${deepest.has('prepare') ? `, prepare ${deepest.get('prepare')}` : ''}`,
+  );
 }
 process.exitCode = failed.length ? 1 : 0;

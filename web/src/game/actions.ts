@@ -119,14 +119,19 @@ export function stealDisarmFails(world: World, p: PlayerRecord): boolean {
 }
 
 /** Mirrors `BombTrap()`: every living member takes damage. */
-export async function bombTrap(world: World, io: GameIO): Promise<void> {
+export async function bombTrap(
+  world: World,
+  io: GameIO,
+  cause = world.inExodusCastle() ? 'Exodus fireball' : 'Bomb trap',
+  killer = cause,
+): Promise<void> {
   for (let m = 0; m < world.party.size; m++) {
     if (!world.memberAlive(m)) continue;
     const p = world.member(m);
     await io.flashMember(m);
     io.sound(Sound.Hit);
-    let died = world.hurt(p, world.rng.range(0, 255) & 0x77);
-    died = world.hurt(p, (world.dungeon.level + 1) * 8) || died;
+    let died = world.hurt(p, world.rng.range(0, 255) & 0x77, cause, killer);
+    died = world.hurt(p, (world.dungeon.level + 1) * 8, cause, killer) || died;
     if (died) io.sound(deathSound(p.sex));
   }
   io.updateStats();
@@ -194,7 +199,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           else {
             await io.flashMember(member);
             io.sound(Sound.Hit);
-            if (world.hurt(p, world.rng.range(0, 255) & 0x37)) io.sound(deathSound(p.sex));
+            if (world.hurt(p, world.rng.range(0, 255) & 0x37, 'Chest trap (acid)', 'Acid trap')) io.sound(deathSound(p.sex));
           }
           break;
         case 1:
@@ -210,7 +215,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           io.printMessage(Msg.BombTrap);
           if (!stealDisarmFails(world, p)) evaded();
           else {
-            await bombTrap(world, io);
+            await bombTrap(world, io, 'Chest trap (bomb)', 'Bomb trap');
             return;
           }
           break;

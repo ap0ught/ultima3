@@ -489,7 +489,7 @@ async function insertCard(world: World, io: GameIO, member: number): Promise<voi
     io.sound(Sound.Hit);
     await io.pause(250);
     p.hitPoints = 1;
-    world.hurt(p, 255);
+    world.hurt(p, 255, 'Wrong card', 'Wrong card in the Exodus machine');
     io.sound(deathSound(p.sex));
     io.updateStats();
     return;

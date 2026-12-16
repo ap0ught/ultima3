@@ -47,7 +47,9 @@ export const CHEATS: Cheat[] = [
       for (let m = 0; m < 4; m++) {
         if (world.party.memberSlot(m) < 0) continue;
         const p = world.member(m);
+        const wasDown = p.status === 'D' || p.status === 'A';
         p.status = 'G';
+        if (wasDown) world.markLifeBegin(m);
         p.hitPoints = p.maxHitPoints;
       }
       return 'Everyone is whole again.';

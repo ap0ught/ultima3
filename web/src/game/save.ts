@@ -10,7 +10,17 @@
  * Sosaria at the square the party entered from: towns are never persisted.
  */
 
-import { World, blockExodusApproach, RULES, STARVATION_MODES, TIMER_MODES, type Rules, type Starvation, type Timer } from './world.ts';
+import {
+  World,
+  blockExodusApproach,
+  RULES,
+  STARVATION_MODES,
+  TIMER_MODES,
+  type Rules,
+  type Starvation,
+  type Timer,
+  type Tombstone,
+} from './world.ts';
 import { Location } from './party.ts';
 import { ROSTER_SIZE } from './player.ts';
 import { MapId } from '../data/resources.ts';
@@ -54,6 +64,12 @@ export interface SaveData {
   looks?: (Appearance | null)[];
   /** The game's own settings (SavedSettings); a save from before them changes none. */
   settings?: Partial<SavedSettings>;
+  /** Per-character death log (tombstones); a save without it starts empty. */
+  deathLog?: Tombstone[];
+  /** Party moves at each slot's current-life start; missing starts lives at 0. */
+  lifeStartMoves?: number[];
+  /** Deaths per slot so far; missing is re-derived from deathLog. */
+  deathCounts?: number[];
 }
 
 /**
@@ -148,6 +164,9 @@ export function serialize(world: World): SaveData {
     automap: world.autoMap.toText(),
     looks: [...world.looks],
     settings: savedSettings(world),
+    deathLog: world.deathLog.map((t) => ({ ...t })),
+    lifeStartMoves: [...world.lifeStartMoves],
+    deathCounts: [...world.deathCounts],
   };
 }
 
@@ -193,6 +212,17 @@ export function restore(world: World, data: SaveData, settings = true): boolean 
     world.tipsNudged = data.tipsNudged !== false;
     if (typeof data.automap === 'string') world.autoMap.fromText(data.automap);
     world.looks = Array.from({ length: ROSTER_SIZE }, (_, slot) => (Array.isArray(data.looks) ? validAppearance(data.looks[slot]) : null));
+    world.deathLog = Array.isArray(data.deathLog)
+      ? data.deathLog.filter((t) => !!t && typeof t === 'object' && Number.isInteger(t.slot) && typeof t.cause === 'string')
+      : [];
+    world.lifeStartMoves = [0, 1, 2, 3].map((i) =>
+      Array.isArray(data.lifeStartMoves) && Number.isFinite(data.lifeStartMoves[i]) ? data.lifeStartMoves[i] : 0,
+    );
+    world.deathCounts = [0, 1, 2, 3].map((i) =>
+      Array.isArray(data.deathCounts) && Number.isFinite(data.deathCounts[i])
+        ? data.deathCounts[i]
+        : world.deathLog.filter((t) => t.slot === i).length,
+    );
     if (settings) takeSettings(world, data.settings);
     return true;
   } catch {

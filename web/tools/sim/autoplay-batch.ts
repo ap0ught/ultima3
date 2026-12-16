@@ -43,6 +43,10 @@ import { buyHorsesAtEmporium } from '../../src/game/autojourney.ts';
 import { assertNoCheats } from '../../src/game/cheats.ts';
 import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
+import { execSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildTombstonesFile, readTombstonesFile, writeTombstonesFile, type CohortOutcome } from './tombstones-file.ts';
 import type { TurnHooks } from '../../src/game/turn.ts';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -415,9 +419,75 @@ async function playSeed(seed: number): Promise<RunOutcome> {
 
 const started = Date.now();
 const outcomes: RunOutcome[] = [];
+// Canonical tombstones file (web/tools/sim/tombstone-archive/tombstones.json):
+// rewritten atomically after EVERY seed (complete=false) and finalized at
+// the end (complete=true, history appended). Diagnostic/faithful/horse runs
+// skip the canonical file unless --tombstones <path> is explicit.
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const tombstonesExplicit = arg('tombstones') ?? (args.includes('--tombstones') ? args[args.indexOf('--tombstones') + 1] : undefined);
+const tombstonesPath = tombstonesExplicit ?? join(scriptDir, 'tombstone-archive', 'tombstones.json');
+const tombstonesSkip = args.includes('--no-tombstones-file') || ((DIAGNOSTIC || FAITHFUL || HORSES) && !tombstonesExplicit);
+const tombstonesLabel =
+  arg('archive-label') ??
+  (args.includes('--archive-label') ? args[args.indexOf('--archive-label') + 1] : undefined) ??
+  (HORSES ? 'horses-diag' : DIAGNOSTIC_CHEATS.length ? `diag-${DIAGNOSTIC_CHEATS.join('-')}` : 'clean');
+if (!/^[a-z0-9][a-z0-9-]*$/.test(tombstonesLabel)) {
+  console.log(`error: bad --archive-label '${tombstonesLabel}' (lowercase letters, digits, dashes)`);
+  process.exit(2);
+}
+const gitOut = (cmd: string): string => {
+  try {
+    return execSync(cmd, { cwd: join(scriptDir, '..', '..', '..'), encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+};
+const tombstonesHead = {
+  commit: gitOut('git status --porcelain') ? 'dirty' : gitOut('git rev-parse --short HEAD') || 'nogit',
+  branch: gitOut('git branch --show-current') || 'nogit',
+};
+let tombstonesExisting = tombstonesSkip ? null : readTombstonesFile(tombstonesPath);
+const writeTombstonesLive = (complete: boolean): void => {
+  if (tombstonesSkip) return;
+  try {
+    const file = buildTombstonesFile({
+      existing: tombstonesExisting,
+      head: tombstonesHead,
+      run: {
+        label: tombstonesLabel,
+        seeds: Array.from({ length: SEEDS }, (_, i) => FIRST + i),
+        rules: RULES,
+        cheats: [...DIAGNOSTIC_CHEATS],
+        reserveMode: RESERVE,
+        party: PARTY,
+        complete,
+        seedsCompleted: outcomes.length,
+      },
+      outcomes: outcomes.map(
+        (o): CohortOutcome => ({
+          seed: o.seed,
+          end: o.end,
+          moves: o.moves,
+          goals: o.goals,
+          tombstones: o.tombstones,
+          stalls: o.stalls,
+          areaStats: o.areaStats,
+          lifetime: o.lifetime,
+          efficiency: o.efficiency,
+        }),
+      ),
+    });
+    writeTombstonesFile(tombstonesPath, file);
+    if (complete) tombstonesExisting = file;
+  } catch (e) {
+    console.log(`tombstones file write failed (continuing): ${e instanceof Error ? e.message : String(e)}`);
+  }
+};
+if (tombstonesSkip) console.log('tombstones file: skipped (--no-tombstones-file or diagnostic run without --tombstones)');
 for (let i = 0; i < SEEDS; i++) {
   const o = await playSeed(FIRST + i);
   outcomes.push(o);
+  writeTombstonesLive(false); // mid-run snapshot: watch deaths accumulate in tombstones.json
   console.log(
     `seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}` +
       (DIAGNOSTIC ? ` amplified: casts ${o.amplifiedCasts}, purchases ${o.amplifiedPurchases}` : '') +
@@ -597,4 +667,7 @@ if (failed.length) {
     }${deepest.has('prepare') ? `, prepare ${deepest.get('prepare')}` : ''}`,
   );
 }
+// Finalize the canonical tombstones file (history entry appended there).
+writeTombstonesLive(true);
+if (!tombstonesSkip) console.log(`tombstones file: ${tombstonesPath} (complete)`);
 process.exitCode = failed.length ? 1 : 0;

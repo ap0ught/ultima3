@@ -22,7 +22,8 @@
     "fuzz": "node --import ./tools/node-ts.mjs tools/sim/fuzz.ts",
     "autoplay-fuzz": "node --import ./tools/node-ts.mjs tools/sim/autoplay-fuzz.ts",
     "autoplay-batch": "node --import ./tools/node-ts.mjs tools/sim/autoplay-batch.ts",
-    "remastered": "node tools/remastered.ts"
+    "remastered": "node tools/remastered.ts",
+    "tombstone-report": "node --import ./tools/node-ts.mjs tools/sim/tombstone-report.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

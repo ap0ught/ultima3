@@ -6,3 +6,6 @@ videos/
 tools/sim/_probe*.ts
 
 tools/sim/logs/
+
+# Tombstone archive atomic-write temporaries (canonical tombstones.json is committed)
+tools/sim/tombstone-archive/.tombstones.json.tmp-*

@@ -14,6 +14,8 @@ import {
   grocerAmount,
   autoJourneySelection,
   takeOverAutoJourney,
+  orderCaptureSpots,
+  isWaterDest,
   AUTO_PACE_MS,
   AUTO_SPEEDS,
   nextAutoSpeed,
@@ -353,6 +355,36 @@ describe('transport: frigates and the whirlpool', () => {
     expect(world.party.shape).toBe(0x16); // aboard the captured pirate's frigate
   });
 
+  it('with a destHint, captures the frigate near the destination water, not beside the party', async () => {
+    // Canonical Ambrosia entries (12/40 pooled, 0 cards banked): the party
+    // boards at the NE coast beside the prepare town, then sails ~99 steps
+    // to the whirlpool at (2,62) through trailing-pirate volleys and
+    // hurt-stops mid-ocean every attempt. With a destination hint the
+    // capture spots must order by distance to the destination instead:
+    // walk to the west shore, capture there, short sail. Old ordering
+    // (nearest pirate to the party) captures beside the party in the east.
+    const world = surface(5);
+    for (let y = 0; y < 20; y++) for (let x = 44; x < 64; x++) world.current.tiles[y * world.current.size + x] = MapValue.Water; // NE ocean
+    for (let y = 57; y < 64; y++) for (let x = 0; x < 6; x++) world.current.tiles[y * world.current.size + x] = MapValue.Water; // SW ocean incl. whirlpool (2,62)
+    world.windEnabled = false;
+    world.x = 40;
+    world.y = 10;
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 2;
+      p.bytes[29] = 0x58; // 600 max HP (ambrosia-gate party): ship help sends a pirate only past 150
+      p.hitPoints = 600;
+      p.bytes[48] = 15; // exotics, as at the real ambrosia gate
+      p.bytes[40] = 7;
+      p.status = 'G';
+    }
+    const io = new FakeIO(world.resources);
+    expect(await boardFrigate(world, io, hooks(world, io), { destHint: { x: 2, y: 62 } })).toBe('arrived');
+    expect(world.party.shape).toBe(0x16); // aboard the captured pirate's frigate
+    expect(world.x).toBeLessThan(10); // captured at the WEST shore, beside the whirlpool
+    expect(world.y).toBeGreaterThan(50);
+  }, 180000);
+
   it('sails with the wind simulated: calm and following winds cross, a headwind gives up', async () => {
     for (const [wind, arrived] of [
       [0, true], // calm
@@ -402,6 +434,78 @@ describe('transport: frigates and the whirlpool', () => {
     expect(await sailWhirlpool(world, io, h)).toBe('arrived');
     expect(farthest).toBeGreaterThan(12); // the goal moved while the ship sailed for it
     expect(world.party.location).toBe(Location.Ambrosia);
+  });
+});
+
+describe('capture spot ordering', () => {
+  const wrap64 = (from: number, to: number) => {
+    let d = to - from;
+    if (d > 32) d -= 64;
+    if (d < -32) d += 64;
+    return d;
+  };
+  // Two waiting coasts: one beside the pirate, one beside the destination.
+  const order = (
+    destHint: { x: number; y: number },
+    destIsWater: boolean,
+    near: { x: number; y: number }[] = [{ x: 10, y: 3 }],
+    destComp: Set<string> | null = new Set(['10,3', '10,6', '50,6']),
+  ) => {
+    const spots = [
+      { x: 10, y: 6, walk: 4 },
+      { x: 50, y: 6, walk: 40 },
+    ];
+    orderCaptureSpots(spots, near, { destHint, destComp, destIsWater, wrapDelta: wrap64 });
+    return spots.map((s) => s.x);
+  };
+
+  it('water destination (the whirlpool entry sail): orders by destination distance, not pirate proximity', () => {
+    expect(order({ x: 50, y: 3 }, true)).toEqual([50, 10]);
+  });
+
+  // The dig-capture guard: both exotic sites are LAND destinations, and
+  // ordering them by destination instead of pirate proximity failed the
+  // A/B seeds (2/3 exotics).
+  it('land destination (a dig site): keeps pirate proximity', () => {
+    expect(order({ x: 0x13, y: 0x2c }, false)).toEqual([10, 50]); // armour site (19,44)
+    expect(order({ x: 0x21, y: 0x03 }, false)).toEqual([10, 50]); // weapon site (33,3)
+  });
+
+  it('land destination with no pirate out: falls back to walking distance', () => {
+    expect(order({ x: 0x13, y: 0x2c }, false, [])).toEqual([10, 50]);
+  });
+
+  it('a pirate outside the destination water is not waited for', () => {
+    // In-lake pirate at 50,3 vs out-of-lake one at 10,3: the near shore of
+    // the out-of-lake pirate must sort last, or the capture happens on a lake
+    // the crossing cannot use.
+    expect(
+      order(
+        { x: 50, y: 20 },
+        false,
+        [
+          { x: 10, y: 3 },
+          { x: 50, y: 3 },
+        ],
+        new Set(['50,3', '50,6']),
+      ),
+    ).toEqual([50, 10]);
+  });
+
+  it('a drawn whirlpool tile or a left frigate still counts as a water destination', () => {
+    // On Ambrosia the whirlpool is a map tile (MapValue.Whirlpool), not open
+    // water: a Water-only check would silently drop the destination ordering
+    // on the homeward sail.
+    const world = surface();
+    const at = (v: number) => {
+      world.current.tiles[5 * world.current.size + 5] = v;
+      return isWaterDest(world, { x: 5, y: 5 });
+    };
+    expect(at(MapValue.Water)).toBe(true);
+    expect(at(MapValue.Whirlpool)).toBe(true);
+    expect(at(MapValue.Frigate)).toBe(true);
+    expect(at(MapValue.Grass)).toBe(false);
+    expect(isWaterDest(world, undefined)).toBe(false);
   });
 });
 

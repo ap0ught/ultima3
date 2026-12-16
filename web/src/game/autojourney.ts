@@ -688,6 +688,61 @@ const PIRATE_FROZEN_TURNS = 12;
 /** Waiting squares tried, nearest a pirate first. */
 const PIRATE_SPOTS = 12;
 
+export interface CaptureSpot {
+  x: number;
+  y: number;
+  walk: number;
+}
+
+/**
+ * Is the destination square water for capture ordering? Open water, but also
+ * the drawn whirlpool tile (on Ambrosia it is part of the map) and a frigate
+ * square left on the water: all three are sailed, not walked.
+ */
+export function isWaterDest(world: World, dest: { x: number; y: number } | undefined): boolean {
+  if (!dest) return false;
+  const v = world.getXYVal(dest.x, dest.y);
+  return v === MapValue.Water || v === MapValue.Whirlpool || v === MapValue.Frigate;
+}
+
+/**
+ * Order the coast squares capturePirate waits at. Normally nearest a usable
+ * pirate first (one outside the destination's own water sorts last, since its
+ * frigate could not complete the crossing), falling back to walking distance
+ * when no pirate is out.
+ *
+ * When the destination is itself WATER (the whirlpool entry sail), order by
+ * distance to the DESTINATION instead: capture beside the whirlpool and sail a
+ * few steps, instead of capturing beside the party and sailing the long way
+ * through trailing volleys (canonical Ambrosia entries: boarded NE,
+ * hurt-stopped mid-ocean every attempt, 0/12 cards banked pooled). Ship help
+ * sends a pirate to wherever the party waits, so the capture still happens at
+ * the chosen shore. Land destinations (dig beaches etc.) keep the
+ * pirate-proximity order: capturing beside the party and sailing to the beach
+ * is the short leg there (dest-ordering regressed dig captures: A/B seeds 2/3
+ * exotics failed).
+ */
+export function orderCaptureSpots(
+  spots: CaptureSpot[],
+  near: { x: number; y: number }[],
+  opts: {
+    destHint?: { x: number; y: number };
+    destComp: Set<string> | null;
+    destIsWater: boolean;
+    wrapDelta: (from: number, to: number) => number;
+  },
+): void {
+  const { destHint, destComp, destIsWater, wrapDelta } = opts;
+  const pirateKey = (p: { x: number; y: number }) => (destComp && !destComp.has(`${p.x},${p.y}`) ? 10000 : 0);
+  const score = (s: CaptureSpot) =>
+    destIsWater && destHint
+      ? Math.abs(wrapDelta(s.x, destHint.x)) + Math.abs(wrapDelta(s.y, destHint.y))
+      : near.length
+        ? Math.min(...near.map((p) => pirateKey(p) + Math.abs(wrapDelta(s.x, p.x)) + Math.abs(wrapDelta(s.y, p.y))))
+        : s.walk;
+  spots.sort((a, b) => score(a) - score(b) || a.walk - b.walk);
+}
+
 /**
  * Capture a frigate from a pirate: wait at a coast square, let it sail in
  * (ship help sends one to a shipless Sosaria party; Ambrosia's are on its
@@ -789,11 +844,11 @@ async function capturePirate(world: World, io: GameIO, hooks: TurnHooks, opts: J
       }
       if (!spots.length) return 'unreachable';
     }
-    const pirateKey = (p: { x: number; y: number }) => (destComp && !destComp.has(`${p.x},${p.y}`) ? 10000 : 0);
-    spots.sort((a, b) => {
-      const score = (s: { x: number; y: number; walk: number }) =>
-        near.length ? Math.min(...near.map((p) => pirateKey(p) + Math.abs(wrapDelta(s.x, p.x)) + Math.abs(wrapDelta(s.y, p.y)))) : s.walk;
-      return score(a) - score(b) || a.walk - b.walk;
+    orderCaptureSpots(spots, near, {
+      destHint: opts.destHint,
+      destComp,
+      destIsWater: isWaterDest(world, opts.destHint),
+      wrapDelta,
     });
   }
   for (const spot of spots.slice(0, PIRATE_SPOTS)) {
@@ -1103,7 +1158,10 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
     if (world.current.id !== startMapId) return 'arrived';
     return r === 'arrived' ? 'unreachable' : r;
   }
-  const boarded = await boardFrigate(world, io, hooks, opts);
+  // Hint the whirlpool square: capture near it and sail a few steps,
+  // instead of capturing beside the party and sailing the long way
+  // through trailing volleys to the whirlpool.
+  const boarded = await boardFrigate(world, io, hooks, { ...opts, destHint: { x: world.whirlpool.x, y: world.whirlpool.y } });
   if (boarded !== 'arrived') return boarded;
   // Sosaria's whirlpool has no tile until the idle ticks draw it there
   // (whirlpoolTick, in game.ts's wait loop — which a driver never waits

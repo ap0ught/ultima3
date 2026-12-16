@@ -65,6 +65,7 @@ const policyState = () => ({
   shrineBudget: 1800,
   ambrosiaCardsSeen: 0,
   ambrosiaNoProgress: 0,
+  ambrosiaStatNeedSeen: -1,
 });
 const alive = (w: World) => [0, 1, 2, 3].filter((m) => w.memberAlive(m));
 

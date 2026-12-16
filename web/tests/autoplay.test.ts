@@ -38,6 +38,7 @@ const policyState = () => ({
   shrineBudget: 0,
   ambrosiaCardsSeen: 0,
   ambrosiaNoProgress: 0,
+  ambrosiaStatNeedSeen: -1,
 });
 
 /**
@@ -439,10 +440,15 @@ describe('interaction legs', () => {
     expect(castersReady(world)).toBe(false);
     const state = policyState();
     state.shrineBudget = 1800;
+    state.ambrosiaNoProgress = 3; // one failed entry away from the bound
+    state.ambrosiaCardsSeen = 4; // cards already counted: only a stat reset can save it
+    state.ambrosiaStatNeedSeen = 5000; // stale need: the donation lowers it
     expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
     // One shrine visit donates at most 9 points; a single visit per entry
     // parked every caster at 34 (25+9). The entry budget (1800) allows two.
     expect(world.member(3).intelligence).toBeGreaterThan(34); // donated at the INT shrine, twice
+    // Stat progress resets the retry bound like a card does.
+    expect(state.ambrosiaNoProgress).toBe(0);
   }, 180000);
 
   it('ambrosiaLeg: a door-blocked shrine is skipped for a reachable one (re-plan from the strand)', async () => {

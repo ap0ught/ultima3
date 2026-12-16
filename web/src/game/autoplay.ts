@@ -747,6 +747,8 @@ interface AutoPolicyState {
   ambrosiaCardsSeen: number;
   /** Consecutive ambrosia legs that banked no new card (entry/bail retries). */
   ambrosiaNoProgress: number;
+  /** Stat-unlock need (gold) when last counted: a DECREASE is progress too. */
+  ambrosiaStatNeedSeen?: number;
 }
 
 function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): GameIO {
@@ -814,6 +816,7 @@ const newPolicyState = (opts: AutoplayOptions): AutoPolicyState => ({
   shrineBudget: opts.shrineBudgetGold ?? 1800,
   ambrosiaCardsSeen: 0,
   ambrosiaNoProgress: 0,
+  ambrosiaStatNeedSeen: -1,
 });
 
 /** Travel to one dig site and DIG there. Exported for leg-level tests; `digExotics` loops both sites. */
@@ -961,6 +964,15 @@ export async function ambrosiaLeg(
     state.ambrosiaCardsSeen = cardsNow;
     state.ambrosiaNoProgress = 0;
   }
+  // Stat donations are progress too: the shrine tour's INT/WIS funding lowers
+  // the unlock need, and only a card used to reset the retry bound - so a tour
+  // that kept donating still ran noProgress to 4 and ended (casters parked at
+  // 43 = two 9-point visits). A decrease resets; no decrease never does, so a
+  // run of legs with neither card nor stat progress still ends honestly.
+  const statNeedNow = ambrosiaStatGoldNeeded(world);
+  const statSeen = state.ambrosiaStatNeedSeen ?? -1;
+  if (statSeen >= 0 && statNeedNow < statSeen) state.ambrosiaNoProgress = 0;
+  state.ambrosiaStatNeedSeen = statNeedNow;
   const partialProgressOk = (): LegResult => {
     if (cardsHeld(world) === 0) return 'failed';
     return ++state.ambrosiaNoProgress >= 4 ? 'failed' : 'ok';

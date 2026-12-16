@@ -7,7 +7,10 @@ import { MapId } from '../src/data/resources.ts';
 import { knownWords } from '../src/game/journal.ts';
 import { PartyShape } from '../src/game/commands.ts';
 import { MapValue } from '../src/game/tiles.ts';
-import { attackMonster } from '../src/game/combat.ts';
+import { attackMonster, damageMonster, loadArena } from '../src/game/combat.ts';
+import { trialWorld } from '../src/game/quickFights.ts';
+import { serialize, restore } from '../src/game/save.ts';
+import { GOLD_MAX } from '../src/game/party.ts';
 import { moveMonsters } from '../src/game/monsters.ts';
 import { igniteTorch, negateTime, peerGem } from '../src/game/actions.ts';
 import { unlockToward } from '../src/game/interact.ts';
@@ -358,5 +361,61 @@ describe('SUPPLIES at its spend sites', () => {
       expect(world.party.keys).toBe(after);
       expect(world.getXYVal(11, 10) === MapValue.LetterI).toBe(!opened);
     }
+  });
+});
+
+describe('diagnostic toggles: one-hit kills + infinite gold', () => {
+  it('one-hit kills any hit on a full-HP monster, but Lord British stays immune', () => {
+    const world = newWorld(3);
+    const io = new FakeIO(world.resources);
+    world.combat = loadArena(world, 412);
+    world.combat.monsterShape = MapValue.Orc >> 1;
+    world.combat.monsters[0].hp = 200;
+    world.cheats.oneHit = true;
+    damageMonster(world, io, 0, 1, 0);
+    expect(world.combat.monsters[0].hp).toBe(0);
+    world.combat.monsterShape = 0x26; // Lord British
+    world.combat.monsters[0].hp = 200;
+    damageMonster(world, io, 0, 1, 0);
+    expect(world.combat.monsters[0].hp).toBe(200);
+  });
+
+  it('infinite gold pins the purse at max while on, and frees it when off', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    world.party.gold = 0;
+    await cheat('D').apply(world, io);
+    expect(world.cheats.infiniteGold).toBe(true);
+    expect(world.party.infiniteGold).toBe(true);
+    expect(world.party.gold).toBe(GOLD_MAX);
+    world.party.gold -= 500; // a purchase: pinned
+    expect(world.party.gold).toBe(GOLD_MAX);
+    expect(activeCheats(world)).toContain('Infinite gold');
+    await cheat('D').apply(world, io);
+    expect(world.cheats.infiniteGold).toBe(false);
+    expect(world.party.infiniteGold).toBe(false);
+    expect(world.party.gold).toBe(GOLD_MAX); // left at max...
+    world.party.gold -= 500;
+    expect(world.party.gold).toBe(GOLD_MAX - 500); // ...but decreases work again
+  });
+
+  it('infinite gold is session-only: not persisted, but trial copies keep it', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    await cheat('D').apply(world, io);
+    expect(trialWorld(world).party.infiniteGold).toBe(true);
+    const world2 = newWorld(9);
+    expect(restore(world2, serialize(world))).toBe(true);
+    expect(world2.cheats.infiniteGold).toBe(false);
+    expect(world2.party.infiniteGold).toBe(false);
+  });
+
+  it('one-hit toggle flips and is reported by activeCheats/assertNoCheats', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    await cheat('O').apply(world, io);
+    expect(world.cheats.oneHit).toBe(true);
+    expect(activeCheats(world)).toContain('One-hit kills');
+    expect(() => assertNoCheats(world)).toThrow(/One-hit kills/);
   });
 });

@@ -52,6 +52,13 @@ export const GOLD_MAX = 99999;
 export const FOOD_MAX = 99999;
 
 export class Party {
+  /**
+   * INFINITE GOLD diagnostic pin (session-only JS field, never saved):
+   * while true the gold setter ignores decreases. Synced from
+   * World.cheats.infiniteGold by the cheat toggle (cheats.ts).
+   */
+  infiniteGold = false;
+
   constructor(public readonly bytes: Uint8Array) {
     if (bytes.length !== PARTY_RECORD_SIZE) throw new Error(`party record must be ${PARTY_RECORD_SIZE} bytes`);
   }
@@ -147,6 +154,7 @@ export class Party {
     return this.bytes[20] + this.bytes[21] * 256 + this.bytes[22] * 65536;
   }
   set gold(v: number) {
+    if (this.infiniteGold && v < this.gold) v = this.gold; // pinned: decreases ignored while on
     v = Math.max(0, Math.min(GOLD_MAX, Math.floor(v)));
     this.bytes[20] = v & 0xff;
     this.bytes[21] = (v >> 8) & 0xff;

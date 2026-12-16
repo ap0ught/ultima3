@@ -31,6 +31,8 @@ import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
 import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
+import { assertNoCheats } from '../../src/game/cheats.ts';
+import { GOLD_MAX } from '../../src/game/party.ts';
 import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
 import type { TurnHooks } from '../../src/game/turn.ts';
@@ -42,6 +44,27 @@ const FIRST = Number(arg('seed') ?? 1);
 const MAX_MOVES = Number(arg('maxMoves') ?? 400_000);
 const MAX_MS = Number(arg('maxMs') ?? 180_000);
 const LOG = args.includes('log');
+/**
+ * Diagnostic cheat mode: `--cheats oneHit,infiniteGold,noHurt,fullMp,supplies,noFight`
+ * (or cheats=...). Output is labelled DIAGNOSTIC and assertNoCheats is bypassed
+ * ONLY here; a normal batch still asserts clean. Never present as a legit win.
+ */
+const CHEAT_NAMES = ['oneHit', 'infiniteGold', 'noHurt', 'fullMp', 'supplies', 'noFight'] as const;
+const cheatsArg = arg('cheats') ?? (args.includes('--cheats') ? args[args.indexOf('--cheats') + 1] : undefined);
+const DIAGNOSTIC_CHEATS: string[] = cheatsArg
+  ? cheatsArg
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
+for (const name of DIAGNOSTIC_CHEATS) {
+  if (!(CHEAT_NAMES as readonly string[]).includes(name)) {
+    console.log(`error: unknown diagnostic cheat '${name}' (known: ${CHEAT_NAMES.join(', ')})`);
+    process.exit(2);
+  }
+}
+const DIAGNOSTIC = DIAGNOSTIC_CHEATS.length > 0;
+if (DIAGNOSTIC) console.log(`DIAGNOSTIC RUN (cheats on: ${DIAGNOSTIC_CHEATS.join(', ')}) — results are NOT legitimate wins`);
 
 /** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
 class Stall extends Error {}
@@ -221,6 +244,15 @@ const snapshot = (world: World): string => {
 async function playSeed(seed: number): Promise<RunOutcome> {
   const world = newWorld(seed);
   standardParty(world);
+  if (DIAGNOSTIC) {
+    for (const name of DIAGNOSTIC_CHEATS) world.cheats[name as (typeof CHEAT_NAMES)[number]] = true;
+    if (world.cheats.infiniteGold) {
+      world.party.infiniteGold = true;
+      world.party.gold = GOLD_MAX;
+    }
+  } else {
+    assertNoCheats(world);
+  }
   const io = new BatchIO(world, world.resources);
   const started = Date.now();
   const trace: string[] = [];
@@ -281,6 +313,7 @@ const winMoves = wins.map((o) => o.moves).sort((a, b) => a - b);
 const median = winMoves.length ? winMoves[Math.floor(winMoves.length / 2)] : 0;
 console.log(
   `\n${SEEDS} seeds in ${((Date.now() - started) / 1000).toFixed(1)}s: ${wins.length}/${SEEDS} won` +
+    (DIAGNOSTIC ? ' [DIAGNOSTIC — cheats on, not legitimate wins]' : '') +
     (wins.length ? `, median moves-to-win ${median}` : '') +
     ` (${['dead', 'failed', 'stalled', 'crash'].map((e) => `${outcomes.filter((o) => o.end === e).length} ${e}`).join(', ')})`,
 );

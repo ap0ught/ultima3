@@ -263,6 +263,7 @@ export function damageMonster(world: World, io: GameIO, which: number, damage: n
   const c = world.combat!;
   if (c.monsterShape === 0x26) return;
   const m = c.monsters[which];
+  if (world.cheats.oneHit) damage = Math.max(damage, m.hp); // diagnostic: any hit kills (LB already returned)
   if (m.hp - damage < 1) {
     const exp = world.resources.misc.experience[(c.monsterShape >> 1) & 0x0f];
     io.printMessage(Msg.Killed);

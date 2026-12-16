@@ -8,7 +8,7 @@
  */
 
 import { World } from './world.ts';
-import { Location } from './party.ts';
+import { GOLD_MAX, Location } from './party.ts';
 import { exitToSurface } from './turn.ts';
 import { PartyShape } from './commands.ts';
 import { MapValue } from './tiles.ts';
@@ -228,6 +228,26 @@ export const CHEATS: Cheat[] = [
       return `Supplies ${world.cheats.supplies ? 'on' : 'off'}.`;
     },
   },
+  {
+    key: 'O',
+    label: (world) => `One-hit kills: ${world.cheats.oneHit ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.oneHit = !world.cheats.oneHit;
+      return `One-hit kills ${world.cheats.oneHit ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'D',
+    label: (world) => `Infinite gold: ${world.cheats.infiniteGold ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.infiniteGold = !world.cheats.infiniteGold;
+      world.party.infiniteGold = world.cheats.infiniteGold; // Party-side pin (setter ignores decreases)
+      if (world.cheats.infiniteGold) world.party.gold = GOLD_MAX;
+      return `Infinite gold ${world.cheats.infiniteGold ? 'on' : 'off'}.`;
+    },
+  },
 ];
 
 /** Labels of the session cheat toggles that are on, in menu order (read from the flags, not label text). */
@@ -238,6 +258,8 @@ export function activeCheats(world: World): string[] {
       ['No hurt', world.cheats.noHurt],
       ['Full magic', world.cheats.fullMp],
       ['Supplies', world.cheats.supplies],
+      ['One-hit kills', world.cheats.oneHit],
+      ['Infinite gold', world.cheats.infiniteGold],
     ] as const
   )
     .filter(([, on]) => on)

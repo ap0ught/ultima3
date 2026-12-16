@@ -51,6 +51,10 @@ export interface CheatToggles {
   noHurt: boolean;
   fullMp: boolean;
   supplies: boolean;
+  /** Diagnostic: damageMonster always kills (Lord British still immune). */
+  oneHit: boolean;
+  /** Diagnostic: the gold setter ignores decreases (synced to Party.infiniteGold). */
+  infiniteGold: boolean;
 }
 
 /** The whirlpool that roams Sosaria. Saved with the surface map. */
@@ -1098,7 +1102,7 @@ export class World {
    * Quick fight or a trial (quickFights.ts KEPT), so a cheated run cannot
    * pass as a clean one (after py-exodus's F10 contract).
    */
-  cheats: CheatToggles = { noFight: false, noHurt: false, fullMp: false, supplies: false };
+  cheats: CheatToggles = { noFight: false, noHurt: false, fullMp: false, supplies: false, oneHit: false, infiniteGold: false };
 
   /** Called when a member dies and Save at a death is on, so the page can save (main.ts). */
   onMemberDeath: (() => void) | null = null;

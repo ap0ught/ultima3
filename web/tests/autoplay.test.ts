@@ -499,18 +499,19 @@ describe('grind patrol radius', () => {
     world.x = 46;
     world.y = 19;
     strong(world);
-    // A stream of Orcs parked far west (all slots filled: no random spawns).
-    // They march east toward the party each turn; open-field seeking would
-    // walk the party far west to meet them, patrolling waits near town.
+    // A stream of Orcs parked far east (all slots filled: no random spawns).
+    // Greedy heading takes them the short way round — through the west seam
+    // — toward the party; open-field seeking would walk the party east to
+    // meet them (and chase across the seam), patrolling waits near town.
     for (let i = 0; i < 32; i++) {
       world.monsters.setType(i, MapValue.Orc);
       world.monsters.setTileUnder(i, MapValue.Grass);
-      world.monsters.setPosition(i, 8, 19);
+      world.monsters.setPosition(i, 100, 19);
       world.monsters.setHp(i, 0xc0);
     }
     world.party.gold = 9999;
     world.party.food = 500;
-    const io = new FakeIO(world.resources);
+    const io = new FallbackIO(world.resources);
     const trace: string[] = [];
     const restoreGates = silenceMoongates(world);
     try {
@@ -553,8 +554,8 @@ describe('resurrection reserve + gold farm', () => {
       const p = world.member(m);
       p.bytes[23] = 'F'.charCodeAt(0); // all fighters: no field resurrection path
       p.bytes[28] = 0;
-      p.bytes[29] = 100;
-      p.hitPoints = 100;
+      p.bytes[29] = 200;
+      p.hitPoints = 200; // HP200 fighters survive farm-round contacts (trap rolls aside, Safe-cast first)
       p.mana = 0;
     }
     world.member(1).status = 'D';

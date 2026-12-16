@@ -343,6 +343,7 @@ export async function grindUntilReady(
             maxSteps: 60,
             stopWhenHurtBelow: 70,
             harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow },
+            stopOutside: { x: anchor.x, y: anchor.y, radius: radiusNow },
           })
         : 'unreachable';
       if (hunt === 'stopped') return 'stopped';
@@ -388,7 +389,12 @@ export async function grindUntilReady(
               // it — with harvest off the party "arrives" on its own tile
               // forever, passing no turns at all (measured: 45 rounds frozen
               // at (43,7) in batch seed 1). Detours stay diamond-bound.
-              { ...opts, maxSteps: 60, harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow } },
+              {
+                ...opts,
+                maxSteps: 60,
+                harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow },
+                stopOutside: { x: anchor.x, y: anchor.y, radius: radiusNow },
+              },
             )
           : 'unreachable';
         if (chest === 'stopped') return 'stopped';

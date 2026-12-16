@@ -96,6 +96,25 @@ contains except the pooled gold, food and gear.
 - **Pooled gold and food** live in spare bytes of the party record; the
   per-member counters (0..9999 each) are no longer used. Members eat a
   tenth of a ration a turn from the pool.
+  Food, against the original (Codex [Food page](https://wiki.ultimacodex.com/wiki/Food),
+  CC BY-SA 3.0, own-words summary): _Ultima III_ tracked food per member
+  (bought separately per member, or Hand-transferred in 1-99s), eaten at
+  1 ration per member per 10 steps on the surface and per 40 in towns,
+  dungeons and Ambrosia, with a starving member losing 5 HP a step; the
+  per-member eating sync could drift apart (death and resurrection among
+  the causes), and gremlins sat unseen on fixed dungeon cells, sprung
+  like traps. Here the arithmetic matches and the bookkeeping does not:
+  the pool is kept in hundredths (`party.ts`), each member eats a tenth
+  of a ration per ageing tick (`eatFromPool`, `world.ts`) — every turn on
+  the surface, every fourth off it (`ageChars`, `turn.ts`) — so the rates
+  are the original's 1/10 and 1/40 with no Hand-food step and no
+  per-member totals to desync, and the grocer simply sells pooled
+  rations at 1 gold each (`shops.ts`). What an empty pool does is a port
+  setting: Classic is the original's 5 HP a tick to the death, Mild (the
+  default) floors at half maximum HP, and None only warns (`world.ts`
+  `starvation`). Gremlins keep their fixed cells and their theft — 100
+  pooled rations, once, the cell consumed (`dungeon.ts`) — the one place
+  the pool can drop that fast.
 - **The bag** of weapons and armour is in spare bytes of the party record
   as well; a member's record keeps only the readied weapon and worn
   armour. Gems, keys, powders and torches are bytes 56-59 of the party

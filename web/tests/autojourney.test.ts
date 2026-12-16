@@ -642,6 +642,7 @@ describe('journey bumps, wind and doors', () => {
     m.setHp(0, 0xc0);
     world.x = 12;
     world.y = 10;
+    world.member(2).mana = 50; // cleric can cast Safe Chest (Appar Unem)
     const goldBefore = world.party.gold;
     const io = new FakeIO(world.resources);
     expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
@@ -662,6 +663,7 @@ describe('journey bumps, wind and doors', () => {
     world.current.tiles[10 * world.current.size + 13] = MapValue.Chest;
     world.x = 10;
     world.y = 10;
+    world.member(2).mana = 50; // cleric can cast Safe Chest (Appar Unem)
     const goldBefore = world.party.gold;
     const io = new FakeIO(world.resources);
     expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
@@ -670,7 +672,7 @@ describe('journey bumps, wind and doors', () => {
     expect(world.party.gold).toBeGreaterThan(goldBefore);
   });
 
-  it('skips a chest while the party is too hurt for its trap (60% gate)', async () => {
+  it('skips a chest nobody can Safe-Chest and the party cannot survive opening', async () => {
     const world = surface();
     party(world, [
       ['F', 6, 4],
@@ -678,15 +680,119 @@ describe('journey bumps, wind and doors', () => {
       ['C', 2, 4],
       ['W', 1, 4],
     ]);
-    world.member(0).hitPoints = 50; // of 100: the trap could kill the opener
+    for (let m = 0; m < 4; m++) world.member(m).mana = 0; // no Safe Chest caster
+    world.member(0).hitPoints = 50; // everyone at/below the max bomb roll (127 on the surface)
     world.current.tiles[10 * world.current.size + 13] = MapValue.Chest;
     world.x = 10;
     world.y = 10;
     const goldBefore = world.party.gold;
     const io = new FakeIO(world.resources);
     expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
-    expect(world.getXYVal(13, 10)).toBe(MapValue.Chest); // left shut for this journey
+    expect(world.getXYVal(13, 10)).toBe(MapValue.Chest); // left shut for a later, healthier visit
     expect(world.party.gold).toBe(goldBefore);
+    expect(world.member(0).hitPoints).toBe(50); // untouched: no trap was rolled
+  });
+
+  /** A chest on the east path with the given classes/HP/mana; journey target past it. */
+  function chestPathScene(specs: [string, number, number][], hp: number, mana: number) {
+    const world = surface();
+    party(world, specs);
+    for (let m = 0; m < 4; m++) {
+      world.member(m).hitPoints = hp;
+      world.member(m).mana = mana;
+    }
+    world.current.tiles[10 * world.current.size + 13] = MapValue.Chest;
+    world.x = 10;
+    world.y = 10;
+    return world;
+  }
+
+  it('Safe Chest path: cleric casts Appar Unem (mana spent, no trap damage, gold gained)', async () => {
+    const world = chestPathScene(
+      [
+        ['F', 6, 4],
+        ['F', 6, 4],
+        ['C', 2, 4],
+        ['W', 1, 4],
+      ],
+      100,
+      50,
+    );
+    world.rng.range = (_min: number, max: number) => max; // Appar roll succeeds; loot roll maxes
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect(world.getXYVal(13, 10)).not.toBe(MapValue.Chest);
+    expect(world.party.gold).toBeGreaterThan(goldBefore);
+    expect(world.member(2).mana).toBe(45); // Appar Unem paid 5 — the safe path was taken
+    for (let m = 0; m < 4; m++) expect(world.member(m).hitPoints).toBe(100); // no trap damage
+  });
+
+  it('Safe Chest fizzle retries: first Appar fizzles, the retry opens (mana 5 per attempt)', async () => {
+    const world = chestPathScene(
+      [
+        ['F', 6, 4],
+        ['F', 6, 4],
+        ['C', 2, 4],
+        ['W', 1, 4],
+      ],
+      100,
+      50,
+    );
+    let fizzled = false;
+    world.rng.range = (min: number, max: number) => {
+      if (min === 0 && max === 255 && !fizzled) {
+        fizzled = true;
+        return 0; // first Appar Unem roll: (0 & 3) === 0 -> fizzle, chest intact
+      }
+      return max;
+    };
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect(world.getXYVal(13, 10)).not.toBe(MapValue.Chest);
+    expect(world.party.gold).toBeGreaterThan(goldBefore);
+    expect(world.member(2).mana).toBe(40); // two attempts paid
+  });
+
+  it('no cleric but everyone above the max bomb roll: normal open proceeds', async () => {
+    const world = chestPathScene(
+      [
+        ['F', 6, 4],
+        ['F', 6, 4],
+        ['F', 6, 4],
+        ['W', 1, 4],
+      ],
+      200,
+      0,
+    );
+    world.rng.range = (_min: number, max: number) => max;
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect(world.getXYVal(13, 10)).not.toBe(MapValue.Chest);
+    expect(world.party.gold).toBeGreaterThan(goldBefore);
+  });
+
+  it('FULLMP cleric with 0 mana still casts Safe Chest (manaOf gate)', async () => {
+    const world = chestPathScene(
+      [
+        ['F', 6, 4],
+        ['F', 6, 4],
+        ['C', 2, 4],
+        ['W', 1, 4],
+      ],
+      100,
+      0,
+    );
+    world.cheats.fullMp = true;
+    world.rng.range = (_min: number, max: number) => max;
+    const goldBefore = world.party.gold;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 16, y: 10 }, hooks(world, io))).toBe('arrived');
+    expect(world.getXYVal(13, 10)).not.toBe(MapValue.Chest);
+    expect(world.party.gold).toBeGreaterThan(goldBefore);
+    expect(world.member(2).mana).toBe(94); // FULLMP topped to 99, Appar paid 5
   });
 
   it('cannot sail east into an east wind', async () => {

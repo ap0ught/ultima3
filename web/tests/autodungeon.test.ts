@@ -64,6 +64,18 @@ describe('runAutoDungeon', () => {
     expect(world.party.gold).toBeGreaterThan(100);
   });
 
+  it('skips a chest nobody can Safe-Chest when the party cannot survive the max bomb roll', async () => {
+    const { world, io } = dungeon();
+    for (let m = 0; m < 4; m++) {
+      world.member(m).hitPoints = 100; // max bomb roll at level 0 is 127: nobody survives it whole
+      world.member(m).mana = 0; // no Safe Chest caster (Appar Unem needs 5)
+    }
+    expect(await runAutoDungeon(world, io, { target: { level: 0, x: 6, y: 2 } })).toBe('goal');
+    expect(world.party.gold).toBe(100); // chest left shut, gold untouched
+    expect(world.dungeon.tiles[1 * 16 + 3] & DungeonCell.Chest).not.toBe(0); // still there for a stronger visit
+    for (let m = 0; m < 4; m++) expect(world.member(m).hitPoints).toBe(100); // no trap rolled
+  });
+
   it('takes the mark and climbs out', async () => {
     const { world, io } = dungeon();
     const outcome = await runAutoDungeon(world, io, { mark: true });

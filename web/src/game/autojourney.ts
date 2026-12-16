@@ -44,7 +44,8 @@ import { attackToward, transactToward, unlockToward } from './interact.ts';
 import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
 import { autoSellPlan, autoUpgradePlan } from './shops.ts';
 import { levelUpDue } from './player.ts';
-import { getChest } from './actions.ts';
+import { getChest, chestHere } from './actions.ts';
+import { partySurvivesBombTrap, quickSafeChest, safeChestCaster } from './spells.ts';
 import { Location, FOOD_MAX } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
 
@@ -71,6 +72,12 @@ export interface JourneyOptions {
    * underfoot harvest and the journey goal itself are unaffected.
    */
   harvestRadius?: { x: number; y: number; radius: number };
+  /**
+   * Stop 'hurt' when the party itself steps outside this wrap-manhattan
+   * diamond (patrol hunts: a chase across a map seam or a nav detour must
+   * end the leg, not the round trip to the monster stack).
+   */
+  stopOutside?: { x: number; y: number; radius: number };
   /**
    * Stop 'hurt' before stepping while any living member is under this % of
    * max HP (batch-measured: fights entered below 50% kill at ~64% per fight
@@ -187,6 +194,28 @@ export function autoJourneySelection(picked: number, inTown: boolean, places: { 
  * bounds (aside-run and no-progress caps) so a blocked step gives up
  * instead of spinning.
  */
+/**
+ * Safe Chest discipline for journey harvest opens (the party is standing on
+ * the chest): Appar Unem first — up to 3 attempts, re-picking the caster
+ * each time (5 mana a try; a fizzle spends mana and leaves the chest armed
+ * and intact). Only if no cast succeeded/available: a normal trap-armed
+ * open when EVERY living member survives the worst bomb roll; otherwise
+ * leave the chest shut for a later, healthier visit. (Measured: bomb traps
+ * were the #1 killer in diagnostic batch runs, 77% of deaths with combat
+ * and gold cheated away — the trap roll, not the loot, is the hazard.)
+ */
+async function openChestDisciplined(world: World, io: GameIO): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (safeChestCaster(world) === null) break;
+    const before = world.getXYVal(world.x, world.y);
+    await quickSafeChest(world, io);
+    if (!chestHere(world)) return; // opened safely: tile consumed by the spell path
+    if (world.getXYVal(world.x, world.y) !== before) return; // consumed some other way (defensive)
+    if (world.resurrecting) return;
+  }
+  if (chestHere(world) && partySurvivesBombTrap(world)) await getChest(world, io, 0, 'command');
+}
+
 export async function journeyToGoal(
   world: World,
   io: GameIO,
@@ -247,19 +276,23 @@ export async function journeyToGoal(
     }
     // Chest harvest (surface): a chest tile underfoot — pre-placed, or the
     // detour square a bumped monster left its chest on — is opened once per
-    // journey, unless someone alive is below 60% health for its trap.
+    // journey under Safe Chest discipline (Appar Unem first, else only when
+    // the whole living party survives the worst bomb roll; see
+    // openChestDisciplined). A skipped chest stays shut for a later visit.
     if (harvestChests && onChestTile(world.x, world.y) && !harvested.has(keyOf(world.x, world.y))) {
       harvested.add(keyOf(world.x, world.y));
-      const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
-      const sound = alive.length > 0 && alive.every((m) => world.member(m).hitPoints * 5 >= world.member(m).maxHitPoints * 3);
-      if (sound) {
-        fieldIo ??= makeFieldPolicyIo(world, io);
-        await getChest(world, fieldIo, 0, 'command');
-      }
+      fieldIo ??= makeFieldPolicyIo(world, io);
+      await openChestDisciplined(world, fieldIo);
       if (detour && detour.x === world.x && detour.y === world.y) detour = null;
       continue; // loop top re-checks stop/dead/combat after the opening
     }
     if (effectiveGoal(world.x, world.y)) return 'arrived';
+    if (opts.stopOutside) {
+      const so = opts.stopOutside;
+      const size = world.current.size;
+      const dd = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+      if (dd(world.x, so.x) + dd(world.y, so.y) > so.radius) return 'hurt';
+    }
     if (
       opts.stopWhenHurtBelow !== undefined &&
       [0, 1, 2, 3].some(
@@ -998,8 +1031,26 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
   // party as a tick would: the turn's own whirlpool hook does the crossing.
   const atWhirlpool = () => world.x === world.whirlpool.x && world.y === world.whirlpool.y;
   if (!atWhirlpool()) {
-    const r = await journeyToGoal(world, io, (x, y) => x === world.whirlpool.x && y === world.whirlpool.y, hooks, opts);
-    if (world.current.id !== startMapId) return 'arrived'; // a drawn tile carried them through mid-journey
+    // Wind retries (as journeyByShip's sailAttempts): a headwind blocks the
+    // direct course and the journey gives up; the wind rerolls every 32
+    // turns, so wait it out aboard and sail again (measured: entry sail
+    // failing outright on one headwind roll in chained 07).
+    let r: JourneyResult = 'unreachable';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      r = await journeyToGoal(world, io, (x, y) => x === world.whirlpool.x && y === world.whirlpool.y, hooks, opts);
+      if (world.current.id !== startMapId) return 'arrived'; // a drawn tile carried them through mid-journey
+      if (r === 'arrived' || r === 'stopped' || r === 'dead' || r === 'hurt') break;
+      for (let t = 0; t < 64; t++) {
+        if (world.done || stopped(world, opts)) return 'stopped';
+        if (world.resurrecting) return 'dead';
+        await endTurn(world, io, hooks);
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      }
+      if (atWhirlpool()) {
+        r = 'arrived';
+        break;
+      }
+    }
     if (r !== 'arrived') return r;
   }
   world.putXYVal(MapValue.Whirlpool, world.x, world.y);

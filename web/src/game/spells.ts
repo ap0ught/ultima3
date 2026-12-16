@@ -451,6 +451,20 @@ export const SAFE_CHEST = 17; // Appar Unem: opens a chest without its trap
  * (this port): the living member with cleric spells and the most mana who
  * can pay for it. Null when nobody can, or the party is not on a chest.
  */
+/**
+ * Worst-case bomb-trap damage, exactly as bombTrap rolls it (actions.ts):
+ * (rng & 0x77) maxes at 119, plus (dungeon level + 1) * 8.
+ */
+export function maxBombTrapDamage(world: World): number {
+  return 119 + (world.dungeon.level + 1) * 8;
+}
+
+/** Every living member survives the worst bomb roll (hp − amount < 1 dies, so strictly greater survives). */
+export function partySurvivesBombTrap(world: World): boolean {
+  const max = maxBombTrapDamage(world);
+  return [0, 1, 2, 3].every((m) => !world.memberAlive(m) || world.member(m).hitPoints > max);
+}
+
 export function safeChestCaster(world: World): number | null {
   if (!chestHere(world)) return null;
   const careers = String.fromCharCode(...world.resources.misc.careerTable);

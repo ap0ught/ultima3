@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16T15:03:13.701Z",
+  "updatedAt": "2026-12-16T17:16:14.457Z",
   "head": {
     "commit": "dirty",
     "branch": "feat/autoplay-levels"
@@ -48111,6 +48111,79 @@
         {
           "areaKey": "map:407",
           "deathsPer1000Moves": 0.37358737274680115
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 48,
+      "avgAgeMoves": 15346,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 14
+        },
+        {
+          "killer": "Thief",
+          "count": 10
+        },
+        {
+          "killer": "Wyvern",
+          "count": 4
+        },
+        {
+          "killer": "Daemon",
+          "count": 4
+        },
+        {
+          "killer": "Guard",
+          "count": 4
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L1",
+          "deathsPer1000Moves": 105.26315789473684
+        },
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 41.23711340206186
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.6971677559912854
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0.3682902126875978
         },
         {
           "areaKey": "map:402",

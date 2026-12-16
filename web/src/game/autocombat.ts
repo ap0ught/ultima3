@@ -424,6 +424,22 @@ class Planner {
       // Nowhere to run: fight on.
     }
 
+    // Castle exotic-ready: a non-exotic weapon auto-misses in Exodus'
+    // castle (combat.ts gate), so ready the pooled Exotic first whenever
+    // the bag holds one — for ANY readied weapon (sword, bow+2, sling,
+    // dagger), not just the plain bow spareBowSwitch handled. Exception:
+    // a Mittar-capable wizard with a lined-up non-adjacent target fires
+    // Mittar this turn and readies next turn; an adjacent foe readies now.
+    if (
+      world.inExodusCastle() &&
+      weapon !== EXOTIC_WEAPON &&
+      world.party.gear(true, EXOTIC_WEAPON) > 0 &&
+      world.canUse(p, true, EXOTIC_WEAPON)
+    ) {
+      const mittarNow = magic >= 5 && isWizard && !MAGIC_BOWS.includes(weapon);
+      if (this.monsterNearby(x, y) !== null || !(mittarNow && this.monsterLinedUp(x, y) !== null)) return ['R', 'P'];
+    }
+
     // Repond against orcs, Pontori against skeletons, once per fight.
     if (c.monsterShape === ORCS && !world.spellFlags.repond && isWizard && !this.shouldDeferFreeSpell(true)) return wizardCast('A');
     if (c.monsterShape === SKELETONS && !world.spellFlags.pontori && isCleric && !this.shouldDeferFreeSpell(false)) return clericCast('A');
@@ -485,7 +501,13 @@ class Planner {
 
     // Spare-bow switching, before any missile or melee choice (but a Mittar
     // caster never trades its bolt for a bow).
-    const castMittarNow = magic >= 5 && isWizard && !MAGIC_BOWS.includes(weapon);
+    const castMittarNow =
+      magic >= 5 &&
+      isWizard &&
+      !MAGIC_BOWS.includes(weapon) &&
+      // Castle + Exotic readied + adjacent foe: the free ~49+ exotic swing
+      // beats a 5-20 damage bolt (Mittar stays for lined-up range targets).
+      !(world.inExodusCastle() && weapon === EXOTIC_WEAPON && this.monsterNearby(x, y) !== null);
     const spare = this.spareBowSwitch(castMittarNow);
     if (spare) return spare;
 

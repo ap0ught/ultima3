@@ -19,8 +19,9 @@ import {
   runAutoplay,
   resurrectionReserve,
   farmResurrectionReserve,
+  equipExoticsFromBag,
 } from '../src/game/autoplay.ts';
-import { townRoutine } from '../src/game/autojourney.ts';
+import { townRoutine, placeSquare } from '../src/game/autojourney.ts';
 import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
@@ -957,4 +958,48 @@ describe('ambrosia stat unlock (castersReady + shrine targeting)', () => {
     world.member(3).bytes[20] = 50;
     expect(nextAutoplayGoal(world)).toBe('marks');
   });
+});
+
+describe('castle entry equip pass', () => {
+  it('equipExoticsFromBag equips bagged exotics for every living member, idempotently', () => {
+    const world = newWorld(5);
+    world.party.setWeapons(15, 2);
+    world.party.setArmour(7, 2);
+    world.member(0).bytes[48] = 6;
+    world.member(3).bytes[48] = 6;
+    world.member(1).bytes[48] = 15; // already exotic readied (bag still holds its own 2)
+    equipExoticsFromBag(world);
+    expect(world.member(0).bytes[48]).toBe(15);
+    expect(world.member(0).bytes[40]).toBe(7);
+    expect(world.member(2).bytes[48]).toBe(15); // second bagged exotic
+    expect(world.member(3).bytes[48]).toBe(6); // bag exhausted: member3 keeps his sword
+    equipExoticsFromBag(world); // idempotent second pass: no crash, no change
+    expect(world.member(0).bytes[48]).toBe(15);
+  });
+
+  it('runAutoplay entry-first path equips exotics before the first castle step', async () => {
+    const world = newWorld(5); // real Sosaria map: the castle portal tile must stay intact
+    world.monsters.bytes.fill(0);
+    strong(world); // HP400, swords readied (bytes48=6), cloth4
+    ['T', 'F', 'C', 'W'].forEach((c, m) => (world.member(m).bytes[23] = c.charCodeAt(0)));
+    world.member(2).bytes[21] = 50;
+    world.member(3).bytes[20] = 50;
+    for (let m = 0; m < 4; m++) world.member(m).bytes[14] |= 0x80 | 0x70; // Kings+Fire+Force+Snake
+    world.member(0).bytes[14] |= 0x0f; // all cards
+    world.journal.serpentParted = true;
+    world.party.setWeapons(15, 4);
+    world.party.setArmour(7, 4);
+    const door = placeSquare(world, 'exodus');
+    expect(door).toBeDefined();
+    world.x = door!.x;
+    world.y = door!.y;
+    const io = new FakeIO(world.resources);
+    const result = await runAutoplay(world, io, hooks(world, io), { shouldStop: () => world.inExodusCastle() });
+    expect(result.outcome).toBe('stopped');
+    expect(world.inExodusCastle()).toBe(true);
+    for (let m = 0; m < 4; m++) {
+      expect(world.member(m).bytes[48]).toBe(15);
+      expect(world.member(m).bytes[40]).toBe(7);
+    }
+  }, 180000);
 });

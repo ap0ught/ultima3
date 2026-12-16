@@ -650,6 +650,33 @@ describe('Classic XP reservation: gate by gate', () => {
     expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
   });
 
+  it('castle: readies the bagged Exotic from any weapon, and exotic+adjacent beats Mittar', () => {
+    const { world, c } = arena(MapValue.Daemon >> 1); // castle guard shape (single: threat 10, no area-spell branch)
+    world.party.location = Location.Castle;
+    world.party.surfaceX = world.resources.misc.locationX[1];
+    expect(world.inExodusCastle()).toBe(true);
+    const p = world.member(0);
+    p.bytes[23] = 'W'.charCodeAt(0);
+    p.mana = 50;
+    p.hitPoints = 150;
+    world.party.setWeapons(15, 1); // pooled Exotic in the bag
+    monster(c, 0, 5, 8); // adjacent north
+    for (const weapon of [6, 1, 5, 3]) {
+      // sword, dagger (never thrown in castle), bow, sling: all ready first
+      p.bytes[48] = weapon;
+      expect(autoCombatKeys(world, 0)).toEqual(['R', 'P']);
+    }
+    // Exotic already readied + adjacent foe + mana: melee, not Mittar.
+    p.bytes[48] = 15;
+    expect(autoCombatKeys(world, 0)).toEqual(['A', '8']);
+    // Same wizard, foe lined up at range instead: Mittar still fires.
+    monster(c, 0, 5, 2);
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']);
+    // Sword + lined-up foe at range: Mittar exception (ready next turn).
+    p.bytes[48] = 6;
+    expect(autoCombatKeys(world, 0)).toEqual(['C', 'B', '8']);
+  });
+
   it('reserves a monster at exactly the lagging member’s best blow, and not one hit point above it', () => {
     const { world, c } = classicScene();
     const best = playerDamageMax(world, 1);

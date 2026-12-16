@@ -97,6 +97,25 @@ const exoticCount = (world: World, isWeapon: boolean) =>
   ).length + world.party.gear(isWeapon, isWeapon ? 15 : 7);
 const hasAllExotics = (world: World) =>
   exoticCount(world, true) >= aliveMembers(world).length && exoticCount(world, false) >= aliveMembers(world).length;
+
+/**
+ * Free-equip pass before Exodus' castle (no purchases, no town trip):
+ * every living member readies/wears the pooled Exotics when the bag holds
+ * them. Digging pools exotics in the bag, and the entry-first castle path
+ * skips prepare — without this a party can enter with swords/bows readied
+ * and whiff every castle swing (only exotics damage there). Idempotent.
+ */
+export function equipExoticsFromBag(world: World): void {
+  for (const m of aliveMembers(world)) {
+    const p = world.member(m);
+    if (p.bytes[PlayerOffset.WeaponReadied] !== 15 && world.party.gear(true, 15) > 0 && world.canUse(p, true, 15)) {
+      world.equip(p, true, 15);
+    }
+    if (p.bytes[PlayerOffset.ArmourWorn] !== 7 && world.party.gear(false, 7) > 0 && world.canUse(p, false, 7)) {
+      world.equip(p, false, 7);
+    }
+  }
+}
 const cardsHeld = (world: World) =>
   [0, 1, 2, 3].reduce((bits, i) => bits | (aliveMembers(world).some((m) => (world.member(m).marks & (1 << i)) !== 0) ? 1 << i : 0), 0);
 
@@ -1060,6 +1079,7 @@ export async function insertExodusCards(
   opts: AutoplayOptions,
   state: AutoPolicyState,
 ): Promise<LegResult> {
+  equipExoticsFromBag(world); // bagged exotics equipped before the first panel approach (idempotent)
   const panels = findTiles(world, MapValue.Exodus).sort((a, b) => a.x - b.x);
   const letters = ['L', 'S', 'M', 'D'];
   // Resume from the next expected slot (world.lastCard): re-inserting an
@@ -1142,6 +1162,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // would sail the party around the bay and strand the attempt. Try the
     // entry; only if it is not attained does the normal prepare+leg run.
     if (nextAutoplayGoal(world) === 'exodus' && !world.inExodusCastle()) {
+      equipExoticsFromBag(world); // free-equip before the entry-first castle step (prepare is skipped on this path)
       const travelOpts0: AutoplayOptions = { ...opts, stopWhenHurtBelow: opts.stopWhenHurtBelow ?? 50 };
       const out0 = await journeyToPlace(world, io, 'exodus', hooks, travelOpts0);
       const leg0 = legOf(out0.result);

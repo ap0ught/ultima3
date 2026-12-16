@@ -241,6 +241,15 @@ interface RunOutcome {
   amplifiedCasts: number;
   amplifiedPurchases: number;
   lifetime: { taken: number; healed: number; dealt: number; kills: number; goldEarned: number; goldSpent: number };
+  efficiency: {
+    fights: number;
+    rounds: number;
+    xpGained: number;
+    levelsGained: number;
+    journey: { steps: number; planned: number; passes: number; asides: number; noProgress: number };
+    legOverheads: { name: string; planned: number; actual: number }[];
+    reserveViolations: number;
+  };
 }
 
 const snapshot = (world: World): string => {
@@ -263,6 +272,8 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     assertNoCheats(world);
   }
   const io = new BatchIO(world, world.resources);
+  const xpAtStart = [0, 1, 2, 3].reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
+  const levelsAtStart = [0, 1, 2, 3].reduce((s, m) => s + (world.party.memberSlot(m) >= 0 ? world.member(m).level : 0), 0);
   const started = Date.now();
   const trace: string[] = [];
   const shouldStop = () => world.party.moves > MAX_MOVES || Date.now() - started > MAX_MS;
@@ -307,6 +318,15 @@ async function playSeed(seed: number): Promise<RunOutcome> {
       goldEarned: world.party.goldEarned,
       goldSpent: world.party.goldSpent,
     },
+    efficiency: {
+      fights: Object.values(world.areaStats).reduce((s, a) => s + a.fights, 0),
+      rounds: world.fightRoundsTotal,
+      xpGained: [0, 1, 2, 3].reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0) - xpAtStart,
+      levelsGained: [0, 1, 2, 3].reduce((s, m) => s + (world.party.memberSlot(m) >= 0 ? world.member(m).level : 0), 0) - levelsAtStart,
+      journey: { ...world.journeyStats },
+      legOverheads: [...world.legOverheads],
+      reserveViolations: world.reserveViolations,
+    },
   };
 }
 
@@ -318,7 +338,10 @@ for (let i = 0; i < SEEDS; i++) {
   console.log(
     `seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}` +
       (DIAGNOSTIC ? ` amplified: casts ${o.amplifiedCasts}, purchases ${o.amplifiedPurchases}` : '') +
-      ` dmg taken/healed/dealt ${o.lifetime.taken}/${o.lifetime.healed}/${o.lifetime.dealt} gold +${o.lifetime.goldEarned}/-${o.lifetime.goldSpent}`,
+      ` dmg taken/healed/dealt ${o.lifetime.taken}/${o.lifetime.healed}/${o.lifetime.dealt} gold +${o.lifetime.goldEarned}/-${o.lifetime.goldSpent} ` +
+      `eff fights${o.efficiency.fights} rounds${o.efficiency.rounds} kills${o.lifetime.kills} xp${o.efficiency.xpGained} ` +
+      `taken/kill${o.lifetime.kills ? (o.lifetime.taken / o.lifetime.kills).toFixed(1) : '-'} healed/taken${o.lifetime.taken ? Math.round((o.lifetime.healed * 100) / o.lifetime.taken) : 0}% ` +
+      `overhead${o.efficiency.journey.planned ? (o.efficiency.journey.steps / o.efficiency.journey.planned).toFixed(2) : '-'} goldnet${o.lifetime.goldEarned - o.lifetime.goldSpent} viol${o.efficiency.reserveViolations}`,
   );
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
@@ -403,6 +426,48 @@ if (failed.length) {
         }
       }
     }
+  }
+  {
+    const tot = outcomes.reduce(
+      (s, o) => ({
+        fights: s.fights + o.efficiency.fights,
+        rounds: s.rounds + o.efficiency.rounds,
+        xp: s.xp + o.efficiency.xpGained,
+        levels: s.levels + o.efficiency.levelsGained,
+        steps: s.steps + o.efficiency.journey.steps,
+        planned: s.planned + o.efficiency.journey.planned,
+        passes: s.passes + o.efficiency.journey.passes,
+        asides: s.asides + o.efficiency.journey.asides,
+        noProgress: s.noProgress + o.efficiency.journey.noProgress,
+        violations: s.violations + o.efficiency.reserveViolations,
+      }),
+      { fights: 0, rounds: 0, xp: 0, levels: 0, steps: 0, planned: 0, passes: 0, asides: 0, noProgress: 0, violations: 0 },
+    );
+    const ltAll = outcomes.reduce(
+      (s, o) => ({ taken: s.taken + o.lifetime.taken, healed: s.healed + o.lifetime.healed, kills: s.kills + o.lifetime.kills }),
+      { taken: 0, healed: 0, kills: 0 },
+    );
+    console.log(
+      `efficiency totals: ${tot.fights} fights, ${tot.rounds} rounds, ${ltAll.kills} kills, xp ${tot.xp} ` +
+        `(${tot.fights ? (tot.xp / tot.fights).toFixed(1) : '-'} xp/fight, ${tot.levels ? (tot.fights / tot.levels).toFixed(1) : '-'} fights/level) ` +
+        `taken/kill ${ltAll.kills ? (ltAll.taken / ltAll.kills).toFixed(1) : '-'}, healed/taken ${ltAll.taken ? Math.round((ltAll.healed * 100) / ltAll.taken) : 0}%, ` +
+        `travel steps ${tot.steps} / planned ${tot.planned} (overhead ${tot.planned ? (tot.steps / tot.planned).toFixed(2) : '-'}, no-progress ${tot.passes + tot.asides + tot.noProgress}), reserve violations ${tot.violations}`,
+    );
+    const byLeg = new Map<string, { ratios: number[]; excess: number }>();
+    for (const o of outcomes)
+      for (const s of o.efficiency.legOverheads) {
+        const e = byLeg.get(s.name) ?? { ratios: [], excess: 0 };
+        e.ratios.push(s.actual / s.planned);
+        e.excess += s.actual - s.planned;
+        byLeg.set(s.name, e);
+      }
+    const median = (xs: number[]) => {
+      const sorted = [...xs].sort((a, b) => a - b);
+      return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+    };
+    console.log('  median travel overhead by goal:');
+    for (const [name, e] of [...byLeg.entries()].sort((a, b) => median(b[1].ratios) - median(a[1].ratios)))
+      console.log(`    ${name}: ${median(e.ratios).toFixed(2)} (n=${e.ratios.length}, excess ${e.excess} steps)`);
   }
   const ORDER = ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'];
   const deepest = new Map<string, number>();

@@ -66,6 +66,8 @@ export class Party {
   shadowGold: number | null = null;
   /** Purchases the shadow purse could not afford (cheat-amplified spends). */
   amplifiedPurchases = 0;
+  /** Optional delta listener (planner gold-farm reserve violations; null on trial copies). */
+  onGoldDelta: ((delta: number) => void) | null = null;
   /** Lifetime gold totals (setter deltas; pinned decreases don't fabricate spend). */
   goldEarned = 0;
   goldSpent = 0;
@@ -186,6 +188,9 @@ export class Party {
       const actual = out - prevReal; // post-pin actual movement (pinned spends freeze at 0)
       if (actual > 0) this.goldEarned += actual;
       else if (actual < 0) this.goldSpent += -actual;
+      this.onGoldDelta?.(actual);
+    } else {
+      this.onGoldDelta?.(delta);
     }
     this.bytes[20] = out & 0xff;
     this.bytes[21] = (out >> 8) & 0xff;

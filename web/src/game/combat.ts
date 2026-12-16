@@ -469,6 +469,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
       await roundPause();
     }
   } finally {
+    world.fightRoundsTotal += c.round;
     io.queueKeys([]);
     if (world.combat === c) {
       world.combat = null;

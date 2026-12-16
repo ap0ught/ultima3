@@ -223,6 +223,28 @@ export async function journeyToGoal(
   hooks: TurnHooks,
   opts: JourneyOptions = {},
 ): Promise<JourneyResult> {
+  // Efficiency accounting: planned = initial navPath length; actual = steps
+  // taken (move attempts incl. detours). Overhead samples attach to the
+  // planner's current leg name when set (batch medians per goal).
+  const planned = navPath(world, goal)?.length ?? 0;
+  const steps0 = world.journeyStats.steps;
+  world.journeyStats.planned += planned;
+  try {
+    return await journeyToGoalInner(world, io, goal, hooks, opts);
+  } finally {
+    if (planned > 0 && world.currentLegName) {
+      world.legOverheads.push({ name: world.currentLegName, planned, actual: world.journeyStats.steps - steps0 });
+    }
+  }
+}
+
+async function journeyToGoalInner(
+  world: World,
+  io: GameIO,
+  goal: (x: number, y: number) => boolean,
+  hooks: TurnHooks,
+  opts: JourneyOptions = {},
+): Promise<JourneyResult> {
   if (world.combat) return 'stopped';
   const maxSteps = opts.maxSteps ?? 1000;
   const startMapId = world.current.id;
@@ -311,6 +333,7 @@ export async function journeyToGoal(
     // confined seas with fleets about need far more patience than a footpath.
     const aboardShip = world.party.shape === PartyShape.Frigate;
     if (!dirName) {
+      world.journeyStats.passes++;
       if (++passes > (aboardShip ? 120 : 40)) return 'unreachable';
       await endTurn(world, io, hooks);
       io.redrawMap(); // the loop internalizes Game.run's per-turn redraw; without it the view freezes while stepping
@@ -320,9 +343,11 @@ export async function journeyToGoal(
     }
     passes = 0;
     if (viaAside) {
+      world.journeyStats.asides++;
       if (++asideRun > (aboardShip ? 60 : 12)) return 'unreachable';
     } else asideRun = 0;
     const before = { x: world.x, y: world.y };
+    world.journeyStats.steps++;
     const bump = await move(world, io, dirName);
     const delta = moveDelta(dirName);
     const target = { x: world.constrain(before.x + delta.dx), y: world.constrain(before.y + delta.dy) };
@@ -341,6 +366,7 @@ export async function journeyToGoal(
         detourAllowed(target.x, target.y)
       ) {
         detour = target;
+        world.journeyStats.steps++;
         await move(world, io, dirName);
       }
     } else if (bump?.kind === 'door') {
@@ -357,6 +383,7 @@ export async function journeyToGoal(
     if (!bump && world.x === before.x && world.y === before.y) {
       // No step happened: against the wind, or the way is shut. Tabu the square and tack/wait.
       blocked.add(keyOf(target.x, target.y));
+      world.journeyStats.noProgress++;
       if (++noProgress > 40) return 'unreachable';
     } else noProgress = 0;
     if (world.resurrecting) return 'dead';

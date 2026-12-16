@@ -986,6 +986,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   const printGoal = (line: string) => io.print(`\n${wrapWords(line, 16).join('\n')}\n`);
   let hurtStreak = 0;
   let diedThisRun = false;
+  // Reserve-violation accounting (diagnostic): spends that take plannerGold
+  // below the current resurrection reserve target.
+  world.party.onGoldDelta = (delta) => {
+    if (delta < 0) {
+      const r = resurrectionReserve(world, diedThisRun || world.diedThisRunEver);
+      if (r > 0 && world.plannerGold() < r) world.reserveViolations++;
+    }
+  };
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
@@ -1001,6 +1009,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       const out0 = await journeyToPlace(world, io, 'exodus', hooks, travelOpts0);
       const leg0 = legOf(out0.result);
       if (leg0 === 'ok' && (out0.entered === 'town' || out0.entered === 'castle')) {
+        world.currentLegName = 'exodus';
         goals.push('exodus');
         printGoal(goalLine('exodus'));
         const leg = await insertExodusCards(world, io, hooks, travelOpts0, state);
@@ -1046,6 +1055,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     }
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };
+    world.currentLegName = goal;
     goals.push(goal);
     // Grind gates, per leg — what each grind is FOR (numbers measured in the
     // seeded batch; see grindUntilReady's trace for per-round progress).

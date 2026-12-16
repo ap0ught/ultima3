@@ -478,6 +478,18 @@ export class World {
    * excludes it), so real stats stay clean.
    */
   areaStats: Record<string, { moves: number; fights: number; deaths: number }> = {};
+  /** Journey efficiency counters (session diagnostics; batch reads them). */
+  journeyStats = { steps: 0, planned: 0, passes: 0, asides: 0, noProgress: 0 };
+  /** Per-journey overhead samples under the current planner leg name. */
+  legOverheads: { name: string; planned: number; actual: number }[] = [];
+  /** Planner leg currently travelling (runAutoplay sets it; null outside legs). */
+  currentLegName: string | null = null;
+  /** Total combat rounds fought (CombatState.round summed at combat end). */
+  fightRoundsTotal = 0;
+  /** Gold spends that took plannerGold below the resurrection reserve. */
+  reserveViolations = 0;
+  /** Anyone died yet this run (noteMemberDeath sets it; planner reserve contingency). */
+  diedThisRunEver = false;
   /** Whether this game has pointed to Tips (Game.run, on a new game's first turn); a game from an older save has. */
   tipsNudged = true;
 
@@ -1038,6 +1050,7 @@ export class World {
    * (save.ts serialize/restore), as every save here does.
    */
   private noteMemberDeath(p: PlayerRecord, cause: string, killer: string): void {
+    this.diedThisRunEver = true;
     const slot = this.slotOfRecord(p);
     if (slot >= 0) {
       this.deathCounts[slot] = (this.deathCounts[slot] ?? 0) + 1;

@@ -6,6 +6,9 @@ import { ageChars } from '../src/game/turn.ts';
 import { shop } from '../src/game/shops.ts';
 import { serialize, restore } from '../src/game/save.ts';
 import { MapValue } from '../src/game/tiles.ts';
+import { journeyTo } from '../src/game/autojourney.ts';
+import { combat } from '../src/game/combat.ts';
+import { makeHooks } from './helpers.ts';
 import { BASERES } from '../src/data/resources.ts';
 import type { World } from '../src/game/world.ts';
 
@@ -126,5 +129,45 @@ describe('lifetime stats', () => {
     expect(restore(world3, legacyData)).toBe(true);
     expect(world3.memberStats[0].damageTaken).toBe(0);
     expect(world3.party.goldSpent).toBe(0);
+  });
+  describe('efficiency counters', () => {
+    it('journey overhead exceeds 1 when a locked door forces bump turns', async () => {
+      const world = newWorld(5);
+      world.current.tiles.fill(MapValue.Grass);
+      world.monsters.bytes.fill(0);
+      world.current.tiles[10 * world.current.size + 5] = MapValue.LetterI; // locked door on the direct row
+      world.party.keys = 1;
+      world.x = 3;
+      world.y = 10;
+      world.autoJourney = true;
+      world.currentLegName = 'testleg';
+      const io = new FakeIO(world.resources);
+      expect(await journeyTo(world, io, { x: 8, y: 10 }, makeHooks(world, io))).toBe('arrived');
+      expect(world.journeyStats.steps).toBeGreaterThan(0);
+      expect(world.legOverheads.length).toBeGreaterThan(0);
+      const sample = world.legOverheads.at(-1)!;
+      expect(sample.name).toBe('testleg');
+      expect(sample.planned).toBeGreaterThan(0);
+      expect(sample.actual).toBeGreaterThan(sample.planned); // bump/unlock turns are overhead
+    });
+
+    it('fight rounds counter matches the printed round log through a real combat', async () => {
+      const world = newWorld(42);
+      world.current.tiles.fill(MapValue.Grass);
+      world.monsters.bytes.fill(0);
+      world.x = 32;
+      world.y = 32;
+      for (let m = 0; m < 4; m++) {
+        world.member(m).hitPoints = 400;
+        world.member(m).bytes[48] = 2;
+        world.member(m).mana = 0;
+      }
+      world.autoCombat = true;
+      const io = new FakeIO(world.resources);
+      await combat(world, io, MapValue.Orc >> 1, 0);
+      const maxRound = Math.max(...[...io.output.matchAll(/\nR(\d+) /g)].map((m) => Number(m[1])));
+      expect(world.fightRoundsTotal).toBe(maxRound);
+      expect(world.areaStats['map:420']?.fights).toBe(1);
+    });
   });
 });

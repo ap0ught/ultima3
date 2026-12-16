@@ -752,6 +752,20 @@ describe('resurrection reserve + gold farm', () => {
       restoreGates();
     }
   }, 180000);
+  it('counts a reserve violation when the grocer bypass spends below the reserve', async () => {
+    const { world, io } = farmScene();
+    world.party.food = 50; // below 100: grocer buys despite the reserve hold (food before reserve)
+    const restoreGates = silenceMoongates(world);
+    try {
+      const result = await runAutoplay(world, io, hooks(world, io), {
+        shouldStop: () => world.reserveViolations > 0,
+      });
+      expect(result.outcome).toBe('stopped');
+      expect(world.reserveViolations).toBeGreaterThan(0);
+    } finally {
+      restoreGates();
+    }
+  }, 180000);
 });
 
 describe('runAutoplay', () => {

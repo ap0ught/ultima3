@@ -74,6 +74,12 @@ export interface SaveData {
   revivedCounts?: number[];
   /** How each slot's current life started; missing starts null. */
   revivalMethods?: (string | null)[];
+  /** Lifetime combat/gold statistics; missing starts at zero. */
+  lifetimeStats?: {
+    members: { damageTaken: number; damageHealed: number; damageDealt: number; kills: number }[];
+    goldEarned: number;
+    goldSpent: number;
+  };
 }
 
 /**
@@ -173,6 +179,11 @@ export function serialize(world: World): SaveData {
     deathCounts: [...world.deathCounts],
     revivedCounts: [...world.revivedCounts],
     revivalMethods: [...world.lastRevivalMethod],
+    lifetimeStats: {
+      members: world.memberStats.map((s) => ({ ...s })),
+      goldEarned: world.party.goldEarned,
+      goldSpent: world.party.goldSpent,
+    },
   };
 }
 
@@ -237,6 +248,22 @@ export function restore(world: World, data: SaveData, settings = true): boolean 
     world.lastRevivalMethod = [0, 1, 2, 3].map((i) =>
       Array.isArray(data.revivalMethods) && typeof data.revivalMethods[i] === 'string' ? data.revivalMethods[i] : null,
     );
+    world.memberStats = [0, 1, 2, 3].map((i) => {
+      const s = Array.isArray(data.lifetimeStats?.members) ? data.lifetimeStats.members[i] : undefined;
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+      return {
+        damageTaken: num(s?.damageTaken),
+        damageHealed: num(s?.damageHealed),
+        damageDealt: num(s?.damageDealt),
+        kills: num(s?.kills),
+      };
+    });
+    world.party.goldEarned =
+      typeof data.lifetimeStats?.goldEarned === 'number' && Number.isFinite(data.lifetimeStats.goldEarned)
+        ? data.lifetimeStats.goldEarned
+        : 0;
+    world.party.goldSpent =
+      typeof data.lifetimeStats?.goldSpent === 'number' && Number.isFinite(data.lifetimeStats.goldSpent) ? data.lifetimeStats.goldSpent : 0;
     if (settings) takeSettings(world, data.settings);
     return true;
   } catch {

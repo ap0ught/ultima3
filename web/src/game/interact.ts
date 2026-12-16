@@ -208,7 +208,7 @@ async function lordBritishSpeaks(world: World, io: GameIO, p: PlayerRecord): Pro
   const gained = newMax - p.maxHitPoints;
   p.bytes[28] = Math.floor(newMax / 256);
   p.bytes[29] = newMax % 256;
-  p.addHitPoints(gained); // this port: the new hit points are also given, not just room for them
+  world.healActual(p, gained); // this port: the new hit points are also given, not just room for them
   io.printMessage(Msg.ThouArtGreater);
   await io.flashTiles();
   io.sound(Sound.LBLevelRise);

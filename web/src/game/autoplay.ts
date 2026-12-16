@@ -421,7 +421,7 @@ export async function grindUntilReady(
         ? Math.min(...aliveNow.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
         : 0;
       opts.onProgress(
-        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.party.gold} at ${world.x},${world.y} map${world.current.id}`,
+        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.plannerGold()} at ${world.x},${world.y} map${world.current.id}`,
       );
     }
     dryRounds = xpNow > xpAtRoundStart ? 0 : dryRounds + 1;
@@ -464,7 +464,7 @@ export async function farmResurrectionReserve(
   opts: AutoplayOptions,
   reserve: number,
 ): Promise<LegResult> {
-  return grindUntilReady(world, io, hooks, opts, (w) => w.party.gold >= reserve);
+  return grindUntilReady(world, io, hooks, opts, (w) => w.plannerGold() >= reserve);
 }
 
 /** One dungeon mark leg: travel there, drive it branding every living member, climb out to the surface. */
@@ -537,7 +537,7 @@ function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): Gam
       if (state.shrine && options.some((o) => o.key === '0' && o.label.includes('nothing'))) {
         const offset = [18, 19, 20, 21][world.x & 3];
         const stat = world.member(shrineMember()).bytes[offset];
-        const digit = Math.max(0, Math.min(9, Math.floor(state.shrineBudget / 100), Math.floor(world.party.gold / 100), 99 - stat));
+        const digit = Math.max(0, Math.min(9, Math.floor(state.shrineBudget / 100), Math.floor(world.plannerGold() / 100), 99 - stat));
         state.shrineBudget -= digit * 100;
         return String(digit);
       }
@@ -1034,13 +1034,15 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // prepare already resurrects when affordable; farm only tops the purse
     // back up when a death is unfieldable/unaffordable or contingency applies.
     const reserve = resurrectionReserve(world, diedThisRun);
-    if (reserve > 0 && world.party.gold < reserve) {
+    if (reserve > 0 && world.plannerGold() < reserve) {
       printGoal(`Gold farm: resurrection reserve ${reserve}gp`);
       const farmed = await farmResurrectionReserve(world, io, hooks, opts, reserve);
       if (farmed === 'stopped') return { goals, outcome: 'stopped' };
       if (farmed === 'dead') return { goals, outcome: 'dead' };
       if (opts.onProgress)
-        opts.onProgress(`gold farm: ${farmed === 'ok' ? 'reserve met' : 'bounds exhausted'} at ${world.party.gold}gp (reserve ${reserve})`);
+        opts.onProgress(
+          `gold farm: ${farmed === 'ok' ? 'reserve met' : 'bounds exhausted'} at ${world.plannerGold()}gp (reserve ${reserve})`,
+        );
     }
     const goal = nextAutoplayGoal(world);
     if (goal === 'done') return { goals, outcome: 'won' };

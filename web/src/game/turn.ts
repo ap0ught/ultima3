@@ -164,7 +164,7 @@ export async function ageChars(world: World, io: GameIO): Promise<void> {
       if (world.hurt(p, 1, 'Poison')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
       if (!world.cheats.noHurt) stung.push(m);
     }
-    if (world.ageTimer[1] === 0) p.addHitPoints(1);
+    if (world.ageTimer[1] === 0) world.healActual(p, 1);
   }
   // The original flashed each poisoned member's box in turn and printed POISON! for each, the game waiting on every
   // flash: with three poisoned, three lines and a stall every turn, enough to break a held diagonal (issue #40).

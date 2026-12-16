@@ -32,7 +32,6 @@ import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
 import { runAutoplay, nextAutoplayGoal } from '../../src/game/autoplay.ts';
 import { assertNoCheats } from '../../src/game/cheats.ts';
-import { GOLD_MAX } from '../../src/game/party.ts';
 import { attackMonster } from '../../src/game/combat.ts';
 import { PartyShape } from '../../src/game/commands.ts';
 import type { TurnHooks } from '../../src/game/turn.ts';
@@ -64,7 +63,12 @@ for (const name of DIAGNOSTIC_CHEATS) {
   }
 }
 const DIAGNOSTIC = DIAGNOSTIC_CHEATS.length > 0;
-if (DIAGNOSTIC) console.log(`DIAGNOSTIC RUN (cheats on: ${DIAGNOSTIC_CHEATS.join(', ')}) — results are NOT legitimate wins`);
+/** Faithful decisions (--faithful): planners judge raw mana/shadow gold; resources never empty. */
+const FAITHFUL = args.includes('--faithful') || arg('faithful') !== undefined;
+if (DIAGNOSTIC)
+  console.log(
+    `DIAGNOSTIC RUN (cheats on: ${DIAGNOSTIC_CHEATS.join(', ')}${FAITHFUL ? '; faithful decisions' : ''}) — results are NOT legitimate wins`,
+  );
 
 /** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
 class Stall extends Error {}
@@ -188,9 +192,10 @@ function hooks(world: World, io: BatchIO, trace: string[]): TurnHooks {
         ? [0, 1, 2, 3].filter((m) => before[m].alive)
         : [0, 1, 2, 3].filter((m) => before[m].alive && !world.memberAlive(m));
       const rounds = Math.round((io.playerHeaders - out0) / Math.max(1, before.filter((b) => b.alive).length));
+      const enteredFull = world.cheats.noHurt && before.every((b) => !b.alive || b.hp >= b.max);
       const line =
         `fight shape${shape} v${variant} loc${world.party.location} moves${moves0} rounds~${rounds} ` +
-        `pre[${before.map((b) => `${b.cls}${b.hp}/${b.max}m${b.mana}`).join(' ')}] deaths[${deaths.join(',')}]${wiped ? ' WIPE' : ''}`;
+        `pre[${before.map((b) => `${b.cls}${b.hp}/${b.max}m${b.mana}`).join(' ')}] deaths[${deaths.join(',')}]${wiped ? ' WIPE' : ''}${enteredFull ? ' [noHurt: entered full]' : ''}`;
       trace.push(line);
       if (LOG) console.log(`  trace: ${line}`);
       return r;
@@ -233,6 +238,9 @@ interface RunOutcome {
   trace: string[];
   tombstones: Tombstone[];
   areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
+  amplifiedCasts: number;
+  amplifiedPurchases: number;
+  lifetime: { taken: number; healed: number; dealt: number; kills: number; goldEarned: number; goldSpent: number };
 }
 
 const snapshot = (world: World): string => {
@@ -245,11 +253,11 @@ const snapshot = (world: World): string => {
 async function playSeed(seed: number): Promise<RunOutcome> {
   const world = newWorld(seed);
   standardParty(world);
+  if (FAITHFUL) world.cheatFaithfulDecisions = true;
   if (DIAGNOSTIC) {
-    for (const name of DIAGNOSTIC_CHEATS) world.cheats[name as (typeof CHEAT_NAMES)[number]] = true;
-    if (world.cheats.infiniteGold) {
-      world.party.infiniteGold = true;
-      world.party.gold = GOLD_MAX;
+    for (const name of DIAGNOSTIC_CHEATS) {
+      if (name === 'infiniteGold') world.setInfiniteGold(true);
+      else world.cheats[name as (typeof CHEAT_NAMES)[number]] = true;
     }
   } else {
     assertNoCheats(world);
@@ -289,6 +297,16 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     trace,
     tombstones: [...world.deathLog],
     areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
+    amplifiedCasts: world.cheatAmplifiedCasts,
+    amplifiedPurchases: world.party.amplifiedPurchases,
+    lifetime: {
+      taken: world.memberStats.reduce((s, m) => s + m.damageTaken, 0),
+      healed: world.memberStats.reduce((s, m) => s + m.damageHealed, 0),
+      dealt: world.memberStats.reduce((s, m) => s + m.damageDealt, 0),
+      kills: world.memberStats.reduce((s, m) => s + m.kills, 0),
+      goldEarned: world.party.goldEarned,
+      goldSpent: world.party.goldSpent,
+    },
   };
 }
 
@@ -297,7 +315,11 @@ const outcomes: RunOutcome[] = [];
 for (let i = 0; i < SEEDS; i++) {
   const o = await playSeed(FIRST + i);
   outcomes.push(o);
-  console.log(`seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}`);
+  console.log(
+    `seed ${o.seed}: ${o.end} moves ${o.moves} ${(o.ms / 1000).toFixed(1)}s goals [${o.goals.join(',')}] ${o.detail}` +
+      (DIAGNOSTIC ? ` amplified: casts ${o.amplifiedCasts}, purchases ${o.amplifiedPurchases}` : '') +
+      ` dmg taken/healed/dealt ${o.lifetime.taken}/${o.lifetime.healed}/${o.lifetime.dealt} gold +${o.lifetime.goldEarned}/-${o.lifetime.goldSpent}`,
+  );
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
       console.log(
@@ -350,6 +372,22 @@ if (failed.length) {
     const repeats = allT.length - firsts;
     const revivals = allT.reduce((s, t) => s + t.revivedCount, 0);
     console.log(`lives: ${firsts} first deaths, ${repeats} repeat deaths, ${revivals} revivals observed`);
+    {
+      const lt = outcomes.reduce(
+        (s, o) => ({
+          taken: s.taken + o.lifetime.taken,
+          healed: s.healed + o.lifetime.healed,
+          dealt: s.dealt + o.lifetime.dealt,
+          kills: s.kills + o.lifetime.kills,
+          goldEarned: s.goldEarned + o.lifetime.goldEarned,
+          goldSpent: s.goldSpent + o.lifetime.goldSpent,
+        }),
+        { taken: 0, healed: 0, dealt: 0, kills: 0, goldEarned: 0, goldSpent: 0 },
+      );
+      console.log(
+        `lifetime totals: taken ${lt.taken}, healed ${lt.healed}, dealt ${lt.dealt}, kills ${lt.kills}, gold earned ${lt.goldEarned} spent ${lt.goldSpent}`,
+      );
+    }
     const danger = aggregateAreaDanger(outcomes.map((o) => ({ seed: o.seed, tombstones: o.tombstones, areaStats: o.areaStats })));
     const cheatDeaths = danger.reduce((s, r) => s + r.cheatDeaths, 0);
     console.log(`danger by area (clean deaths only${cheatDeaths ? `; ${cheatDeaths} cheat-assisted deaths excluded` : ''}):`);

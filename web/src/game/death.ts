@@ -60,7 +60,14 @@ export async function checkAllDead(world: World, io: GameIO): Promise<void> {
   await io.pause(1500);
 
   // The party starts over with 150 gold and at least 100 food per member (pooled).
+  const shadowWasActive = world.party.shadowGold !== null;
+  const goldEarnedBefore = world.party.goldEarned;
+  const goldSpentBefore = world.party.goldSpent;
+  if (shadowWasActive) world.party.shadowGold = null; // setter delta from the pinned purse is meaningless here; reseed below
   world.party.gold = 150 * world.party.size;
+  if (shadowWasActive) world.party.shadowGold = world.party.gold;
+  world.party.goldEarned = goldEarnedBefore; // the wipe reset itself is neither earned nor spent
+  world.party.goldSpent = goldSpentBefore;
   world.party.food = Math.max(world.party.food, 100 * world.party.size);
   for (let m = 0; m < 4; m++) {
     if (world.party.memberSlot(m) < 0) continue;

@@ -1224,16 +1224,16 @@ export function healerNeed(world: World): string | null {
 const HEALER_COST: Record<string, number> = { '1': 100, '2': 200, '3': 500, '4': 900 };
 
 function guildChoice(world: World, state: PolicyState): string {
-  if (world.party.keys < state.keysTarget && world.party.gold >= 50) return 'K';
-  if (world.party.torches < state.torchesTarget && world.party.gold >= 30) return 'T';
-  if (world.party.powders < state.powdersTarget && world.party.gold >= 90) return 'P';
-  if (world.party.gems < state.gemsTarget && world.party.gold >= 75) return 'G';
+  if (world.party.keys < state.keysTarget && world.plannerGold() >= 50) return 'K';
+  if (world.party.torches < state.torchesTarget && world.plannerGold() >= 30) return 'T';
+  if (world.party.powders < state.powdersTarget && world.plannerGold() >= 90) return 'P';
+  if (world.party.gems < state.gemsTarget && world.plannerGold() >= 75) return 'G';
   return 'N';
 }
 
 export function grocerAmount(world: World, target: number): number {
   const want = Math.max(0, target - world.party.food);
-  return Math.max(0, Math.min(want, world.party.gold, FOOD_MAX - world.party.food));
+  return Math.max(0, Math.min(want, world.plannerGold(), FOOD_MAX - world.party.food));
 }
 
 /**
@@ -1456,13 +1456,13 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
   // The healer, while anyone needs curing, healing, resurrecting or recalling and the gold lasts.
   for (let attempt = 0; attempt < 8 && !result.stopped; attempt++) {
     const need = healerNeed(world);
-    if (!need || world.party.gold < HEALER_COST[need]) break;
-    const goldBefore = world.party.gold;
+    if (!need || world.plannerGold() < HEALER_COST[need]) break;
+    const goldBefore = world.plannerGold();
     // Retry, don't break: a wandering keeper or a blocked stand may clear
     // next attempt (turns pass in between), and giving up at the first
     // failure left real-town parties unhealed at the 70% line.
     if (!(await visitShop(2, 'B', 'healer'))) continue;
-    if (world.party.gold === goldBefore && healerNeed(world) === need) continue;
+    if (world.plannerGold() === goldBefore && healerNeed(world) === need) continue;
   }
 
   // Resurrection reserve: while a raising is owed and unaffordable, later
@@ -1473,7 +1473,7 @@ export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, op
     const s = world.member(m).status;
     return sum + (s === 'A' ? HEALER_COST['4'] : s === 'D' ? HEALER_COST['3'] : 0);
   }, 0);
-  const reserveHeld = raisingOwed > 0 && world.party.gold < raisingOwed;
+  const reserveHeld = raisingOwed > 0 && world.plannerGold() < raisingOwed;
 
   // Guild supplies, then food.
   if (

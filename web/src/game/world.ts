@@ -16,7 +16,7 @@ import type { PlayerRecord } from './player.ts';
 import { AutoMap, type MapMode } from './automap.ts';
 import { type GameResources, MapId, BASERES } from '../data/resources.ts';
 import { MonsterTable } from './monsterTable.ts';
-import { Party, Location, PARTY_RECORD_SIZE } from './party.ts';
+import { Party, Location, GOLD_MAX, PARTY_RECORD_SIZE } from './party.ts';
 import { Roster, PlayerOffset, PLAYER_RECORD_SIZE, ROSTER_SIZE } from './player.ts';
 import { Random } from './random.ts';
 import { MapValue } from './tiles.ts';
@@ -121,6 +121,14 @@ const MAP_SLIPS: { id: number; x: number; y: number; wrong: number; right: numbe
  * moves lived this life), where. `slot` is the party slot (0..3); `cause` is
  * the specific string the killing site passed to hurt().
  */
+/** Per-slot lifetime combat statistics (session + saved; see World.memberStats). */
+export interface MemberStats {
+  damageTaken: number;
+  damageHealed: number;
+  damageDealt: number;
+  kills: number;
+}
+
 export interface Tombstone {
   slot: number;
   name: string;
@@ -153,6 +161,11 @@ export interface Tombstone {
   revivedCount: number;
   /** How the current life started ('Surmandum', 'Healer: Recalling', ...), null for a first life. */
   revivalMethod: string | null;
+  /** Lifetime combat totals for this slot at death (actual hp deltas, capped). */
+  damageTaken: number;
+  damageHealed: number;
+  damageDealt: number;
+  kills: number;
 }
 
 /**
@@ -447,6 +460,13 @@ export class World {
   lifeStartMoves: number[] = [0, 0, 0, 0];
   /** Deaths per party slot so far (drives Tombstone.lifeNumber). */
   deathCounts: number[] = [0, 0, 0, 0];
+  /** Lifetime per-slot combat statistics (actual hp deltas; saved optionally). */
+  memberStats: MemberStats[] = [
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+  ];
   /** Revivals per party slot so far (drives Tombstone.revivedCount; saved). */
   revivedCounts: number[] = [0, 0, 0, 0];
   /** How each slot's current life started (saved; see markLifeBegin). */
@@ -726,6 +746,7 @@ export class World {
       p.gold = 0;
       p.bytes[32] = p.bytes[33] = p.bytes[34] = 0;
     }
+    this.party.resetGoldCounters(); // pooled starting gold is not earned gold
   }
 
   /** The reverse of `poolPurses()`: split the pool evenly among the members (each holds at most 9999). */
@@ -908,9 +929,31 @@ export class World {
   hurt(p: PlayerRecord, amount: number, cause = 'health loss', killer = cause): boolean {
     if (amount <= 0 || this.cheats.noHurt || p.status === 'D') return false; // a corpse takes no second death blow
     const wasCorpse = p.status === 'A'; // ashes: a further blow re-kills nothing (no second tombstone)
+    const hpBefore = p.hitPoints;
     const died = p.subtractHitPoints(amount);
+    const slot = this.slotOfRecord(p);
+    if (slot >= 0) this.memberStats[slot].damageTaken += hpBefore - p.hitPoints; // actual loss (overkill capped by remaining hp)
     if (died && !wasCorpse) this.noteMemberDeath(p, cause, killer);
     return died;
+  }
+
+  /** Party slot (0..3) for a member record view, by shared buffer identity; -1 when not in the party. */
+  slotOfRecord(p: PlayerRecord): number {
+    return [0, 1, 2, 3].find((m) => this.member(m).bytes === p.bytes) ?? -1;
+  }
+
+  /**
+   * Heal by `amount`, counting only the ACTUAL hp gained (overheal at the
+   * cap counts 0). The one helper every healing site goes through so
+   * lifetime damageHealed needs no per-site counters.
+   */
+  healActual(p: PlayerRecord, amount: number): number {
+    const before = p.hitPoints;
+    p.addHitPoints(amount);
+    const gained = p.hitPoints - before;
+    const slot = this.slotOfRecord(p);
+    if (gained > 0 && slot >= 0) this.memberStats[slot].damageHealed += gained;
+    return gained;
   }
 
   /**
@@ -944,9 +987,40 @@ export class World {
     return labels.filter(([, on]) => on).map(([label]) => label);
   }
 
-  /** A member's effective mana: 99 under the FULLMP cheat, else the record's. */
+  /**
+   * Faithful-decisions mode (diagnostic ladder runs): planners judge
+   * affordability against RAW record mana (regen-capped) while FULLMP still
+   * makes payment inexhaustible in payForSpell — choice set identical to
+   * legit play, resource never empties. Session-only, default off.
+   */
+  cheatFaithfulDecisions = false;
+  /** Casts paid under FULLMP whose cost exceeded the caster's raw mana cap. */
+  cheatAmplifiedCasts = 0;
+
+  /** A member's effective mana: 99 under FULLMP (unless faithful), else the record's. */
   manaOf(m: number): number {
-    return this.cheats.fullMp ? 99 : this.member(m).mana;
+    return this.cheats.fullMp && !this.cheatFaithfulDecisions ? 99 : this.member(m).mana;
+  }
+
+  /** Gold planners should judge affordability by: the shadow purse in faithful infinite-gold mode, else the real purse. */
+  plannerGold(): number {
+    return this.cheatFaithfulDecisions && this.cheats.infiniteGold && this.party.shadowGold !== null
+      ? this.party.shadowGold
+      : this.party.gold;
+  }
+
+  /** Single sync point for the infinite-gold pin (cheat toggle + batch diagnostics). */
+  setInfiniteGold(on: boolean): void {
+    if (on === this.cheats.infiniteGold) return;
+    this.cheats.infiniteGold = on;
+    this.party.infiniteGold = on;
+    if (on) {
+      const before = this.party.gold;
+      this.party.gold = GOLD_MAX;
+      if (this.cheatFaithfulDecisions) this.party.shadowGold = before; // shadow only tracks in faithful mode
+    } else {
+      this.party.shadowGold = null; // real gold stays wherever the pin left it (at max)
+    }
   }
 
   /** Poison a healthy member, unless NOHURT is on. Returns true when it took. */
@@ -964,7 +1038,7 @@ export class World {
    * (save.ts serialize/restore), as every save here does.
    */
   private noteMemberDeath(p: PlayerRecord, cause: string, killer: string): void {
-    const slot = [0, 1, 2, 3].find((m) => this.member(m).bytes === p.bytes) ?? -1;
+    const slot = this.slotOfRecord(p);
     if (slot >= 0) {
       this.deathCounts[slot] = (this.deathCounts[slot] ?? 0) + 1;
       const mapId = this.current.id;
@@ -996,6 +1070,10 @@ export class World {
         cheatsActive: this.activeCheatLabels(),
         revivedCount: this.revivedCounts[slot] ?? 0,
         revivalMethod: this.lastRevivalMethod[slot] ?? null,
+        damageTaken: this.memberStats[slot]?.damageTaken ?? 0,
+        damageHealed: this.memberStats[slot]?.damageHealed ?? 0,
+        damageDealt: this.memberStats[slot]?.damageDealt ?? 0,
+        kills: this.memberStats[slot]?.kills ?? 0,
       });
     }
     if (!this.saveAtDeath) return;
@@ -1057,6 +1135,7 @@ export class World {
     this.deathCounts = [0, 0, 0, 0];
     this.revivedCounts = [0, 0, 0, 0];
     this.lastRevivalMethod = [null, null, null, null];
+    this.memberStats = [0, 1, 2, 3].map(() => ({ damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 }));
     this.tipsNudged = false;
     this.party.location = Location.Sosaria;
     this.party.shape = 0x7e;

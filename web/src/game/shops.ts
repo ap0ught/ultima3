@@ -150,7 +150,7 @@ export function autoUpgradePlan(world: World, isWeapon: boolean): AutoUpgradeSte
   const simEquipped = [0, 1, 2, 3].map((m) => world.member(m).bytes[inUseBase]);
   const simBag = Array.from({ length: 16 }, (_, i) => (i > 0 ? world.party.gear(isWeapon, i) : 0));
   const reserve = living.some((m) => world.member(m).level >= 3) ? 500 : 0; // keep a raising affordable (see header)
-  let gold = Math.max(0, world.party.gold - reserve);
+  let gold = Math.max(0, world.plannerGold() - reserve);
   const steps: AutoUpgradeStep[] = [];
 
   for (let iter = 0; iter < 128; iter++) {
@@ -283,7 +283,7 @@ async function pub(world: World, io: GameIO): Promise<void> {
       io.printMessage(Msg.LeaveMyShop);
       return error(io);
     }
-    if (world.party.gold < paid) {
+    if (world.plannerGold() < paid) {
       io.printMessage(Msg.CantPay);
       return error(io);
     }
@@ -314,7 +314,7 @@ export async function grocer(world: World, io: GameIO): Promise<void> {
       error(io);
       continue;
     }
-    if (world.party.gold < amount) {
+    if (world.plannerGold() < amount) {
       io.printMessage(Msg.CantPayGrocer);
       return error(io);
     }
@@ -338,7 +338,7 @@ async function clericalPay(world: World, io: GameIO, p: PlayerRecord, cost: numb
     io.printMessage(Msg.NoOfferings);
     return false;
   }
-  if (cost > world.party.gold) {
+  if (cost > world.plannerGold()) {
     io.print('Y\n\n');
     io.printMessage(Msg.NotGoldEnough);
     error(io);
@@ -377,7 +377,7 @@ async function healer(world: World, io: GameIO, p: PlayerRecord): Promise<void> 
   // Each service's "whom?" starts on the member it is likeliest for (whom.ts).
   const services: Record<string, [number, number, number, (t: PlayerRecord) => void, (w: World) => number | undefined]> = {
     '1': [Msg.Curing, Msg.CureWhom, 100, (t) => void (t.status === 'P' && (t.status = 'G')), poisoned],
-    '2': [Msg.Healing, Msg.HealWhom, 200, (t) => void (t.hitPoints = t.maxHitPoints), mostHurt],
+    '2': [Msg.Healing, Msg.HealWhom, 200, (t) => void world.healActual(t, t.maxHitPoints), mostHurt],
     '3': [Msg.Resurrection, Msg.ResurrectWhom, 500, (t) => void (t.status === 'D' && (t.status = 'G')), fallen],
     '4': [Msg.Recalling, Msg.RecallWhom, 900, (t) => void (t.status === 'A' && (t.status = 'G')), ashes],
   };
@@ -535,7 +535,7 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
       if (!k || k < 'B' || index >= last) break;
       if (!io.showsMenus) io.print(k); // a controller's menu shows no letters, and the question below names the ware
       const price = priceOf(world, priceBase + index);
-      if (price > world.party.gold) {
+      if (price > world.plannerGold()) {
         io.printMessage(Msg.NoGold);
         return;
       }
@@ -638,7 +638,7 @@ async function guild(world: World, io: GameIO): Promise<void> {
       error(io);
       continue;
     }
-    if (world.party.gold < cost) {
+    if (world.plannerGold() < cost) {
       io.printMessage(Msg.NoFunds);
       return;
     }
@@ -666,7 +666,7 @@ async function oracle(world: World, io: GameIO): Promise<void> {
     const digit = key ? key.charCodeAt(0) - '0'.charCodeAt(0) : 0;
     io.print(`${digit}\n\n`);
     const cost = digit * 100;
-    if (cost > world.party.gold) {
+    if (cost > world.plannerGold()) {
       io.printMessage(Msg.CantPay);
       return error(io);
     }
@@ -696,7 +696,7 @@ async function horses(world: World, io: GameIO): Promise<void> {
     io.printMessage(Msg.TooBad);
     return;
   }
-  if (world.party.gold < cost) {
+  if (world.plannerGold() < cost) {
     io.print('Y\n\n');
     io.printMessage(Msg.NoGoldHorse);
     return error(io);

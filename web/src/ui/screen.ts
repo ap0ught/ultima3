@@ -1280,6 +1280,11 @@ export class Screen implements GameIO {
                 `Died of ${t.cause} in ${t.place} at ${t.x},${t.y}`,
                 `Slain by: ${t.killer}`,
                 `Prize deed: ${t.accomplishment}`,
+                ...(t.damageTaken + t.damageHealed + t.damageDealt > 0
+                  ? [
+                      `Taken ${t.damageTaken.toLocaleString('en-US')} · Healed ${t.damageHealed.toLocaleString('en-US')} · Dealt ${t.damageDealt.toLocaleString('en-US')} dmg`,
+                    ]
+                  : []),
                 ...(t.cheatsActive.length ? [`cheats: ${t.cheatsActive.join(', ')}`] : []),
               ])
             : ['No tombstones yet.'];

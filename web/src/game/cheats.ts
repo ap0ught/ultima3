@@ -8,7 +8,7 @@
  */
 
 import { World } from './world.ts';
-import { GOLD_MAX, Location } from './party.ts';
+import { Location } from './party.ts';
 import { exitToSurface } from './turn.ts';
 import { PartyShape } from './commands.ts';
 import { MapValue } from './tiles.ts';
@@ -50,7 +50,7 @@ export const CHEATS: Cheat[] = [
         const wasDown = p.status === 'D' || p.status === 'A';
         p.status = 'G';
         if (wasDown) world.markLifeBegin(m, 'Cheat: Full restore');
-        p.hitPoints = p.maxHitPoints;
+        world.healActual(p, p.maxHitPoints);
       }
       return 'Everyone is whole again.';
     },
@@ -70,7 +70,7 @@ export const CHEATS: Cheat[] = [
         const newMax = Math.min(9950, p.maxHitPoints + 100);
         p.bytes[28] = Math.floor(newMax / 256);
         p.bytes[29] = newMax % 256;
-        p.hitPoints = newMax;
+        world.healActual(p, newMax);
       }
       io.updateStats();
       return 'Everyone is a level greater.';
@@ -242,9 +242,7 @@ export const CHEATS: Cheat[] = [
     label: (world) => `Infinite gold: ${world.cheats.infiniteGold ? 'On' : 'Off'}`,
     available: () => true,
     apply(world) {
-      world.cheats.infiniteGold = !world.cheats.infiniteGold;
-      world.party.infiniteGold = world.cheats.infiniteGold; // Party-side pin (setter ignores decreases)
-      if (world.cheats.infiniteGold) world.party.gold = GOLD_MAX;
+      world.setInfiniteGold(!world.cheats.infiniteGold); // syncs the Party pin + shadow purse
       return `Infinite gold ${world.cheats.infiniteGold ? 'on' : 'off'}.`;
     },
   },

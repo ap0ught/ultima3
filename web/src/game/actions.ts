@@ -453,11 +453,18 @@ export async function stats(world: World, io: GameIO, member?: number): Promise<
     `\nH.P...${pad(p.hitPoints, 4)}`,
     `\nH.M...${pad(p.maxHitPoints, 4)}`,
     `\nEXP...${pad(p.bytes[30] * 100 + p.bytes[31], 4)}`,
+    // Lifetime combat statistics for this member (actual hp deltas).
+    `\nTAKEN.${pad(world.memberStats[member]?.damageTaken ?? 0, 5)}`,
+    `\nHEALD.${pad(world.memberStats[member]?.damageHealed ?? 0, 5)}`,
+    `\nDEALT.${pad(world.memberStats[member]?.damageDealt ?? 0, 5)}`,
+    `\nKILLS.${pad(world.memberStats[member]?.kills ?? 0, 5)}`,
     // The party's supplies (this port pools them): the same on every page.
     `\nGEMS..${pad(world.party.gems, 2)}`,
     `\nKEYS..${pad(world.party.keys, 2)}`,
     `\nPOWD..${pad(world.party.powders, 2)}`,
     `\nTRCH..${pad(world.party.torches, 2)}`,
+    `\nGEARN.${pad(world.party.goldEarned, 5)}`,
+    `\nGSPNT.${pad(world.party.goldSpent, 5)}`,
   ];
   for (const line of lines) {
     io.print(line);

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO, savedCopy } from './helpers.ts';
 import { CHEATS, activeCheats, assertNoCheats } from '../src/game/cheats.ts';
-import { quickHeal } from '../src/game/spells.ts';
+import { quickHeal, processMagic, manaCap } from '../src/game/spells.ts';
+import { grocerAmount } from '../src/game/autojourney.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
 import { knownWords } from '../src/game/journal.ts';
@@ -417,5 +418,62 @@ describe('diagnostic toggles: one-hit kills + infinite gold', () => {
     expect(world.cheats.oneHit).toBe(true);
     expect(activeCheats(world)).toContain('One-hit kills');
     expect(() => assertNoCheats(world)).toThrow(/One-hit kills/);
+  });
+
+  describe('faithful decisions mode (ladder diagnostics)', () => {
+    it('manaOf judges raw mana under faithful FULLMP; payment never deducts', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.mana = 25;
+      world.member(0).hitPoints = 50; // someone to heal
+      world.cheats.fullMp = true;
+      expect(world.manaOf(2)).toBe(99); // classic FULLMP: planners see 99
+      world.cheatFaithfulDecisions = true;
+      expect(world.manaOf(2)).toBe(25); // faithful: raw regen-capped mana
+      await processMagic(world, io, 2, 18); // Sanctu, cost 10
+      expect(cleric.mana).toBe(25); // never deducted
+      expect(world.member(0).hitPoints).toBeGreaterThan(50); // the heal landed
+      expect(world.cheatAmplifiedCasts).toBe(0); // cost 10 <= cap 25 (default WIS)
+    });
+
+    it('counts casts costing more than the raw mana cap as cheat-amplified', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.bytes[21] = 25; // WIS 25 -> cap 25
+      cleric.mana = 99;
+      world.member(0).hitPoints = 10;
+      expect(manaCap(world, 2)).toBe(25);
+      world.cheats.fullMp = true; // non-faithful: top-up to 99, Sanctu Mani (50) cast
+      await processMagic(world, io, 2, 26);
+      expect(world.cheatAmplifiedCasts).toBe(1);
+      expect(world.member(0).hitPoints).toBeGreaterThan(10);
+    });
+
+    it('shadow purse: plannerGold tracks spends/earnings while real gold pins at max', () => {
+      const world = newWorld();
+      world.party.gold = 600;
+      world.cheatFaithfulDecisions = true;
+      world.setInfiniteGold(true);
+      expect(world.party.gold).toBe(GOLD_MAX);
+      expect(world.plannerGold()).toBe(600); // shadow seeded from the real purse
+      world.party.gold -= 500;
+      expect(world.party.gold).toBe(GOLD_MAX); // real pinned
+      expect(world.plannerGold()).toBe(100);
+      expect(world.party.amplifiedPurchases).toBe(0);
+      world.party.gold -= 200; // more than the shadow holds: cheat-amplified purchase
+      expect(world.plannerGold()).toBe(0);
+      expect(world.party.amplifiedPurchases).toBe(1);
+      world.party.gold += 50;
+      expect(world.plannerGold()).toBe(50);
+      // Decision reads go through the shadow: grocer caps at planner gold, not the pin.
+      world.party.food = 0;
+      expect(grocerAmount(world, 400)).toBe(50);
+      world.setInfiniteGold(false);
+      expect(world.plannerGold()).toBe(world.party.gold); // back to the real purse (still max)
+    });
   });
 });

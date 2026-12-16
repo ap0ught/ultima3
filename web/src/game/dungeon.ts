@@ -368,7 +368,7 @@ async function encounter(world: World, io: GameIO, cell: number, arrived = true)
             }
             break;
           case 1: // heal
-            p.hitPoints = p.maxHitPoints;
+            world.healActual(p, p.maxHitPoints);
             io.printMessage(Msg.Wonderful);
             break;
           case 2: // damage

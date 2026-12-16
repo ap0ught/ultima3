@@ -370,11 +370,57 @@ async function chooseWizard(world: World, io: GameIO, member: number): Promise<n
   return number(key);
 }
 
+/**
+ * A caster's raw mana cap (turn.ts ageChars regen caps): wizard INT,
+ * cleric WIS, lark/druid/alchemist INT/2, paladin/illusionist WIS/2,
+ * ranger the lesser half. A cast costing more than this is impossible
+ * legitimately (without shrine-raised stats) — cheat-amplified under FULLMP.
+ */
+export function manaCap(world: World, member: number): number {
+  const p = world.member(member);
+  switch (p.classLetter) {
+    case 'W':
+      return p.intelligence;
+    case 'C':
+      return p.wisdom;
+    case 'L':
+    case 'D':
+    case 'A':
+      return p.intelligence >> 1;
+    case 'P':
+    case 'I':
+      return p.wisdom >> 1;
+    case 'R':
+      return Math.min(p.intelligence >> 1, p.wisdom >> 1);
+    default:
+      return 0;
+  }
+}
+
 /** The first half of `ProcessMagic()`: pay for the spell and announce it. False (with "MP too low") when the caster cannot. */
 function payForSpell(world: World, io: GameIO, member: number, spell: number): boolean {
   const p = world.member(member);
-  if (world.cheats.fullMp) p.mana = 99; // FULL MP: mana never drops below a cast's cost
   const cost = spellCost(spell);
+  if (world.cheats.fullMp && world.cheatFaithfulDecisions) {
+    // Faithful decisions: judge against RAW mana (planners see raw via
+    // manaOf), but never deduct — the resource never empties while the
+    // choice set stays identical to legit play.
+    if (cost > p.mana) {
+      io.printMessage(Msg.MpTooLow);
+      return false;
+    }
+    if (cost > manaCap(world, member)) world.cheatAmplifiedCasts++;
+    io.updateStats();
+    io.print('\n');
+    if (spell < 32) io.print(world.resources.strings.Spells[spell]);
+    else io.print(['TERRAFORM', 'ARMAGEDDON', 'FLOTELLUM'][spell - 32]);
+    io.print('\n\n');
+    return true;
+  }
+  if (world.cheats.fullMp) {
+    p.mana = 99; // FULL MP: mana never drops below a cast's cost
+    if (cost > manaCap(world, member)) world.cheatAmplifiedCasts++;
+  }
   if (cost > p.mana) {
     io.printMessage(Msg.MpTooLow);
     return false;
@@ -899,7 +945,7 @@ async function heal(world: World, io: GameIO, caster: number, spell: number, amo
 }
 
 async function healMember(world: World, io: GameIO, spell: number, amount: number, target: number): Promise<void> {
-  world.member(target).addHitPoints(amount);
+  world.healActual(world.member(target), amount);
   await io.flashMember(target);
   await flashriek(io, spell, target);
   io.updateStats();

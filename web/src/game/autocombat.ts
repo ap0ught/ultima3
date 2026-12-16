@@ -39,6 +39,14 @@
  *  reach, and a nearly-dead member otherwise passes (if another can
  *  fight) or fights on; it does not retreat to gain distance.
  *
+ * Diagnostic cheats and decision fidelity: FULLMP/infinite-gold normally
+ * change what the planner sees (99 mana / max gold) — the ladder's faithful
+ * mode (World.cheatFaithfulDecisions) judges affordability on raw mana and
+ * the shadow purse instead, so the choice set matches legit play while the
+ * resources never empty. NOHURT is the irreducible divergence: HP never
+ * dropping blinds the nearly-dead/heal logic entirely (batch traces flag
+ * fights entered at full HP under NOHURT so peel results stay readable).
+ *
  * The original's "no diagonals" preference is the diagonal-moves setting
  * here: with it off, the member neither steps, attacks nor fires diagonally,
  * though it still expects monsters to.

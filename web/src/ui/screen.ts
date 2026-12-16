@@ -1276,10 +1276,11 @@ export class Screen implements GameIO {
           const className = (l: string) => w.resources.strings.Classes[Math.max(0, careers.indexOf(l))] ?? l;
           const lines = w.deathLog.length
             ? w.deathLog.flatMap((t) => [
-                `${t.name}, ${className(t.classLetter)} lv${t.level} — age ${t.ageMoves.toLocaleString('en-US')} moves (life ${t.lifeNumber})`,
+                `${t.name}, ${className(t.classLetter)} lv${t.level} — age ${t.ageMoves.toLocaleString('en-US')} moves (life ${t.lifeNumber}${t.revivedCount > 0 ? `, revived ${t.revivedCount}x via ${t.revivalMethod}` : ''})`,
                 `Died of ${t.cause} in ${t.place} at ${t.x},${t.y}`,
                 `Slain by: ${t.killer}`,
                 `Prize deed: ${t.accomplishment}`,
+                ...(t.cheatsActive.length ? [`cheats: ${t.cheatsActive.join(', ')}`] : []),
               ])
             : ['No tombstones yet.'];
           await this.showText(

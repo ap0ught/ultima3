@@ -354,6 +354,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   c.previousLocation = world.party.location;
   world.combat = c;
   world.party.location = Location.Combat;
+  world.noteAreaFight(); // exposure: one fight in the pre-fight area
   io.showWind();
 
   // Place the living members; dead ones sit out.
@@ -412,6 +413,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
       if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
       // A new round: everyone ages, then each member acts.
       c.round++;
+      world.noteAreaMove(); // combat turns count toward the combat's area
       await ageChars(world, io);
       io.updateStats();
       for (let member = 0; member < world.party.size; member++) {

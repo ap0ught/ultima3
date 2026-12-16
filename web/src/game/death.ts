@@ -70,7 +70,7 @@ export async function checkAllDead(world: World, io: GameIO): Promise<void> {
     p.bytes[40] = 1; // cloth armour worn
     p.bytes[48] = 1; // dagger in hand
     p.status = 'G';
-    world.markLifeBegin(m);
+    world.markLifeBegin(m, 'Lord British (wipe return)');
     p.hitPoints = 100;
   }
   world.party.clearGear(); // the bag is lost too

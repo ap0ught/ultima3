@@ -49,7 +49,7 @@ export const CHEATS: Cheat[] = [
         const p = world.member(m);
         const wasDown = p.status === 'D' || p.status === 'A';
         p.status = 'G';
-        if (wasDown) world.markLifeBegin(m);
+        if (wasDown) world.markLifeBegin(m, 'Cheat: Full restore');
         p.hitPoints = p.maxHitPoints;
       }
       return 'Everyone is whole again.';

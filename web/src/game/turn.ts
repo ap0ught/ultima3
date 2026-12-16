@@ -287,6 +287,7 @@ export function exitToSurface(world: World, io: GameIO, hooks?: TurnHooks): void
  */
 export async function endTurn(world: World, io: GameIO, hooks: TurnHooks): Promise<void> {
   world.party.incrementMoves();
+  world.noteAreaMove(); // exposure denominator for the danger table (per current area)
   moonGateUpdate(world, io);
   doWind(world, io); // every 32 turns a new wind (Routine6E35); it was defined but never called
 

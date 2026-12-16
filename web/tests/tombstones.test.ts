@@ -11,6 +11,10 @@ import { ageChars } from '../src/game/turn.ts';
 import { processMagic } from '../src/game/spells.ts';
 import { serialize, restore } from '../src/game/save.ts';
 import { MapValue } from '../src/game/tiles.ts';
+import { aggregateAreaDanger } from '../src/game/world.ts';
+import { endTurn } from '../src/game/turn.ts';
+import { shop } from '../src/game/shops.ts';
+import { trialWorld } from '../src/game/quickFights.ts';
 import { aggregateTombstones } from '../src/game/world.ts';
 
 function surfaceWorld(seed = 5) {
@@ -100,6 +104,8 @@ describe('tombstones', () => {
     expect(world.deathLog).toHaveLength(2);
     expect(world.deathLog[1].lifeNumber).toBe(2);
     expect(world.deathLog[1].ageMoves).toBe(12);
+    expect(world.deathLog[1].revivedCount).toBe(1);
+    expect(world.deathLog[1].revivalMethod).toBe('Surmandum');
   });
 
   it('a killing blow logged once: corpse/ashes re-hurt adds no tombstone', () => {
@@ -205,5 +211,133 @@ describe('tombstones', () => {
     expect(agg.byKiller.get('Lava')).toEqual([7]);
     expect(agg.byCause.get('Orc hit')).toEqual([7]);
     expect(agg.avgAgeMoves).toBeGreaterThanOrEqual(0);
+  });
+  describe('area danger exposure', () => {
+    it('endTurn increments moves per area distinctly (surface vs town)', async () => {
+      const world = surfaceWorld();
+      const io = new FakeIO(world.resources);
+      const hooks = makeHooks(world, io);
+      await endTurn(world, io, hooks);
+      await endTurn(world, io, hooks);
+      expect(world.areaStats['map:420']?.moves).toBe(2);
+      world.enterMap(MapId.FirstTown);
+      world.party.location = Location.Town;
+      world.x = 1;
+      world.y = 32;
+      await endTurn(world, io, hooks);
+      expect(world.areaStats['map:402']?.moves).toBe(1);
+      expect(world.areaStats['map:420']?.moves).toBe(2); // untouched by the town turn
+    });
+
+    it('combat start increments fights for the dungeon areaKey', async () => {
+      const world = surfaceWorld(42);
+      world.enterDungeon(MapId.FirstDungeon);
+      world.party.location = Location.Dungeon;
+      world.autoCombat = true;
+      for (let m = 0; m < 4; m++) {
+        world.member(m).hitPoints = 400;
+        world.member(m).bytes[48] = 2;
+      }
+      const io = new FakeIO(world.resources);
+      await combat(world, io, MapValue.Orc >> 1, 0);
+      expect(world.areaStats['dungeon:412:L0']?.fights).toBe(1);
+      expect(world.areaStats['dungeon:412:L0']?.moves ?? 0).toBeGreaterThan(0); // combat rounds count as moves there
+    });
+
+    it('a death increments deaths for its tombstone areaKey', () => {
+      const world = surfaceWorld();
+      world.enterMap(MapId.FirstTown);
+      world.party.location = Location.Town;
+      world.x = 1;
+      world.y = 32;
+      world.hurt(world.member(0), 9999, 'Lava');
+      expect(world.deathLog[0].areaKey).toBe('map:402');
+      expect(world.areaStats['map:402']?.deaths).toBe(1);
+    });
+
+    it('aggregate computes clean rates and excludes cheat deaths from the headline', () => {
+      const t = (areaKey: string, level: number, ageMoves: number, cheatsActive: string[] = []) =>
+        ({
+          slot: 0,
+          name: 'X',
+          classLetter: 'F',
+          race: 'H',
+          level,
+          maxHitPoints: 100,
+          cause: 'Lava',
+          killer: 'Lava',
+          accomplishment: 'No great deeds',
+          accomplishments: [],
+          mapId: 420,
+          place: 'Sosaria',
+          areaKey,
+          x: 1,
+          y: 1,
+          inCombatMonsterShape: null,
+          movesAtDeath: ageMoves,
+          ageMoves,
+          lifeNumber: 1,
+          cheatsActive,
+          revivedCount: 0,
+          revivalMethod: null,
+        }) as never;
+      const rows = aggregateAreaDanger([
+        {
+          seed: 1,
+          tombstones: [t('map:420', 3, 100), t('map:420', 7, 300), t('map:420', 7, 500, ['Infinite gold']), t('dungeon:412:L0', 12, 50)],
+          areaStats: { 'map:420': { moves: 10000, fights: 40, deaths: 3 }, 'dungeon:412:L0': { moves: 2000, fights: 10, deaths: 1 } },
+        },
+      ]);
+      const surf = rows.find((r) => r.areaKey === 'map:420')!;
+      expect(surf.deaths).toBe(2); // clean only
+      expect(surf.cheatDeaths).toBe(1);
+      expect(surf.deathsPer1000Moves).toBeCloseTo(0.2);
+      expect(surf.deathsPer100Fights).toBeCloseTo(5);
+      expect(surf.avgAgeMoves).toBe(200); // clean ages (100, 300)
+      expect(surf.bands['1-4']).toEqual({ deaths: 1, avgAgeMoves: 100 });
+      expect(surf.bands['5-9']).toEqual({ deaths: 1, avgAgeMoves: 300 });
+      const dg = rows.find((r) => r.areaKey === 'dungeon:412:L0')!;
+      expect(dg.deathsPer1000Moves).toBeCloseTo(0.5);
+      expect(rows[0].areaKey).toBe('dungeon:412:L0'); // sorted by rate desc
+    });
+
+    it('trial copies do not pollute the real areaStats', () => {
+      const world = surfaceWorld();
+      const trial = trialWorld(world);
+      trial.noteAreaMove();
+      trial.noteAreaMove();
+      expect(world.areaStats['map:420']).toBeUndefined();
+      expect(trial.areaStats['map:420']?.moves).toBe(2);
+    });
+  });
+
+  describe('cheats snapshot + revival tracking', () => {
+    it('records active cheats per tombstone; clean deaths record []', () => {
+      const world = surfaceWorld();
+      world.hurt(world.member(0), 9999, 'Lava');
+      expect(world.deathLog[0].cheatsActive).toEqual([]);
+      world.cheats.infiniteGold = true;
+      world.hurt(world.member(1), 9999, 'Lava');
+      expect(world.deathLog[1].cheatsActive).toEqual(['Infinite gold']);
+      expect(world.deathLog[0].cheatsActive).toEqual([]); // earlier tombstone unchanged
+    });
+
+    it('healer recall of ashes records revivalMethod Healer: Recalling', async () => {
+      const world = surfaceWorld();
+      world.enterMap(MapId.FirstTown);
+      world.party.location = Location.Town;
+      world.hurt(world.member(0), 9999, 'Lava'); // first death (life 1)
+      world.member(0).status = 'A'; // a failed Surmandum left ashes
+      world.party.gold = 2000;
+      const io = new FakeIO(world.resources);
+      io.keys = ['4', 'Y', '1']; // Recalling (900gp), confirm, whom = member 1
+      await shop(world, io, 2, 2); // healer, payer member 2
+      expect(world.member(0).status).toBe('G');
+      world.hurt(world.member(0), 9999, 'Lava');
+      const t = world.deathLog.at(-1)!;
+      expect(t.revivalMethod).toBe('Healer: Recalling');
+      expect(t.revivedCount).toBe(1);
+      expect(t.lifeNumber).toBe(2);
+    });
   });
 });

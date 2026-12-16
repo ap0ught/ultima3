@@ -70,6 +70,10 @@ export interface SaveData {
   lifeStartMoves?: number[];
   /** Deaths per slot so far; missing is re-derived from deathLog. */
   deathCounts?: number[];
+  /** Revivals per slot so far; missing is re-derived from deathLog lifeNumbers. */
+  revivedCounts?: number[];
+  /** How each slot's current life started; missing starts null. */
+  revivalMethods?: (string | null)[];
 }
 
 /**
@@ -167,6 +171,8 @@ export function serialize(world: World): SaveData {
     deathLog: world.deathLog.map((t) => ({ ...t })),
     lifeStartMoves: [...world.lifeStartMoves],
     deathCounts: [...world.deathCounts],
+    revivedCounts: [...world.revivedCounts],
+    revivalMethods: [...world.lastRevivalMethod],
   };
 }
 
@@ -222,6 +228,14 @@ export function restore(world: World, data: SaveData, settings = true): boolean 
       Array.isArray(data.deathCounts) && Number.isFinite(data.deathCounts[i])
         ? data.deathCounts[i]
         : world.deathLog.filter((t) => t.slot === i).length,
+    );
+    world.revivedCounts = [0, 1, 2, 3].map((i) =>
+      Array.isArray(data.revivedCounts) && Number.isFinite(data.revivedCounts[i])
+        ? data.revivedCounts[i]
+        : Math.max(0, world.deathLog.filter((t) => t.slot === i).length - 1),
+    );
+    world.lastRevivalMethod = [0, 1, 2, 3].map((i) =>
+      Array.isArray(data.revivalMethods) && typeof data.revivalMethods[i] === 'string' ? data.revivalMethods[i] : null,
     );
     if (settings) takeSettings(world, data.settings);
     return true;

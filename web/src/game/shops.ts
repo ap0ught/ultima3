@@ -390,7 +390,8 @@ async function healer(world: World, io: GameIO, p: PlayerRecord): Promise<void> 
   if (n < 1 || n > 4) return io.sound(Sound.Bump);
   await spellNoise(io, n - 1);
   apply(world.member(n - 1));
-  if (choice === '3' || choice === '4') world.markLifeBegin(n - 1);
+  if (choice === '3') world.markLifeBegin(n - 1, 'Healer: Resurrection');
+  else if (choice === '4') world.markLifeBegin(n - 1, 'Healer: Recalling');
   io.updateStats();
 }
 

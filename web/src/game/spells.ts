@@ -714,7 +714,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
         return failed(io);
       }
       target.status = 'G';
-      world.markLifeBegin(n - 1);
+      world.markLifeBegin(n - 1, 'Surmandum');
       return;
     }
     case 31: {
@@ -729,7 +729,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
       const target = world.member(n - 1);
       if (target.status !== 'A') return failed(io);
       target.status = 'G';
-      world.markLifeBegin(n - 1);
+      world.markLifeBegin(n - 1, 'Anju Sermani');
       p.bytes[21] -= 5;
       return;
     }

@@ -138,6 +138,8 @@ export interface Tombstone {
   accomplishments: string[];
   mapId: number;
   place: string;
+  /** Stable area key: `map:<id>` or `dungeon:<id>:L<level>` (danger table join). */
+  areaKey: string;
   x: number;
   y: number;
   dungeonLevel?: number;
@@ -145,6 +147,12 @@ export interface Tombstone {
   movesAtDeath: number;
   ageMoves: number;
   lifeNumber: number;
+  /** Cheat toggles active at the moment of death ([] when clean; labels mirror cheats.ts activeCheats). */
+  cheatsActive: string[];
+  /** Times this slot had been brought back to life before this death. */
+  revivedCount: number;
+  /** How the current life started ('Surmandum', 'Healer: Recalling', ...), null for a first life. */
+  revivalMethod: string | null;
 }
 
 /**
@@ -183,6 +191,88 @@ export function personalMilestones(world: World, p: PlayerRecord): string[] {
   if (p.level >= 25) list.push('Reached level 25');
   else if (p.level >= 2) list.push(`Reached level ${p.level}`);
   return list;
+}
+
+export type LevelBand = '1-4' | '5-9' | '10-19' | '20+';
+
+export function levelBand(level: number): LevelBand {
+  return level >= 20 ? '20+' : level >= 10 ? '10-19' : level >= 5 ? '5-9' : '1-4';
+}
+
+export interface AreaDangerRow {
+  areaKey: string;
+  /** CLEAN deaths (no cheat active at death) — the headline rate numerator. */
+  deaths: number;
+  /** Cheat-assisted deaths in this area, excluded from the rates above. */
+  cheatDeaths: number;
+  moves: number;
+  fights: number;
+  deathsPer1000Moves: number;
+  deathsPer100Fights: number;
+  avgAgeMoves: number;
+  /** Clean deaths < 5: rates are noise; raw counts still shown beside them. */
+  smallN: boolean;
+  bands: Partial<Record<LevelBand, { deaths: number; avgAgeMoves: number }>>;
+}
+
+/**
+ * Per-area danger from accumulated exposure stats + tombstones (batch
+ * reporting; pure). Rates are raw CLEAN deaths/exposure — no smoothing;
+ * cheat-assisted deaths are counted separately (`cheatDeaths`) and never
+ * pollute the headline rates (denominator moves/fights are all moves,
+ * cheat or not — per-turn cheat exposure is not separable, noted here).
+ * smallN flags areas with <5 clean deaths. Sorted by deaths-per-1000-moves.
+ */
+export function aggregateAreaDanger(
+  groups: { seed: number; tombstones: Tombstone[]; areaStats: Record<string, { moves: number; fights: number; deaths: number }> }[],
+): AreaDangerRow[] {
+  const rows = new Map<
+    string,
+    { moves: number; fights: number; cleanDeaths: number; cheatDeaths: number; ages: number[]; bands: Map<LevelBand, number[]> }
+  >();
+  const rowFor = (key: string) => {
+    let r = rows.get(key);
+    if (!r) rows.set(key, (r = { moves: 0, fights: 0, cleanDeaths: 0, cheatDeaths: 0, ages: [], bands: new Map() }));
+    return r;
+  };
+  for (const g of groups) {
+    for (const [key, s] of Object.entries(g.areaStats)) {
+      const r = rowFor(key);
+      r.moves += s.moves;
+      r.fights += s.fights;
+      // Stats deaths are all-deaths; the clean/cheat split comes from tombstones below.
+    }
+    for (const t of g.tombstones) {
+      const r = rowFor(t.areaKey);
+      if (t.cheatsActive && t.cheatsActive.length) {
+        r.cheatDeaths++;
+        continue;
+      }
+      r.cleanDeaths++;
+      r.ages.push(t.ageMoves);
+      const band = levelBand(t.level);
+      r.bands.set(band, [...(r.bands.get(band) ?? []), t.ageMoves]);
+    }
+  }
+  const out: AreaDangerRow[] = [...rows.entries()].map(([areaKey, r]) => ({
+    areaKey,
+    deaths: r.cleanDeaths,
+    cheatDeaths: r.cheatDeaths,
+    moves: r.moves,
+    fights: r.fights,
+    deathsPer1000Moves: r.moves > 0 ? (r.cleanDeaths * 1000) / r.moves : 0,
+    deathsPer100Fights: r.fights > 0 ? (r.cleanDeaths * 100) / r.fights : 0,
+    avgAgeMoves: r.ages.length ? Math.round(r.ages.reduce((a, b) => a + b, 0) / r.ages.length) : 0,
+    smallN: r.cleanDeaths < 5,
+    bands: Object.fromEntries(
+      [...r.bands.entries()].map(([b, ages]) => [
+        b,
+        { deaths: ages.length, avgAgeMoves: Math.round(ages.reduce((a, x) => a + x, 0) / ages.length) },
+      ]),
+    ),
+  }));
+  out.sort((a, b) => b.deathsPer1000Moves - a.deathsPer1000Moves || b.deaths - a.deaths);
+  return out;
 }
 
 /** Aggregate counts over tombstones (batch reporting; pure). */
@@ -357,6 +447,17 @@ export class World {
   lifeStartMoves: number[] = [0, 0, 0, 0];
   /** Deaths per party slot so far (drives Tombstone.lifeNumber). */
   deathCounts: number[] = [0, 0, 0, 0];
+  /** Revivals per party slot so far (drives Tombstone.revivedCount; saved). */
+  revivedCounts: number[] = [0, 0, 0, 0];
+  /** How each slot's current life started (saved; see markLifeBegin). */
+  lastRevivalMethod: (string | null)[] = [null, null, null, null];
+  /**
+   * Exposure denominators per area (session-only, deliberately NOT saved):
+   * moves/fights/deaths per areaKey, for the batch danger table. Trial
+   * (quick-fight) copies deep-copy this record and never commit it (KEPT
+   * excludes it), so real stats stay clean.
+   */
+  areaStats: Record<string, { moves: number; fights: number; deaths: number }> = {};
   /** Whether this game has pointed to Tips (Game.run, on a new game's first turn); a game from an older save has. */
   tipsNudged = true;
 
@@ -812,9 +913,35 @@ export class World {
     return died;
   }
 
-  /** A resurrection-to-Good transition: this slot's current life starts now. */
-  markLifeBegin(slot: number): void {
-    if (slot >= 0 && slot < 4) this.lifeStartMoves[slot] = this.party.moves;
+  /**
+   * A life begins for this slot: reset its age clock. With a revival method
+   * (Surmandum, healer, wipe return, cheat restore) the revival count goes
+   * up and the method is recorded for the next tombstone; without one
+   * (new game / form party) the slot's revival history resets.
+   */
+  markLifeBegin(slot: number, method?: string): void {
+    if (slot < 0 || slot >= 4) return;
+    this.lifeStartMoves[slot] = this.party.moves;
+    if (method) {
+      this.revivedCounts[slot] = (this.revivedCounts[slot] ?? 0) + 1;
+      this.lastRevivalMethod[slot] = method;
+    } else {
+      this.revivedCounts[slot] = 0;
+      this.lastRevivalMethod[slot] = null;
+    }
+  }
+
+  /** Cheat toggle labels active right now (mirrors cheats.ts activeCheats; kept inline to avoid an import cycle). */
+  activeCheatLabels(): string[] {
+    const labels: [string, boolean][] = [
+      ['No fights', this.cheats.noFight],
+      ['No hurt', this.cheats.noHurt],
+      ['Full magic', this.cheats.fullMp],
+      ['Supplies', this.cheats.supplies],
+      ['One-hit kills', this.cheats.oneHit],
+      ['Infinite gold', this.cheats.infiniteGold],
+    ];
+    return labels.filter(([, on]) => on).map(([label]) => label);
   }
 
   /** A member's effective mana: 99 under the FULLMP cheat, else the record's. */
@@ -843,6 +970,8 @@ export class World {
       const mapId = this.current.id;
       const placeName = this.resources.mapNames.get(mapId) ?? `Map ${mapId}`;
       const accomplishments = personalMilestones(this, p);
+      const areaKey = this.currentAreaKey();
+      this.areaStat(areaKey).deaths++;
       this.deathLog.push({
         slot,
         name: p.name,
@@ -856,6 +985,7 @@ export class World {
         accomplishments,
         mapId,
         place: this.party.location === Location.Dungeon ? `${placeName} L${this.dungeon.level}` : placeName,
+        areaKey,
         x: this.x,
         y: this.y,
         dungeonLevel: this.party.location === Location.Dungeon ? this.dungeon.level : undefined,
@@ -863,11 +993,44 @@ export class World {
         movesAtDeath: this.party.moves,
         ageMoves: Math.max(0, this.party.moves - (this.lifeStartMoves[slot] ?? 0)),
         lifeNumber: this.deathCounts[slot],
+        cheatsActive: this.activeCheatLabels(),
+        revivedCount: this.revivedCounts[slot] ?? 0,
+        revivalMethod: this.lastRevivalMethod[slot] ?? null,
       });
     }
     if (!this.saveAtDeath) return;
     if (![0, 1, 2, 3].some((m) => this.memberAlive(m))) return;
     this.onMemberDeath?.();
+  }
+
+  /**
+   * Stable area key for exposure stats and tombstones: `map:<id>` on the
+   * surface/towns/castles/Ambrosia (combat uses the pre-fight location's
+   * map), `dungeon:<id>:L<level>` underground.
+   */
+  currentAreaKey(): string {
+    if (this.party.location === Location.Dungeon) return `dungeon:${this.current.id}:L${this.dungeon.level}`;
+    if (this.combat) {
+      const prev = this.combat.previousLocation;
+      if (prev === Location.Dungeon) return `dungeon:${this.current.id}:L${this.dungeon.level}`;
+      if (prev === Location.Sosaria) return 'map:420';
+      if (prev === Location.Ambrosia) return 'map:421';
+    }
+    return `map:${this.current.id}`;
+  }
+
+  private areaStat(key: string): { moves: number; fights: number; deaths: number } {
+    return (this.areaStats[key] ??= { moves: 0, fights: 0, deaths: 0 });
+  }
+
+  /** One move spent in the current area (endTurn; combat rounds count too). */
+  noteAreaMove(): void {
+    this.areaStat(this.currentAreaKey()).moves++;
+  }
+
+  /** A fight started in the current (pre-fight) area. */
+  noteAreaFight(): void {
+    this.areaStat(this.currentAreaKey()).fights++;
   }
 
   /** Mirrors `CheckAlive(member)`. */
@@ -892,6 +1055,8 @@ export class World {
     this.deathLog = [];
     this.lifeStartMoves = [0, 1, 2, 3].map(() => this.party.moves);
     this.deathCounts = [0, 0, 0, 0];
+    this.revivedCounts = [0, 0, 0, 0];
+    this.lastRevivalMethod = [null, null, null, null];
     this.tipsNudged = false;
     this.party.location = Location.Sosaria;
     this.party.shape = 0x7e;

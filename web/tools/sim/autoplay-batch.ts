@@ -25,7 +25,7 @@
 
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World, Tombstone } from '../../src/game/world.ts';
-import { aggregateTombstones } from '../../src/game/world.ts';
+import { aggregateTombstones, aggregateAreaDanger } from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
@@ -232,6 +232,7 @@ interface RunOutcome {
   tail: string;
   trace: string[];
   tombstones: Tombstone[];
+  areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
 }
 
 const snapshot = (world: World): string => {
@@ -287,6 +288,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     tail: io.output.slice(-1200),
     trace,
     tombstones: [...world.deathLog],
+    areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
   };
 }
 
@@ -299,7 +301,7 @@ for (let i = 0; i < SEEDS; i++) {
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
       console.log(
-        `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}`,
+        `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}${t.cheatsActive.length ? ` [cheats: ${t.cheatsActive.join(', ')}]` : ''}`,
       );
   }
   if (LOG && o.end !== 'won') {
@@ -341,6 +343,28 @@ if (failed.length) {
       console.log(`    ${c}: ${seeds.length} (seeds ${[...new Set(seeds)].join(',')})`);
     console.log('  by place:');
     for (const [pl, n] of [...agg.byPlace.entries()].sort((a, b) => b[1] - a[1])) console.log(`    ${pl}: ${n}`);
+  }
+  {
+    const allT = outcomes.flatMap((o) => o.tombstones);
+    const firsts = allT.filter((t) => t.lifeNumber === 1).length;
+    const repeats = allT.length - firsts;
+    const revivals = allT.reduce((s, t) => s + t.revivedCount, 0);
+    console.log(`lives: ${firsts} first deaths, ${repeats} repeat deaths, ${revivals} revivals observed`);
+    const danger = aggregateAreaDanger(outcomes.map((o) => ({ seed: o.seed, tombstones: o.tombstones, areaStats: o.areaStats })));
+    const cheatDeaths = danger.reduce((s, r) => s + r.cheatDeaths, 0);
+    console.log(`danger by area (clean deaths only${cheatDeaths ? `; ${cheatDeaths} cheat-assisted deaths excluded` : ''}):`);
+    for (const r of danger) {
+      console.log(
+        `  ${r.areaKey}: ${r.deaths} deaths (${r.moves} moves, ${r.fights} fights) ` +
+          `${r.deathsPer1000Moves.toFixed(2)}/1000 moves, ${r.deathsPer100Fights.toFixed(1)}/100 fights, avg age ${r.avgAgeMoves}` +
+          `${r.cheatDeaths ? ` (+${r.cheatDeaths} cheat deaths excluded)` : ''}${r.smallN ? ' (small n)' : ''}`,
+      );
+      if (r.deaths >= 10) {
+        for (const [band, b] of Object.entries(r.bands)) {
+          if (b.deaths >= 3) console.log(`    lv ${band}: ${b.deaths} deaths, avg age ${b.avgAgeMoves}`);
+        }
+      }
+    }
   }
   const ORDER = ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'];
   const deepest = new Map<string, number>();

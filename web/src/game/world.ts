@@ -257,6 +257,73 @@ export interface InventoryDiagnostics {
   withInventory: number;
 }
 
+/**
+ * Death vs stall semantics (owner rule): a CHARACTER death is a tombstone
+ * (saved, Pause page, counts against the party). A STALL is a run-death
+ * for analysis only — the driver gave up on an attempt (journey/dungeon
+ * bound tripped, batch wait bound). Stalls live in the session-only
+ * stallLog, are never saved, and never count as a character death: in
+ * live play the human equivalent is a takeover (Pause menu, manual
+ * control), which is not a failure record at all. Batch reporting reads
+ * both logs side by side (deaths per 1000 moves beside stalls per 1000).
+ */
+export interface StallRecord {
+  /** Which bound/locus tripped: journey:passes, journey:aside, journey:no-progress, journey:bump-gave-up, journey:maxSteps, dungeon:unreachable, dungeon:no-progress, batch:wait-bound, batch:moves-bound. */
+  reason: string;
+  /** Planner leg/goal label at the time (World.currentLegName), or the batch's nextAutoplayGoal for wait-bound aborts. */
+  goal: string | null;
+  areaKey: string;
+  place: string;
+  x: number;
+  y: number;
+  dungeonLevel?: number;
+  movesAtStall: number;
+  inventory: TombstoneInventory;
+  cheatsActive: string[];
+}
+
+/** Record one driver give-up (dedup: callers record once per giving-up call). */
+export function recordStall(world: World, reason: string, goal?: string | null): StallRecord {
+  const slot = [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
+  const mapId = world.current.id;
+  const placeName = world.resources.mapNames.get(mapId) ?? `Map ${mapId}`;
+  const rec: StallRecord = {
+    reason,
+    goal: goal ?? world.currentLegName,
+    areaKey: world.currentAreaKey(),
+    place: world.party.location === Location.Dungeon ? `${placeName} L${world.dungeon.level}` : placeName,
+    x: world.x,
+    y: world.y,
+    dungeonLevel: world.party.location === Location.Dungeon ? world.dungeon.level : undefined,
+    movesAtStall: world.party.moves,
+    inventory: captureInventory(world, slot),
+    cheatsActive: world.activeCheatLabels(),
+  };
+  world.stallLog.push(rec);
+  return rec;
+}
+
+/** Counts over stall records (batch end-block; clean/cheat split via cheatsActive). */
+export function aggregateStalls(records: StallRecord[]): {
+  total: number;
+  clean: number;
+  cheat: number;
+  byReason: Map<string, number>;
+  byArea: Map<string, number>;
+} {
+  const byReason = new Map<string, number>();
+  const byArea = new Map<string, number>();
+  let clean = 0;
+  let cheat = 0;
+  for (const r of records) {
+    byReason.set(r.reason, (byReason.get(r.reason) ?? 0) + 1);
+    byArea.set(r.areaKey, (byArea.get(r.areaKey) ?? 0) + 1);
+    if (r.cheatsActive.length) cheat++;
+    else clean++;
+  }
+  return { total: records.length, clean, cheat, byReason, byArea };
+}
+
 /** Owner-diagnostic counts over tombstone inventories (computed at death; see TombstoneInventory). */
 export function aggregateInventoryDiagnostics(tombstones: Tombstone[]): InventoryDiagnostics {
   const out: InventoryDiagnostics = {
@@ -341,6 +408,10 @@ export interface AreaDangerRow {
   avgAgeMoves: number;
   /** Clean deaths < 5: rates are noise; raw counts still shown beside them. */
   smallN: boolean;
+  /** CLEAN stalls (driver give-ups, no cheat active) — run-deaths beside character deaths. */
+  stalls: number;
+  cheatStalls: number;
+  stallsPer1000Moves: number;
   bands: Partial<Record<LevelBand, { deaths: number; avgAgeMoves: number }>>;
 }
 
@@ -353,15 +424,33 @@ export interface AreaDangerRow {
  * smallN flags areas with <5 clean deaths. Sorted by deaths-per-1000-moves.
  */
 export function aggregateAreaDanger(
-  groups: { seed: number; tombstones: Tombstone[]; areaStats: Record<string, { moves: number; fights: number; deaths: number }> }[],
+  groups: {
+    seed: number;
+    tombstones: Tombstone[];
+    stalls?: StallRecord[];
+    areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
+  }[],
 ): AreaDangerRow[] {
   const rows = new Map<
     string,
-    { moves: number; fights: number; cleanDeaths: number; cheatDeaths: number; ages: number[]; bands: Map<LevelBand, number[]> }
+    {
+      moves: number;
+      fights: number;
+      cleanDeaths: number;
+      cheatDeaths: number;
+      cleanStalls: number;
+      cheatStalls: number;
+      ages: number[];
+      bands: Map<LevelBand, number[]>;
+    }
   >();
   const rowFor = (key: string) => {
     let r = rows.get(key);
-    if (!r) rows.set(key, (r = { moves: 0, fights: 0, cleanDeaths: 0, cheatDeaths: 0, ages: [], bands: new Map() }));
+    if (!r)
+      rows.set(
+        key,
+        (r = { moves: 0, fights: 0, cleanDeaths: 0, cheatDeaths: 0, cleanStalls: 0, cheatStalls: 0, ages: [], bands: new Map() }),
+      );
     return r;
   };
   for (const g of groups) {
@@ -382,6 +471,11 @@ export function aggregateAreaDanger(
       const band = levelBand(t.level);
       r.bands.set(band, [...(r.bands.get(band) ?? []), t.ageMoves]);
     }
+    for (const s of g.stalls ?? []) {
+      const r = rowFor(s.areaKey);
+      if (s.cheatsActive.length) r.cheatStalls++;
+      else r.cleanStalls++;
+    }
   }
   const out: AreaDangerRow[] = [...rows.entries()].map(([areaKey, r]) => ({
     areaKey,
@@ -391,6 +485,9 @@ export function aggregateAreaDanger(
     fights: r.fights,
     deathsPer1000Moves: r.moves > 0 ? (r.cleanDeaths * 1000) / r.moves : 0,
     deathsPer100Fights: r.fights > 0 ? (r.cleanDeaths * 100) / r.fights : 0,
+    stalls: r.cleanStalls,
+    cheatStalls: r.cheatStalls,
+    stallsPer1000Moves: r.moves > 0 ? (r.cleanStalls * 1000) / r.moves : 0,
     avgAgeMoves: r.ages.length ? Math.round(r.ages.reduce((a, b) => a + b, 0) / r.ages.length) : 0,
     smallN: r.cleanDeaths < 5,
     bands: Object.fromEntries(
@@ -572,6 +669,8 @@ export class World {
   gatesKnown: number[] = [];
   /** Per-character death log, this port (Pause → Tombstones; saved with the game). */
   deathLog: Tombstone[] = [];
+  /** Session-only stall incidents (driver give-ups; NOT saved — see StallRecord). */
+  stallLog: StallRecord[] = [];
   /** Party moves at the start of each party slot's current life (age = moves − this). */
   lifeStartMoves: number[] = [0, 0, 0, 0];
   /** Deaths per party slot so far (drives Tombstone.lifeNumber). */
@@ -1263,6 +1362,7 @@ export class World {
     this.journal = emptyJournal();
     this.gatesKnown = [];
     this.deathLog = [];
+    this.stallLog = [];
     this.lifeStartMoves = [0, 1, 2, 3].map(() => this.party.moves);
     this.deathCounts = [0, 0, 0, 0];
     this.revivedCounts = [0, 0, 0, 0];

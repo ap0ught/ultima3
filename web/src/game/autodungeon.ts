@@ -28,7 +28,7 @@
  */
 
 import type { World } from './world.ts';
-import { DungeonCell } from './world.ts';
+import { DungeonCell, recordStall } from './world.ts';
 import { type GameIO, Key, type MenuOption } from './io.ts';
 import { runDungeon } from './dungeon.ts';
 import { delegateIo } from './autojourney.ts';
@@ -171,6 +171,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
         const away = bfsFirstKey((level, x, y) => !(level === d.level && x === world.x && y === world.y));
         if (away) return away; // sidestep off the cell and re-plan from there
       } else {
+        recordStall(world, 'dungeon:no-progress');
         world.done = true; // truly stuck (sealed pocket): end the run honestly instead of spinning
         return Key.Escape;
       }
@@ -324,6 +325,9 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   if (manual) return 'stopped';
   if (markTaken) return 'mark';
   if (goalReached) return 'goal';
-  if (unreachable) return 'unreachable';
+  if (unreachable) {
+    recordStall(world, 'dungeon:unreachable');
+    return 'unreachable';
+  }
   return 'exited';
 }

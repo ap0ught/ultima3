@@ -25,7 +25,15 @@
 
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World, Tombstone } from '../../src/game/world.ts';
-import { aggregateTombstones, aggregateAreaDanger, inventorySummary, aggregateInventoryDiagnostics } from '../../src/game/world.ts';
+import {
+  aggregateTombstones,
+  aggregateAreaDanger,
+  inventorySummary,
+  aggregateInventoryDiagnostics,
+  aggregateStalls,
+  recordStall,
+  type StallRecord,
+} from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
@@ -286,6 +294,7 @@ interface RunOutcome {
   tail: string;
   trace: string[];
   tombstones: Tombstone[];
+  stalls: StallRecord[];
   areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
   amplifiedCasts: number;
   amplifiedPurchases: number;
@@ -355,6 +364,8 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     end = e instanceof Stall || msg.startsWith('moves bound') ? 'stalled' : 'crash';
     detail = msg.split('\n')[0];
   }
+  if (end === 'stalled' && !world.stallLog.some((s) => s.reason.startsWith('batch:')))
+    recordStall(world, detail.startsWith('moves bound') ? 'batch:moves-bound' : 'batch:wait-bound', nextAutoplayGoal(world));
   return {
     seed,
     end,
@@ -365,6 +376,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     tail: io.output.slice(-1200),
     trace,
     tombstones: [...world.deathLog],
+    stalls: [...world.stallLog],
     areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
     horses: horseMounted ? (world.party.shape === PartyShape.Horse ? 'mounted' : 'bought') : 'none',
     amplifiedCasts: world.cheatAmplifiedCasts,
@@ -409,6 +421,10 @@ for (let i = 0; i < SEEDS; i++) {
         `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}${t.cheatsActive.length ? ` [cheats: ${t.cheatsActive.join(', ')}]` : ''}${t.inventory ? ` inv: ${t.inventory.equippedWeapon}/${t.inventory.equippedArmour} bag[${t.inventory.bagWeapons.reduce((a, b) => a + b, 0) + t.inventory.bagArmour.reduce((a, b) => a + b, 0)} items] torch${t.inventory.supplies.torches} food${Math.floor(t.inventory.supplies.foodHundredths / 100)}` : ''}`,
       );
   }
+  for (const s of o.stalls)
+    console.log(
+      `  stall seed${o.seed} ${s.reason} goal=${s.goal ?? '-'} ${s.place} (${s.areaKey}) @${s.x},${s.y} moves ${s.movesAtStall} inv gold${s.inventory.supplies.gold} food${Math.floor(s.inventory.supplies.foodHundredths / 100)} torches${s.inventory.supplies.torches}${s.cheatsActive.length ? ` [cheats: ${s.cheatsActive.join(', ')}]` : ''}`,
+    );
   if (LOG && o.end !== 'won') {
     if (o.trace.length)
       console.log(`  trace (last ${Math.min(o.trace.length, 60)}):\n${o.trace.slice(-60).join('\n').replace(/^/gm, '    | ')}`);
@@ -479,14 +495,17 @@ if (failed.length) {
         `lifetime totals: taken ${lt.taken}, healed ${lt.healed}, dealt ${lt.dealt}, kills ${lt.kills}, gold earned ${lt.goldEarned} spent ${lt.goldSpent}`,
       );
     }
-    const danger = aggregateAreaDanger(outcomes.map((o) => ({ seed: o.seed, tombstones: o.tombstones, areaStats: o.areaStats })));
+    const danger = aggregateAreaDanger(
+      outcomes.map((o) => ({ seed: o.seed, tombstones: o.tombstones, stalls: o.stalls, areaStats: o.areaStats })),
+    );
     const cheatDeaths = danger.reduce((s, r) => s + r.cheatDeaths, 0);
     console.log(`danger by area (clean deaths only${cheatDeaths ? `; ${cheatDeaths} cheat-assisted deaths excluded` : ''}):`);
     for (const r of danger) {
       console.log(
         `  ${r.areaKey}: ${r.deaths} deaths (${r.moves} moves, ${r.fights} fights) ` +
           `${r.deathsPer1000Moves.toFixed(2)}/1000 moves, ${r.deathsPer100Fights.toFixed(1)}/100 fights, avg age ${r.avgAgeMoves}` +
-          `${r.cheatDeaths ? ` (+${r.cheatDeaths} cheat deaths excluded)` : ''}${r.smallN ? ' (small n)' : ''}`,
+          `${r.cheatDeaths ? ` (+${r.cheatDeaths} cheat deaths excluded)` : ''}${r.smallN ? ' (small n)' : ''}` +
+          `, stalls ${r.stalls} (${r.stallsPer1000Moves.toFixed(2)}/1000 moves${r.cheatStalls ? `, +${r.cheatStalls} cheat stalls excluded` : ''})`,
       );
       if (r.deaths >= 10) {
         for (const [band, b] of Object.entries(r.bands)) {
@@ -494,6 +513,17 @@ if (failed.length) {
         }
       }
     }
+  }
+  {
+    const st = aggregateStalls(outcomes.flatMap((o) => o.stalls));
+    if (st.total)
+      console.log(
+        `stalls: ${st.total} (${st.clean} clean, ${st.cheat} cheat-assisted) by reason: ` +
+          [...st.byReason.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .map(([r, n]) => `${r} ${n}`)
+            .join(', '),
+      );
   }
   {
     const tot = outcomes.reduce(

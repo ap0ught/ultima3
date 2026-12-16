@@ -36,6 +36,7 @@
  */
 
 import type { World } from './world.ts';
+import { recordStall } from './world.ts';
 import type { GameIO, MenuOption, MenuPlacement, SpellFlash, AdjustRow, CommandScope } from './io.ts';
 import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
@@ -344,7 +345,10 @@ async function journeyToGoalInner(
     const aboardShip = world.party.shape === PartyShape.Frigate;
     if (!dirName) {
       world.journeyStats.passes++;
-      if (++passes > (aboardShip ? 120 : 40)) return 'unreachable';
+      if (++passes > (aboardShip ? 120 : 40)) {
+        recordStall(world, 'journey:passes');
+        return 'unreachable';
+      }
       await endTurn(world, io, hooks);
       io.redrawMap(); // the loop internalizes Game.run's per-turn redraw; without it the view freezes while stepping
       if (opts.paceMs) await io.pause(opts.paceMs);
@@ -354,7 +358,10 @@ async function journeyToGoalInner(
     passes = 0;
     if (viaAside) {
       world.journeyStats.asides++;
-      if (++asideRun > (aboardShip ? 60 : 12)) return 'unreachable';
+      if (++asideRun > (aboardShip ? 60 : 12)) {
+        recordStall(world, 'journey:aside');
+        return 'unreachable';
+      }
     } else asideRun = 0;
     const before = { x: world.x, y: world.y };
     world.journeyStats.steps++;
@@ -394,7 +401,10 @@ async function journeyToGoalInner(
       // No step happened: against the wind, or the way is shut. Tabu the square and tack/wait.
       blocked.add(keyOf(target.x, target.y));
       world.journeyStats.noProgress++;
-      if (++noProgress > 40) return 'unreachable';
+      if (++noProgress > 40) {
+        recordStall(world, 'journey:no-progress');
+        return 'unreachable';
+      }
     } else noProgress = 0;
     if (world.resurrecting) return 'dead';
     if (world.done || world.party.location === Location.Dungeon) return world.done ? 'stopped' : 'unreachable';
@@ -403,8 +413,12 @@ async function journeyToGoalInner(
     io.redrawMap(); // paint each step before pacing (see the pass branch above)
     if (opts.paceMs) await io.pause(opts.paceMs);
     if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
-    if (bumpGiveUp) return 'unreachable';
+    if (bumpGiveUp) {
+      recordStall(world, 'journey:bump-gave-up');
+      return 'unreachable';
+    }
   }
+  recordStall(world, 'journey:maxSteps');
   return 'unreachable';
 }
 

@@ -41,8 +41,8 @@ const tomb = (over: Partial<Tombstone>): Tombstone =>
     inventory: {
       equippedWeapon: 1,
       equippedArmour: 1,
-      bagWeapons: Array(16).fill(0),
-      bagArmour: Array(8).fill(0),
+      bagWeapons: Array.from({ length: 16 }, () => 0),
+      bagArmour: Array.from({ length: 8 }, () => 0),
       supplies: { gold: 100, foodHundredths: 5000, keys: 1, gems: 0, powders: 0, torches: 3 },
       mana: 0,
       betterWeaponInBag: false,
@@ -51,26 +51,25 @@ const tomb = (over: Partial<Tombstone>): Tombstone =>
     ...over,
   }) as Tombstone;
 
-const outcome = (seed: number, ts: Tombstone[]): CohortOutcome =>
-  ({
-    seed,
-    end: ts.length ? 'dead' : 'failed',
-    moves: 6000,
-    goals: ['kings', 'exotics'],
-    tombstones: ts,
-    stalls: [],
-    areaStats: { 'map:420': { moves: 1000, fights: 10, deaths: ts.length } },
-    lifetime: { taken: 100, healed: 0, dealt: 200, kills: 3, goldEarned: 100, goldSpent: 50 },
-    efficiency: {
-      fights: 10,
-      rounds: 40,
-      xpGained: 100,
-      levelsGained: 1,
-      journey: { steps: 900, planned: 800, passes: 1, asides: 2, noProgress: 3 },
-      legOverheads: [],
-      reserveViolations: 0,
-    },
-  }) as CohortOutcome;
+const outcome = (seed: number, ts: Tombstone[]): CohortOutcome => ({
+  seed,
+  end: ts.length ? 'dead' : 'failed',
+  moves: 6000,
+  goals: ['kings', 'exotics'],
+  tombstones: ts,
+  stalls: [],
+  areaStats: { 'map:420': { moves: 1000, fights: 10, deaths: ts.length } },
+  lifetime: { taken: 100, healed: 0, dealt: 200, kills: 3, goldEarned: 100, goldSpent: 50 },
+  efficiency: {
+    fights: 10,
+    rounds: 40,
+    xpGained: 100,
+    levelsGained: 1,
+    journey: { steps: 900, planned: 800, passes: 1, asides: 2, noProgress: 3 },
+    legOverheads: [],
+    reserveViolations: 0,
+  },
+});
 
 const head = { commit: 'abc1234', branch: 'feat/autoplay-levels' };
 const runMeta = (complete: boolean, seedsCompleted: number) => ({
@@ -108,7 +107,7 @@ describe('canonical tombstones.json', () => {
       outcomes: [outcome(1, [tomb({})]), outcome(2, [])],
       now: '2026-01-01T00:00:00.000Z',
     });
-    existing.history = existingHistory as never;
+    existing.history = existingHistory;
     const file = buildTombstonesFile({
       existing,
       head,
@@ -198,8 +197,8 @@ describe('canonical tombstones.json', () => {
         inventory: {
           equippedWeapon: 15,
           equippedArmour: 7,
-          bagWeapons: Array(16).fill(0),
-          bagArmour: Array(8).fill(0),
+          bagWeapons: Array.from({ length: 16 }, () => 0),
+          bagArmour: Array.from({ length: 8 }, () => 0),
           supplies: { gold: 99999, foodHundredths: 60000, keys: 5, gems: 0, powders: 0, torches: 12 },
           mana: 50,
           betterWeaponInBag: false,
@@ -208,7 +207,7 @@ describe('canonical tombstones.json', () => {
         cheatsActive: [],
         ...over,
       }) as never;
-    const withStalls = (seed: number, stalls: never[]): CohortOutcome => ({ ...outcome(seed, []), stalls }) as CohortOutcome;
+    const withStalls = (seed: number, stalls: never[]): CohortOutcome => ({ ...outcome(seed, []), stalls });
     const file = buildTombstonesFile({
       existing: null,
       head,

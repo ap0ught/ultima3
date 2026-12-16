@@ -411,8 +411,8 @@ describe('tombstone inventory snapshot', () => {
         inventory: {
           equippedWeapon: 1,
           equippedArmour: 1,
-          bagWeapons: Array(16).fill(0),
-          bagArmour: Array(8).fill(0),
+          bagWeapons: Array.from({ length: 16 }, () => 0),
+          bagArmour: Array.from({ length: 8 }, () => 0),
           supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
           mana: 0,
           betterWeaponInBag: false,
@@ -420,18 +420,17 @@ describe('tombstone inventory snapshot', () => {
         },
         ...over,
       }) as Tombstone;
-    const inv = (patch: Partial<NonNullable<Tombstone['inventory']>>): Tombstone['inventory'] =>
-      ({
-        equippedWeapon: 1,
-        equippedArmour: 1,
-        bagWeapons: Array(16).fill(0),
-        bagArmour: Array(8).fill(0),
-        supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
-        mana: 0,
-        betterWeaponInBag: false,
-        betterArmourInBag: false,
-        ...patch,
-      }) as Tombstone['inventory'];
+    const inv = (patch: Partial<NonNullable<Tombstone['inventory']>>): Tombstone['inventory'] => ({
+      equippedWeapon: 1,
+      equippedArmour: 1,
+      bagWeapons: Array.from({ length: 16 }, () => 0),
+      bagArmour: Array.from({ length: 8 }, () => 0),
+      supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
+      mana: 0,
+      betterWeaponInBag: false,
+      betterArmourInBag: false,
+      ...patch,
+    });
     const t1 = mk({
       areaKey: 'dungeon:418:L1',
       inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 0 } }),

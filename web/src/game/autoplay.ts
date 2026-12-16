@@ -85,6 +85,11 @@ export interface AutoplayOptions extends JourneyOptions {
    * doors - Ambrosia's shrine roads - where a keyless party cannot proceed.
    * Off elsewhere: the extra town travel costs clean-cohort lives (measured
    * 48 -> 58 deaths when every prepare retried).
+   * RECORDED DEBT (peel phase): with the flag on for Ambrosia prepares the
+   * canonical clean cohort reads 52 deaths vs the 48 baseline - seed 3
+   * retried for keys in the card phase and was later wiped by a Serpent
+   * pack. The ladder gain (18/20 seeds past Ambrosia) is kept, the guard is
+   * not relaxed: repay this before any clean-win claim.
    */
   preferGuildTown?: boolean;
   /** Progress trace sink (batch runner, diagnostics): grind rounds and fight starts. */
@@ -1315,7 +1320,9 @@ export async function evocareSerpent(
   let leg: LegResult = 'failed';
   for (const stand of open) {
     let r = await journeyTo(world, io, stand, hooks, opts);
-    if (r === 'unreachable') r = await journeyByShip(world, io, stand, hooks, opts);
+    // A sea stand keeps the party aboard: EVOCARE teleports it across the
+    // serpent, and only a party still aboard can sail Exodus' moat to the door.
+    if (r === 'unreachable') r = await journeyByShip(world, io, stand, hooks, { ...opts, stayAboard: true });
     leg = legOf(r);
     if (leg === 'stopped' || leg === 'dead') return leg;
     if (leg !== 'ok') continue;
@@ -1356,6 +1363,9 @@ export async function insertExodusCards(
     const holder = aliveMembers(world).find((m) => (world.member(m).marks & (1 << i)) !== 0);
     if (holder === undefined) return 'failed';
     const stand = { x: panel.x, y: panel.y + 1 };
+    // Diagnostic trace (the ambrosia entry line's analogue): which panel the
+    // party is on, how far lastCard has got, and what food is left for the walk.
+    opts.onProgress?.(`exodus panel ${i + 1}/4: lastCard ${world.lastCard} at ${world.x},${world.y} food ${world.party.food}`);
     // Field-heal between stands: the castle has no healer, and journeys stop
     // hurt at 50% — Sanctu between panels keeps the insert walk alive.
     // Bounded heal-to-90% with mana-regen waits (the old 6-cast cap deadlocked
@@ -1394,6 +1404,9 @@ export async function insertExodusCards(
       state.memberOverride = null;
       if (world.resurrecting) return 'dead';
     }
+    opts.onProgress?.(
+      `exodus panel ${i + 1}/4 done: lastCard ${world.lastCard}${world.party.exodusDestroyed ? ' DESTROYED' : ''} at ${world.x},${world.y} food ${world.party.food}`,
+    );
     if (world.lastCard !== 0x1e + i + 1 && !world.party.exodusDestroyed) return 'failed';
   }
   return world.party.exodusDestroyed ? 'ok' : 'failed';

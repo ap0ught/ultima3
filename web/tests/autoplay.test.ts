@@ -209,6 +209,9 @@ describe('interaction legs', () => {
     const io = new FakeIO(world.resources);
     expect(await evocareSerpent(world, io, hooks(world, io), {}, policyState())).toBe('ok');
     expect(world.journal.serpentParted).toBe(true);
+    // Still aboard after the crossing: EVOCARE moved the party into the far lake,
+    // and only a party aboard can sail Exodus' moat to the castle door.
+    expect(world.party.shape).toBe(0x16);
   });
 
   it('walks out of town before EVOCARE (the serpent is not in the town map)', async () => {

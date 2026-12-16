@@ -108,6 +108,14 @@ export interface JourneyOptions {
    * arriving on its tile again (World.horseAt tracks where it was left).
    */
   horses?: boolean;
+  /**
+   * Keep the party aboard when the destination itself is open water (a sea
+   * stand for an interaction, the serpent's): leaving the craft there strands
+   * the party on foot on water. The serpent crossing is the case that needs
+   * it: EVOCARE teleports the party into Exodus' moat lake, and only a party
+   * still aboard can sail the moat to the castle door.
+   */
+  stayAboard?: boolean;
 }
 
 const keyOf = (x: number, y: number) => `${x},${y}`;
@@ -1073,7 +1081,7 @@ export async function journeyByShip(
         if (destVal === MapValue.Water || destVal === MapValue.Whirlpool) {
           const sailed = await sailAttempts((x, y) => x === dest.x && y === dest.y);
           if (sailed !== 'arrived') return sailed;
-          if (destVal === MapValue.Whirlpool) return 'arrived';
+          if (destVal === MapValue.Whirlpool || opts.stayAboard) return 'arrived';
           leaveCraft(world, io);
           return world.party.shape === PartyShape.OnFoot ? 'arrived' : 'unreachable';
         }

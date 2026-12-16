@@ -26,7 +26,16 @@ import type { World } from '../src/game/world.ts';
 
 const hooks = makeHooks;
 
-const policyState = () => ({ word: '', dirKey: '', cardLetter: '', memberOverride: null, shrine: false, shrineBudget: 0 });
+const policyState = () => ({
+  word: '',
+  dirKey: '',
+  cardLetter: '',
+  memberOverride: null,
+  shrine: false,
+  shrineBudget: 0,
+  ambrosiaCardsSeen: 0,
+  ambrosiaNoProgress: 0,
+});
 
 /**
  * Park every moongate at (0,0) for the duration of a synthetic-surface grind
@@ -425,6 +434,43 @@ describe('interaction legs', () => {
     expect(world.member(0).marks & 0x0f).toBe(0);
   }, 180000);
 
+  it('ambrosiaLeg: a failed whirlpool entry with a banked card retries bounded times, then fails honestly', async () => {
+    const { world, io, h } = ambrosiaScene([]);
+    const state = policyState();
+    state.shrineBudget = 1800;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok'); // entry 1 banks a card, sails home
+    expect(world.party.location).toBe(Location.Sosaria);
+    // Break the crossing itself: the whirlpool hook no-ops, so every later
+    // entry sail reaches the whirlpool square but never crosses (measured
+    // batch seed 13: entry 3 failed at the whirlpool sail with two cards
+    // banked, aborting the whole run).
+    h.goWhirlpool = async () => {};
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok'); // retry 1 (progress banked)
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok'); // retry 2
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok'); // retry 3
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('failed'); // bound exhausted: honest failure
+    expect(world.party.location).toBe(Location.Sosaria);
+  }, 180000);
+
+  it('runAutoplay: failed prepare with a banked card still attempts the ambrosia leg', async () => {
+    const { world, io, h } = ambrosiaScene([]);
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[14] |= 0x80; // Kings done (marks byte)
+      p.bytes[48] = 15; // exotic weapon readied
+      p.bytes[40] = 7; // exotic armour worn
+    }
+    world.member(0).bytes[14] |= 0x01; // Love card banked
+    const cardsNow = () => [0, 1, 2, 3].filter((i) => [0, 1, 2, 3].some((m) => (world.member(m).marks & (1 << i)) !== 0)).length;
+    // On Ambrosia there is no town to prepare in: prepareAtTown fails
+    // outright. Pre-fix that aborted the run before any leg; the planner
+    // must fall through to ambrosiaLeg (which sails/walks itself).
+    const result = await runAutoplay(world, io, h, { shouldStop: () => cardsNow() >= 2 });
+    expect(result.outcome).toBe('stopped');
+    expect(result.goals).toContain('ambrosia');
+    expect(cardsNow()).toBeGreaterThanOrEqual(2);
+  }, 180000);
+
   it('digAtSite re-prepares (grocer) before travelling on an empty larder', async () => {
     const world = newWorld(5);
     world.current.tiles.fill(MapValue.Grass);
@@ -658,6 +704,77 @@ describe('grind patrol radius', () => {
     }
   }, 180000);
 });
+
+it('grind re-anchors after dry rounds at cap radius and hunts non-Orcs', async () => {
+  const world = newWorld(11);
+  world.current.tiles.fill(MapValue.Grass);
+  world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // anchor town doorstep (real LCB portal)
+  world.current.tiles[18 * world.current.size + 45] = MapValue.Castle;
+  // Mountain pocket south-west of town, opening west: thieves inside
+  // greedy-step north-east into the pocket walls forever (never march out
+  // while the party waits north-east of them), but a nav-path in through
+  // the west opening reaches them. The Orc-only hunt never looks for them,
+  // and the patrol diamond edges between a stranded party and its prey
+  // (measured batch seed 13: hunt 'hurt' via stopOutside every round,
+  // xp+0 at one square for 30+ rounds).
+  for (let x = 18; x <= 24; x++) {
+    world.current.tiles[24 * world.current.size + x] = MapValue.Mountains;
+    world.current.tiles[32 * world.current.size + x] = MapValue.Mountains;
+  }
+  for (let y = 25; y <= 31; y++) {
+    world.current.tiles[y * world.current.size + 18] = MapValue.Mountains;
+    world.current.tiles[y * world.current.size + 24] = MapValue.Mountains;
+  }
+  world.current.tiles[30 * world.current.size + 18] = MapValue.Grass; // west opening
+  world.x = 46;
+  world.y = 19;
+  world.returnX = 46;
+  world.returnY = 19;
+  strong(world);
+  world.monsters.bytes.fill(0);
+  for (let i = 0; i < 32; i++) {
+    // Every slot pocket-stuck: no random spawn can wander in and
+    // contaminate the XP assertions.
+    world.monsters.setType(i, MapValue.Thief);
+    world.monsters.setTileUnder(i, MapValue.Grass);
+    world.monsters.setPosition(i, 19 + (i % 5), 25 + Math.floor(i / 5));
+    world.monsters.setHp(i, 0xc0);
+  }
+  world.party.gold = 9999;
+  world.party.food = 9000; // no prepare detour confounds the stranded rounds
+  const io = new FakeIO(world.resources);
+  const trace: string[] = [];
+  const restoreGates = silenceMoongates(world);
+  try {
+    await grindUntilReady(
+      world,
+      io,
+      hooks(world, io),
+      {
+        onProgress: (l) => {
+          trace.push(l);
+          if (trace.length === 1) {
+            // Strand the party north of the pocket (distance 26 from the
+            // town anchor: outside the base diamond, inside the cap).
+            world.x = 21;
+            world.y = 20;
+          }
+        },
+        shouldStop: () => trace.length >= 6,
+      },
+      (w) => partyReady(w, 99999),
+    );
+  } finally {
+    restoreGates();
+  }
+  const xpOf = (l: string) => Number(/total (\d+)/.exec(l)?.[1] ?? 0);
+  expect(trace.length).toBeGreaterThanOrEqual(6);
+  // Rounds 2-5 are dry at cap radius (idle passes; thieves pocket-stuck);
+  // the re-anchor then the any-type fallback hunt must produce XP by the
+  // last round instead of freezing at the round-2 total.
+  expect(xpOf(trace.at(-1)!)).toBeGreaterThan(xpOf(trace[1]));
+  expect(trace.some((l) => l.includes('re-anchor'))).toBe(true);
+}, 180000);
 
 describe('resurrection reserve + gold farm', () => {
   /** Grass field by the LCB portal, one member down, nobody who can cast. */

@@ -225,6 +225,7 @@ export async function grindUntilReady(
   // +12/cap64 A/B'd on seeds 11-30: same progress, one more death) until
   // seeking by path finds the wedged packs again; any XP gained resets.
   let dryRounds = 0;
+  let reanchoredThisStreak = false;
   for (let round = 0; round < 45; round++) {
     if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
@@ -285,6 +286,18 @@ export async function grindUntilReady(
       }
       return false;
     };
+    // Fallback prey when no Orc is on the patrol ground: any monster type
+    // (measured starvation: all 32 slots held non-Orcs wedged behind
+    // terrain, and the Orc-only hunt idled at xp+0 for 45 rounds).
+    const besideAnyMonster = (x: number, y: number) => {
+      if (!withinPatrol(x, y)) return false;
+      const m = world.monsters;
+      for (let i = 0; i < 32; i++) {
+        if (m.type(i) === 0) continue;
+        if (Math.abs(m.x(i) - x) + Math.abs(m.y(i) - y) <= 1) return true;
+      }
+      return false;
+    };
     let idleLegs = 0;
     for (let legTurn = 0; legTurn < 36; legTurn++) {
       if (ready(world)) return 'ok';
@@ -333,12 +346,17 @@ export async function grindUntilReady(
       const size = world.current.size;
       const wrapD = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
       let orcNear = false;
-      for (let i = 0; i < 32 && !orcNear; i++) {
-        if (world.monsters.type(i) !== MapValue.Orc) continue;
-        orcNear = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= radiusNow + 1;
+      let anyNear = false;
+      for (let i = 0; i < 32 && !(orcNear && anyNear); i++) {
+        if (world.monsters.type(i) === 0) continue;
+        const near = wrapD(world.monsters.x(i), anchor.x) + wrapD(world.monsters.y(i), anchor.y) <= radiusNow + 1;
+        if (!near) continue;
+        anyNear = true;
+        if (world.monsters.type(i) === MapValue.Orc) orcNear = true;
       }
-      const hunt = orcNear
-        ? await journeyToGoal(world, io, besideMonster, hooks, {
+      const huntGoal = orcNear ? besideMonster : anyNear ? besideAnyMonster : null;
+      const hunt = huntGoal
+        ? await journeyToGoal(world, io, huntGoal, hooks, {
             ...opts,
             maxSteps: 60,
             stopWhenHurtBelow: 70,
@@ -424,8 +442,21 @@ export async function grindUntilReady(
         `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.plannerGold()} at ${world.x},${world.y} map${world.current.id}`,
       );
     }
-    dryRounds = xpNow > xpAtRoundStart ? 0 : dryRounds + 1;
+    const gainedXp = xpNow > xpAtRoundStart;
+    if (gainedXp) dryRounds = 0;
+    else dryRounds += 1;
     xpAtRoundStart = xpNow;
+    // Re-anchor after sustained dry rounds at the cap radius: the diamond
+    // edge can strand the party 1 square from its prey (hunt 'hurt' via
+    // stopOutside every round — measured seed 13, xp+0 for 30+ rounds at
+    // one square with Orcs just past the edge). Move the patrol ground to
+    // where the party actually stands, once per dry streak, keeping the
+    // cap radius so the rescue hunt's own path stays inside the diamond.
+    if (!gainedXp && dryRounds >= 4 && !reanchoredThisStreak) {
+      anchor = { x: world.x, y: world.y };
+      reanchoredThisStreak = true;
+      if (opts.onProgress) opts.onProgress(`grind re-anchor at ${world.x},${world.y} (dry rounds at cap radius)`);
+    } else if (gainedXp) reanchoredThisStreak = false;
   }
   return ready(world) ? 'ok' : 'failed';
 }
@@ -514,6 +545,10 @@ interface AutoPolicyState {
   memberOverride: number | null;
   shrine: boolean;
   shrineBudget: number;
+  /** Cards held when last counted (ambrosia retry bound: reset on gain). */
+  ambrosiaCardsSeen: number;
+  /** Consecutive ambrosia legs that banked no new card (entry/bail retries). */
+  ambrosiaNoProgress: number;
 }
 
 function autoplayPolicyIo(world: World, io: GameIO, state: AutoPolicyState): GameIO {
@@ -560,6 +595,8 @@ const newPolicyState = (opts: AutoplayOptions): AutoPolicyState => ({
   // Flat 1800 across all entries (py-exodus budgets per-entry from its
   // planner, AMBROSIA_SHRINE_BUDGET in planner.py; measured, ours suffices).
   shrineBudget: opts.shrineBudgetGold ?? 1800,
+  ambrosiaCardsSeen: 0,
+  ambrosiaNoProgress: 0,
 });
 
 /** Travel to one dig site and DIG there. Exported for leg-level tests; `digExotics` loops both sites. */
@@ -696,6 +733,20 @@ export async function ambrosiaLeg(
   // caller's line (home forced to 8 at the return, measured).
   const stopPct = opts.stopWhenHurtBelow ?? 50;
   const legOpts: AutoplayOptions = { ...opts, stopWhenHurtBelow: stopPct };
+  // Bounded partial progress: a leg that banks no new card but ends with
+  // cards held (and the party home) returns 'ok' so the planner re-prepares
+  // and retries the entry — the whirlpool sail itself can fail on one wind
+  // phase (measured seed 13: entry 3 unreachable with two cards banked).
+  // Four consecutive card-less legs exhaust the bound and fail honestly.
+  const cardsNow = [0, 1, 2, 3].filter((i) => (cardsHeld(world) & (1 << i)) !== 0).length;
+  if (cardsNow > state.ambrosiaCardsSeen) {
+    state.ambrosiaCardsSeen = cardsNow;
+    state.ambrosiaNoProgress = 0;
+  }
+  const partialProgressOk = (): LegResult => {
+    if (cardsHeld(world) === 0) return 'failed';
+    return ++state.ambrosiaNoProgress >= 4 ? 'failed' : 'ok';
+  };
   // Leaving town at the tour line would deadlock a party the town failed
   // to mend (37% measured): town exit is a short finishing walk, capped
   // at 25% here; the whirlpool sail keeps the caller's line.
@@ -704,7 +755,8 @@ export async function ambrosiaLeg(
   if (world.party.location !== Location.Ambrosia) {
     const r = await sailWhirlpool(world, io, hooks, legOpts);
     const leg = legOf(r);
-    if (leg !== 'ok') return leg;
+    if (leg === 'stopped' || leg === 'dead') return leg;
+    if (leg !== 'ok') return partialProgressOk(); // party still home on Sosaria: retry after prepare
   }
   const policy = autoplayPolicyIo(world, io, state);
   // Field-heal between shrine legs (Sanctu via the quick cast, as the
@@ -764,8 +816,9 @@ export async function ambrosiaLeg(
     // planner's re-derived ambrosia goal loops instead of aborting the run
     // on one entry's failed shrine attempt (measured: NOHURT diagnostic
     // seeds 2-5 stalled at (2,62) with Love banked). Zero cards held still
-    // reports the failure honestly.
-    if (world.party.location !== Location.Ambrosia && cardsHeld(world) !== 0) return 'ok';
+    // reports the failure honestly; repeated card-less bails exhaust the
+    // retry bound (partialProgressOk) instead of looping forever.
+    if (world.party.location !== Location.Ambrosia) return partialProgressOk();
     return fallback;
   };
   const bitOf = (x: number) => 1 << (x & 3);
@@ -1038,7 +1091,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     });
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };
-    if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') return { goals, outcome: 'failed' };
+    if (prepared !== 'ok' && nextAutoplayGoal(world) !== 'exodus') {
+      // Ambrosia with cards already banked: a failed prepare (e.g. the town
+      // sail unreachable on one wind phase, party aboard in NW waters —
+      // measured seed 13) must not abort the run before the leg is tried.
+      // ambrosiaLeg sails/walks itself and its card-less retry bound fails
+      // honestly after four fruitless entries.
+      if (!(goalPre === 'ambrosia' && cardsHeld(world) !== 0)) return { goals, outcome: 'failed' };
+    }
     // Resurrection reserve (spell first, gold second — see resurrectionReserve):
     // prepare already resurrects when affordable; farm only tops the purse
     // back up when a death is unfieldable/unaffordable or contingency applies.

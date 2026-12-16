@@ -56,7 +56,16 @@ function importShowcase(file: string): { world: World; io: FakeIO; hooks: TurnHo
   return { world, io, hooks };
 }
 
-const policyState = () => ({ word: '', dirKey: '', cardLetter: '', memberOverride: null, shrine: false, shrineBudget: 1800 });
+const policyState = () => ({
+  word: '',
+  dirKey: '',
+  cardLetter: '',
+  memberOverride: null,
+  shrine: false,
+  shrineBudget: 1800,
+  ambrosiaCardsSeen: 0,
+  ambrosiaNoProgress: 0,
+});
 const alive = (w: World) => [0, 1, 2, 3].filter((m) => w.memberAlive(m));
 
 describe('chained scenarios from showcase saves', () => {

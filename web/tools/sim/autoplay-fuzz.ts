@@ -337,7 +337,16 @@ async function legDig(seed: number): Promise<LegOutcome> {
   world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
   strong(world);
   const io = new FakeIO(world.resources);
-  const state = { word: '', dirKey: '', cardLetter: '', memberOverride: null as number | null, shrine: false, shrineBudget: 0 };
+  const state = {
+    word: '',
+    dirKey: '',
+    cardLetter: '',
+    memberOverride: null as number | null,
+    shrine: false,
+    shrineBudget: 0,
+    ambrosiaCardsSeen: 0,
+    ambrosiaNoProgress: 0,
+  };
   try {
     world.x = 0x21;
     world.y = 0x03;

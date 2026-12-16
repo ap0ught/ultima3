@@ -60,8 +60,9 @@ describe('threat-weighted danger (pre-contact avoidance)', () => {
     const orc1 = dangerCosts.get('11,20') ?? 0;
     expect(pirate1).toBeGreaterThan(orc1);
     expect(pirate1).toBe(13); // tuned weights: 4 + exp5 + shooter4 (avoidance A/B: heavier weights starved XP, completions fell)
-    expect(dangerCosts.get('22,20') ?? 0).toBeGreaterThan(0); // pirate ring-2 (half weight)
-    expect(dangerCosts.get('22,20') ?? 0).toBeLessThan(pirate1);
+    expect(dangerCosts.get('22,20')).toBe(pirate1); // east firing ray dist 2: full weight (see ray test below)
+    expect(dangerCosts.get('22,21') ?? 0).toBeGreaterThan(0); // off-ray ring-2 (half weight)
+    expect(dangerCosts.get('22,21') ?? 0).toBeLessThan(pirate1);
     expect(dangerCosts.get('12,20') ?? 0).toBeGreaterThan(0); // orc ring-2 (cheaper)
 
     const townWorld = town();
@@ -69,6 +70,26 @@ describe('threat-weighted danger (pre-contact avoidance)', () => {
     const townCosts = navBlockers(townWorld).dangerCosts;
     expect(townCosts.get('21,20')).toBe(4); // townsfolk flat cost unchanged off Sosaria
     expect(townCosts.get('22,20')).toBeUndefined(); // no ring-2 off Sosaria
+  });
+
+  it('pirate firing rays carry full weight to 3 squares; off-ray squares do not', () => {
+    // Shooters (Pirate/Dragon) fire up to 3 squares along the 8 headings
+    // outside combat (monsters.ts shoot); the Chebyshev rings reach only
+    // ring-2. Canonical tombstones: 18 Pirate/fireball deaths on map:420,
+    // every one out of combat — the party walking a coast inside the lane.
+    const world = surface();
+    creature(world, 0, MapValue.Pirate, 20, 20);
+    const { danger, dangerCosts } = navBlockers(world);
+    const w1 = dangerCosts.get('21,20') ?? 0;
+    expect(w1).toBe(13);
+    expect(dangerCosts.get('23,20')).toBe(w1); // east ray, dist 3: full weight (was ring-2/no cost)
+    expect(dangerCosts.get('23,23')).toBe(w1); // diagonal ray, dist 3
+    expect(dangerCosts.get('20,17')).toBe(w1); // north ray, dist 3
+    expect(danger.has('23,20')).toBe(true);
+    expect(dangerCosts.get('23,21') ?? 0).toBeLessThan(w1); // off-ray dist-3 square: no ray cost
+    creature(world, 1, MapValue.Orc, 40, 20);
+    const orcCosts = navBlockers(world).dangerCosts;
+    expect(orcCosts.get('43,20') ?? 0).toBe(0); // non-shooters have no ray
   });
 
   it('navPath detours around a pirate ring-1 when a clear route exists', () => {

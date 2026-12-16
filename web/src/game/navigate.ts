@@ -135,6 +135,30 @@ export function navBlockers(world: World): NavBlockers {
             raise(keyOf(norm(x + dx), norm(y + dy)), ring2);
           }
         }
+        // Firing rays: Pirate/Dragon shooters fire up to 3 squares along
+        // the 8 headings outside combat (monsters.ts shoot), out of melee
+        // reach from the water — band1-4 canonical deaths are all such
+        // volleys (18 Pirate/fireball, inCombatMonsterShape null). The
+        // rings above reach only Chebyshev 2; give the lanes full weight
+        // so coastal paths price the line of fire, not just adjacency.
+        if (m.type(slot) === MapValue.Pirate || m.type(slot) === MapValue.Dragon) {
+          for (const [rdx, rdy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1],
+          ] as const) {
+            for (let d = 1; d <= 3; d++) {
+              const k = keyOf(norm(x + rdx * d), norm(y + rdy * d));
+              danger.add(k);
+              raise(k, weight);
+            }
+          }
+        }
       }
     } else {
       fixed.add(keyOf(x, y));

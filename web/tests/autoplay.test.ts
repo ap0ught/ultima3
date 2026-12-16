@@ -440,7 +440,9 @@ describe('interaction legs', () => {
     const state = policyState();
     state.shrineBudget = 1800;
     expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
-    expect(world.member(3).intelligence).toBeGreaterThan(25); // donated at the INT shrine
+    // One shrine visit donates at most 9 points; a single visit per entry
+    // parked every caster at 34 (25+9). The entry budget (1800) allows two.
+    expect(world.member(3).intelligence).toBeGreaterThan(34); // donated at the INT shrine, twice
   }, 180000);
 
   it('ambrosiaLeg: a door-blocked shrine is skipped for a reachable one (re-plan from the strand)', async () => {

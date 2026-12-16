@@ -1172,6 +1172,11 @@ export async function ambrosiaLeg(
     }
     state.shrine = true;
     await enterShrine(world, policy);
+    // Keep funding the same shrine while it still has a target and the entry
+    // budget can pay: one visit donates at most 900gp (digit 9), so a single
+    // visit per entry left every caster at 34 (25+9) forever. The budget
+    // (1800/entry) is the real bound, and it resets on the next entry.
+    for (let again = 0; again < 2 && state.shrineBudget >= 100 && statNeeded(shrine.x); again++) await enterShrine(world, policy);
     state.shrine = false;
     if (world.resurrecting || aliveMembers(world).length === 0) return bailHome('dead');
     // Mend at the shrine before the sail home (casts pass no turns).

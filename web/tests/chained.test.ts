@@ -99,8 +99,10 @@ describe('chained scenarios from showcase saves', () => {
     const cardsOf = () =>
       [0, 1, 2, 3].reduce((bits, i) => bits | (alive(world).some((m) => (world.member(m).marks & (1 << i)) !== 0) ? 1 << i : 0), 0);
     let shrineSpend = 0;
+    let entries = 0;
     let hurtStreak = 0;
     for (let entry = 0; entry < 12 && cardsOf() !== 0x0f; entry++) {
+      entries++;
       const goldBeforeEntry = world.party.gold;
       const leg = await ambrosiaLeg(world, io, hooks, {}, state);
       shrineSpend += goldBeforeEntry - world.party.gold;
@@ -117,9 +119,10 @@ describe('chained scenarios from showcase saves', () => {
     expect(world.party.location).toBe(Location.Sosaria);
     expect(alive(world).length).toBe(4);
     expect(cardsOf()).toBe(0x0f);
-    // Shrine spends bounded by the cumulative 1800 budget (net of chest loot
-    // during the legs; town healing between entries is prepare's business).
-    expect(shrineSpend).toBeLessThanOrEqual(1800);
+    // Shrine spends bounded per entry: the 1800 budget resets at each
+    // whirlpool entry (ambrosiaLeg), so the cumulative bound is 1800 x entries
+    // (net of chest loot during the legs; town healing is prepare's business).
+    expect(shrineSpend).toBeLessThanOrEqual(1800 * Math.max(1, entries));
     expect(state.shrineBudget).toBeGreaterThanOrEqual(0);
     expect(world.party.food).toBeGreaterThan(0);
   }, 300000);

@@ -82,6 +82,10 @@ export interface AutoplayOptions extends JourneyOptions {
   onProgress?: (line: string) => void;
   /** Resurrection-reserve policy override (default: World.resurrectionReserveMode, 'off'). */
   resurrectionReserve?: ResurrectionReserveMode;
+  /** Exotics post-death retry escalation predicate (default 'topoff100' after the looping-seed A/B). */
+  exoticsRetryEscalation?: ExoticsRetryEscalation;
+  /** Backoff arming source: hurt outcomes arm too ('deathOrHurt', default) or deaths only. */
+  exoticsRetryArming?: 'deathOrHurt' | 'deathOnly';
 }
 
 type LegResult = 'ok' | 'stopped' | 'dead' | 'failed' | 'hurt';
@@ -538,6 +542,43 @@ export function resurrectionReserve(
     [0, 1, 2, 3].some((m) => inParty(m) && world.member(m).status === 'D') && fieldResurrectCaster(world, 29) === null;
   if (deadUnfieldable) return 500;
   return diedThisRun ? 500 : 0;
+}
+
+/** Escalated grind predicates for the second Exotics retry (A/B'd on looping seeds 5,7,8,13,15,19). */
+export type ExoticsRetryEscalation = 'all200' | 'some300' | 'topoff100';
+
+/** Backoff level from accumulated retry harm: 0 none, 1 first death/hurt, 2 second+ (capped). */
+export function retryBackoffLevel(deaths: number, hurts: number): number {
+  return Math.min(2, deaths + hurts);
+}
+
+/**
+ * Is the party ready to (re-)attempt the Exotics digs at this backoff level?
+ * Level 0 is the plain gate (some member >150 maxHP). Level 1 (after a death
+ * or hurt outcome on an Exotics attempt) requires a >=90% top-off first —
+ * the loop-top prepare only heals to the 70% healer line, which re-fed the
+ * same pirate pack table at the same RNG phase (canonical cohort: Pirate/
+ * fireball 21 deaths). Level 2 escalates the grind predicate per
+ * `escalation` (default all200) on top of the top-off. Note the in-code
+ * warning at the exotics gate: an all-300 INITIAL gate measured worse
+ * (8/10 dead) — post-death escalation is a different population (already
+ * past 150 and topped off), but the A/B decides.
+ */
+export function retryBackoffReady(world: World, level: number, escalation: ExoticsRetryEscalation = 'topoff100'): boolean {
+  const alive = aliveMembers(world);
+  if (!alive.length) return false;
+  if (!alive.some((m) => world.member(m).maxHitPoints > 150)) return false;
+  if (level <= 0) return true;
+  const hpOk = (pct: number) => alive.every((m) => world.member(m).hitPoints * 100 >= world.member(m).maxHitPoints * pct);
+  if (level === 1) return hpOk(90);
+  switch (escalation) {
+    case 'some300':
+      return alive.some((m) => world.member(m).maxHitPoints >= 300) && hpOk(90);
+    case 'topoff100':
+      return hpOk(100);
+    default:
+      return alive.every((m) => world.member(m).maxHitPoints >= 200) && hpOk(90);
+  }
 }
 
 /**
@@ -1147,6 +1188,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   const printGoal = (line: string) => io.print(`\n${wrapWords(line, 16).join('\n')}\n`);
   let hurtStreak = 0;
   let diedThisRun = false;
+  // Exotics post-death retry backoff (session only): deaths/hurts accumulated
+  // across Exotics attempts arm top-off (L1) then escalated grind (L2).
+  const exoticsRetry = { deaths: 0, hurts: 0 };
   // Reserve-violation accounting (diagnostic): spends that take plannerGold
   // below the current resurrection reserve target.
   world.party.onGoldDelta = (delta) => {
@@ -1226,6 +1270,45 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (goal === 'done') return { goals, outcome: 'won' };
     world.currentLegName = goal;
     goals.push(goal);
+    const deathsBeforeAttempt = world.deathLog.length;
+    const retryLevel =
+      goal === 'exotics' ? retryBackoffLevel(exoticsRetry.deaths, opts.exoticsRetryArming === 'deathOnly' ? 0 : exoticsRetry.hurts) : 0;
+    const escalation = opts.exoticsRetryEscalation ?? 'topoff100';
+    if (goal === 'exotics' && retryLevel > 0) {
+      const aliveNow = aliveMembers(world);
+      const minPct = aliveNow.length
+        ? Math.min(...aliveNow.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
+        : 0;
+      const gateMet = aliveNow.some((m) => world.member(m).maxHitPoints > 150);
+      if (opts.onProgress)
+        opts.onProgress(
+          `exotics retry backoff L${retryLevel}: deaths=${exoticsRetry.deaths} hurt=${exoticsRetry.hurts} requires ` +
+            `${
+              retryLevel === 1
+                ? 'top-off >=90%'
+                : escalation === 'topoff100'
+                  ? 'top-off 100% (no grind escalation)'
+                  : `top-off >=90% + escalated grind (${escalation})`
+            } (was minHP ${minPct}% gate=${gateMet})`,
+        );
+      // Bounded top-off: field Sanctu casts, waiting boundedly for mana regen;
+      // proceed anyway on exhaustion (logged), as the grind gates do.
+      let healWait = 0;
+      const topOffLevel = escalation === 'topoff100' ? 2 : 1;
+      for (let cast = 0; cast < 8; cast++) {
+        if (retryBackoffReady(world, topOffLevel, escalation)) break;
+        if (healPlan(world) !== null) {
+          await quickHeal(world, io);
+          healWait = 0;
+        } else if (aliveMembers(world).some((m) => spellBooks(world, m).cleric) && ++healWait <= 25) {
+          await endTurn(world, io, hooks);
+        } else break;
+        if (world.resurrecting) return { goals, outcome: 'dead' };
+        if (opts.paceMs) await io.pause(opts.paceMs);
+      }
+      if (!retryBackoffReady(world, topOffLevel, escalation) && opts.onProgress)
+        opts.onProgress(`exotics retry backoff L${retryLevel}: top-off bounds exhausted, proceeding anyway`);
+    }
     // Grind gates, per leg — what each grind is FOR (numbers measured in the
     // seeded batch; see grindUntilReady's trace for per-round progress).
     // Contrast (py-exodus reference run, seeds 0-4): level gates, not HP —
@@ -1258,7 +1341,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       goal === 'kings'
         ? null
         : goal === 'exotics'
-          ? (w) => aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
+          ? retryLevel >= 2 && escalation !== 'topoff100'
+            ? (w) => retryBackoffReady(w, 2, escalation)
+            : (w) => aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
           : goal === 'ambrosia'
             ? (w) => partyReady(w, 400)
             : (w) => partyReady(w, 600);
@@ -1351,6 +1436,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       }
       default:
         leg = 'ok';
+    }
+    if (goal === 'exotics') {
+      exoticsRetry.deaths += world.deathLog.length - deathsBeforeAttempt;
+      if (leg === 'hurt') exoticsRetry.hurts++;
+      if (retryLevel > 0 && opts.onProgress)
+        opts.onProgress(
+          `exotics retry backoff L${retryLevel} complete: deaths=${exoticsRetry.deaths} hurt=${exoticsRetry.hurts} leg=${leg} moves=${world.party.moves}`,
+        );
     }
     if (leg === 'hurt') {
       // Stopped hurt mid-leg (travel stop): loop re-prepares (heals) and retries

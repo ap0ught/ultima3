@@ -31,6 +31,8 @@ export interface SeedOptions {
   maxMoves: number;
   maxMs: number;
   log?: boolean;
+  retryEscalation?: string;
+  retryArming?: string;
 }
 
 /** Thrown when a run exceeds its moves bound inside a prompt combat never checks. */
@@ -279,6 +281,8 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   try {
     const r = await runAutoplay(world, io, seedHooks, {
       horses: opts.horses || undefined,
+      exoticsRetryEscalation: opts.retryEscalation as 'all200' | 'some300' | 'topoff100' | undefined,
+      exoticsRetryArming: opts.retryArming === 'death-only' ? 'deathOnly' : opts.retryArming === 'death-hurt' ? 'deathOrHurt' : undefined,
       resurrectionReserve: opts.reserve,
       shouldStop,
       onProgress: (line) => {

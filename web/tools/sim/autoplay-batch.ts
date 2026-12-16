@@ -92,6 +92,26 @@ if (RESERVE_MODE === 'invalid') {
   process.exit(2);
 }
 const RESERVE: ResurrectionReserveMode = RESERVE_MODE;
+/** Exotics retry escalation (--retry-escalation all200|some300|topoff100, default all200). */
+const RETRY_ESCALATION_ARG =
+  arg('retry-escalation') ?? (args.includes('--retry-escalation') ? args[args.indexOf('--retry-escalation') + 1] : undefined);
+if (
+  RETRY_ESCALATION_ARG !== undefined &&
+  RETRY_ESCALATION_ARG !== 'all200' &&
+  RETRY_ESCALATION_ARG !== 'some300' &&
+  RETRY_ESCALATION_ARG !== 'topoff100'
+) {
+  console.log(`error: unknown --retry-escalation '${RETRY_ESCALATION_ARG}' (known: all200, some300, topoff100)`);
+  process.exit(2);
+}
+if (RETRY_ESCALATION_ARG !== undefined) console.log(`retry-escalation: ${RETRY_ESCALATION_ARG}`);
+/** Backoff arming (--retry-arming death-hurt|death-only, default death-hurt). */
+const RETRY_ARMING_ARG = arg('retry-arming') ?? (args.includes('--retry-arming') ? args[args.indexOf('--retry-arming') + 1] : undefined);
+if (RETRY_ARMING_ARG !== undefined && RETRY_ARMING_ARG !== 'death-hurt' && RETRY_ARMING_ARG !== 'death-only') {
+  console.log(`error: unknown --retry-arming '${RETRY_ARMING_ARG}' (known: death-hurt, death-only)`);
+  process.exit(2);
+}
+if (RETRY_ARMING_ARG !== undefined) console.log(`retry-arming: ${RETRY_ARMING_ARG}`);
 if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 
 /** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
@@ -180,6 +200,8 @@ for (let i = 0; i < SEEDS; i++) {
     maxMoves: MAX_MOVES,
     maxMs: MAX_MS,
     log: LOG,
+    retryEscalation: RETRY_ESCALATION_ARG,
+    retryArming: RETRY_ARMING_ARG,
   });
   outcomes.push(o);
   writeTombstonesLive(false); // mid-run snapshot: watch deaths accumulate in tombstones.json

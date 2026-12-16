@@ -679,6 +679,30 @@ describe('prepareAtTown', () => {
     expect(world.current.id).toBe(MapId.LordBritishCastle);
     expect(world.member(0).maxHitPoints).toBeGreaterThan(100);
   });
+
+  it('tries the next town when the party is keyless and the nearest town cannot sell keys', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    // LCB Towne is nearest, but its guild keeper never mans the open counters
+    // (the shop is sealed off); Yew's guild counter works. Measured on the
+    // real maps: a prepare in LCB Towne left the party with 0 keys.
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB Towne
+    world.current.tiles[16 * world.current.size + 34] = MapValue.Town; // Yew
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    world.party.keys = 0;
+    world.party.gold = 2000;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(
+      await prepareAtTown(world, io, hooks(world, io), { preferGuildTown: true, keysTarget: 5, foodTarget: 0, torchesTarget: 0 }),
+    ).toBe('ok');
+    expect(world.current.id).toBe(404); // Yew
+    expect(world.party.keys).toBeGreaterThan(0);
+  });
 });
 
 describe('grindUntilReady', () => {

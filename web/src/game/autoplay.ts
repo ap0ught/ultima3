@@ -79,6 +79,14 @@ export interface AutoplayOptions extends JourneyOptions {
   /** Guild stock targets (town routine); the grind buys leaner while levelling. */
   keysTarget?: number;
   torchesTarget?: number;
+  /**
+   * Retry another town when a prepare leaves the party keyless (no keys in,
+   * none bought, purse able to pay): for legs whose route crosses locked
+   * doors - Ambrosia's shrine roads - where a keyless party cannot proceed.
+   * Off elsewhere: the extra town travel costs clean-cohort lives (measured
+   * 48 -> 58 deaths when every prepare retried).
+   */
+  preferGuildTown?: boolean;
   /** Progress trace sink (batch runner, diagnostics): grind rounds and fight starts. */
   onProgress?: (line: string) => void;
   /** Resurrection-reserve policy override (default: World.resurrectionReserveMode, 'off'). */
@@ -244,6 +252,28 @@ export function nextAutoplayGoal(world: World): AutoplayGoalId {
 
 const isStopped = (world: World, opts: AutoplayOptions) => !world.autoJourney || opts.shouldStop?.() === true;
 
+/** Towns in the order a prepare tries them: the one the party stands in first,
+ * then foot-nearest by path length (Manhattan-nearest when no path exists, or
+ * from inside a town where the surface cannot be pathed). */
+function orderedTowns(world: World): { name: string; len: number | null; dist: number }[] {
+  const places = journeyPlaces(world);
+  const here = world.inTownOrCastle ? places.find((p) => p.id === world.current.id) : undefined;
+  const from = here ?? { x: world.x, y: world.y };
+  const size = here ? world.surface.size : world.current.size;
+  const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+  // Inside a town the current map is the town's, so place squares read on the
+  // surface copy instead (they are Sosaria coordinates).
+  const tileAt = (x: number, y: number) => (here ? world.surface.tiles[y * world.surface.size + x] : world.getXYVal(x, y));
+  const towns: { name: string; len: number | null; dist: number }[] = [];
+  for (const p of places) {
+    if (tileAt(p.x, p.y) >> 1 !== Shape.Town) continue;
+    const path = here ? null : navPath(world, (x, y) => x === p.x && y === p.y);
+    towns.push({ name: p.name, len: path ? path.length : null, dist: d(from.x, p.x) + d(from.y, p.y) });
+  }
+  towns.sort((a, b) => (a.name === here?.name ? -1 : b.name === here?.name ? 1 : (a.len ?? 1e9) - (b.len ?? 1e9) || a.dist - b.dist));
+  return towns;
+}
+
 /** Prepare in the nearest town (or the one we stand in): the town routine, by journey if needed.
  * (Py-exodus stocks per-member — food targets rising 150→400 each,
  * TORCHES_DEEP_TRIP=30 — where ours pools: food 400 total, deep torches 12,
@@ -264,9 +294,51 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
     }
     return 'ok';
   };
-  if (world.inTownOrCastle) {
+  // One town routine, judged for the key source: 'keyless' means the party
+  // had no keys at all, bought none, and the purse could have paid. Zero keys
+  // is the hard blocker (a locked door cannot be passed); with any key the
+  // party can still open a door. Measured on the ladder: LCB Towne's guild is
+  // sealed off (its keeper never mans the open counters), so a prepare there
+  // left the party entering Ambrosia with 0 keys and no way through the
+  // locked door on the shrine road.
+  const tour = async (): Promise<'ok' | 'stopped' | 'keyless'> => {
+    const keysBefore = world.party.keys;
+    const goldBefore = world.plannerGold();
     const r = await townRoutine(world, io, hooks, opts);
     if (r.stopped) return 'stopped';
+    if (keysBefore === 0 && world.party.keys === 0 && (opts.keysTarget ?? 5) > 0 && goldBefore >= 50) return 'keyless';
+    return 'ok';
+  };
+  // Bounded town retry when a prepare could not buy keys: two towns actually
+  // toured (an unreachable one does not use up the budget), excluding the one
+  // just tried, over at most four journey attempts.
+  const retryTowns = async (exclude: string | null): Promise<LegResult> => {
+    let toured = 0;
+    let attempts = 0;
+    for (const t of orderedTowns(world)) {
+      if (t.name === exclude) continue;
+      if (toured >= 2 || attempts >= 4) break;
+      attempts++;
+      if (isStopped(world, opts)) return 'stopped';
+      const out = await journeyToPlace(world, io, t.name, hooks, opts);
+      const leg = legOf(out.result);
+      if (leg === 'stopped' || leg === 'dead') return leg;
+      if (leg !== 'ok' || out.entered !== 'town') continue;
+      toured++;
+      const r = await tour();
+      if (r === 'stopped') return 'stopped';
+      if (r !== 'keyless') return 'ok';
+    }
+    return 'ok';
+  };
+  if (world.inTownOrCastle) {
+    const r = await tour();
+    if (r === 'stopped') return 'stopped';
+    if (r === 'keyless' && opts.preferGuildTown) {
+      const here = journeyPlaces(world).find((p) => p.id === world.current.id)?.name ?? null;
+      const retried = await retryTowns(here);
+      if (retried === 'stopped' || retried === 'dead') return retried;
+    }
     return maybeLordBritish();
   }
   // Towns before castles: a castle's counters are few (Lord British's has no
@@ -300,8 +372,12 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   const leg = legOf(out.result);
   if (leg !== 'ok') return leg;
   if (out.entered === 'town' || out.entered === 'castle') {
-    const r = await townRoutine(world, io, hooks, opts);
-    if (r.stopped) return 'stopped';
+    const r = await tour();
+    if (r === 'stopped') return 'stopped';
+    if (r === 'keyless' && out.entered === 'town' && opts.preferGuildTown) {
+      const retried = await retryTowns(targetName);
+      if (retried === 'stopped' || retried === 'dead') return retried;
+    }
     return maybeLordBritish();
   }
   return 'failed';
@@ -1410,6 +1486,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           ...opts,
           foodTarget: opts.foodTarget ?? 400,
           torchesTarget: opts.torchesTarget ?? (goalPre === 'marks' || goalPre === 'ambrosia' ? 12 : undefined),
+          // Ambrosia's shrine roads cross locked doors and there is no town
+          // there: a keyless entry cannot proceed, so walk to a guild town.
+          preferGuildTown: goalPre === 'ambrosia',
         });
     if (prepared === 'stopped') return { goals, outcome: 'stopped' };
     if (prepared === 'dead') return { goals, outcome: 'dead' };

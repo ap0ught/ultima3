@@ -638,7 +638,7 @@ describe('townRoutine', () => {
 });
 
 describe('journey bumps, wind and doors', () => {
-  it('fights a monster bumped on the path and walks on', async () => {
+  it('detours around a homing monster in open field instead of bump-fighting it (avoidance)', async () => {
     const world = surface();
     world.x = 10;
     world.y = 10;
@@ -657,7 +657,8 @@ describe('journey bumps, wind and doors', () => {
     const io = new FakeIO(world.resources);
     expect(await journeyTo(world, io, { x: 14, y: 10 }, hooks(world, io))).toBe('arrived');
     expect([world.x, world.y]).toEqual([14, 10]);
-    expect(io.output).toContain('VICTORY');
+    expect(io.output).not.toContain('VICTORY'); // avoided contact entirely (bump fights remain covered by the harvest tests)
+    expect(mon.type(0)).toBe(MapValue.Orc); // the orc lives: detoured around, not fought
   });
 
   it('gives up at a keyless door instead of bumping it forever', async () => {
@@ -1004,6 +1005,57 @@ describe('picker selection and takeover', () => {
     expect(tookOver).toBe(true); // and a keypress then does take over
     expect(world.autoJourneyRunning).toBe(false); // unmarked when the run ends
   });
+});
+
+describe('pre-contact hold tactic', () => {
+  function corridorScene(hp: number) {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    const size = world.current.size;
+    // Sealed pocket (west/north/south walls): the only way east is the x=20
+    // gap row, where the dragon sits — no detour exists, so the path's next
+    // step must enter the dragon's ring-1 (cost 52) or the party holds.
+    for (let y = 0; y < size; y++) world.current.tiles[y * size + 4] = MapValue.Mountains;
+    for (let x = 4; x <= 36; x++) {
+      world.current.tiles[18 * size + x] = MapValue.Mountains;
+      world.current.tiles[22 * size + x] = MapValue.Mountains;
+    }
+    for (let y = 0; y < size; y++) if (y < 19 || y > 21) world.current.tiles[y * size + 20] = MapValue.Mountains;
+    world.monsters.bytes.fill(0);
+    const m = world.monsters;
+    m.setType(0, MapValue.Dragon); // land shooter, ring cost 28 >= HOLD_DANGER_COST: holds fire below the 70% line
+    m.setTileUnder(0, MapValue.Grass);
+    m.setPosition(0, 20, 20);
+    m.setHp(0, 0xc0);
+    world.x = 12;
+    world.y = 20;
+    world.autoJourney = true;
+    world.autoCombat = true;
+    for (let i = 0; i < 4; i++) {
+      const p = world.member(i);
+      p.bytes[28] = 1;
+      p.bytes[29] = 0x90; // 400 maxHP
+      p.hitPoints = hp;
+      p.bytes[48] = 15;
+      p.bytes[40] = 7;
+      p.status = 'G';
+    }
+    return { world, io: new FakeIO(world.resources) };
+  }
+
+  it('below the 70% line the party holds instead of stepping into the dragon ring, then proceeds', async () => {
+    const { world, io } = corridorScene(279); // 69.75% of 400: just under the hold line, survivable dragon contact
+    expect(await journeyTo(world, io, { x: 28, y: 20 }, hooks(world, io), {})).toBe('arrived');
+    expect(world.journeyStats.passes).toBeGreaterThanOrEqual(1); // holds (path existed via the gaps, so pass-branch stays 0)
+    expect(world.stallLog).toHaveLength(0);
+  }, 180000);
+
+  it('at full HP the same corridor is walked without holding', async () => {
+    const { world, io } = corridorScene(400);
+    expect(await journeyTo(world, io, { x: 28, y: 20 }, hooks(world, io), {})).toBe('arrived');
+    expect(world.journeyStats.passes).toBe(0);
+    expect(world.stallLog).toHaveLength(0);
+  }, 180000);
 });
 
 describe('horse diagnostic purchase + board/dismount (A/B harness)', () => {

@@ -42,7 +42,7 @@ import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
-import { navFirstStep, navPath, navStepAside, terrainOpen } from './navigate.ts';
+import { navFirstStep, navPath, navStepAside, terrainOpen, navBlockers } from './navigate.ts';
 import { autoSellPlan, autoUpgradePlan, shop, postExoticsEquipSwaps } from './shops.ts';
 import { levelUpDue } from './player.ts';
 import { getChest, chestHere } from './actions.ts';
@@ -51,6 +51,9 @@ import { Location, FOOD_MAX } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
 
 export type JourneyResult = 'arrived' | 'unreachable' | 'stopped' | 'dead' | 'hurt';
+
+/** Next-step danger cost at/above which a weakened party holds instead of stepping in (tuned weights: dragon ring = 28; pirate = 13 stays below — holding in pirate fireball range measured worse, canonical pirate 18 -> 29). */
+export const HOLD_DANGER_COST = 20;
 
 export interface JourneyOptions {
   maxSteps?: number;
@@ -282,6 +285,7 @@ async function journeyToGoalInner(
   let passes = 0;
   let noProgress = 0;
   let asideRun = 0;
+  let holds = 0; // consecutive pre-contact holds (bounded; reset on a successful step)
   for (let step = 0; step < maxSteps; step++) {
     if (world.done || stopped(world, opts)) return 'stopped';
     if (world.resurrecting || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return 'dead';
@@ -356,6 +360,31 @@ async function journeyToGoalInner(
       continue;
     }
     passes = 0;
+    // Pre-contact hold: the only route's next step enters high-threat danger
+    // (threat-weighted nav costs, navigate.ts) while the party is below the
+    // 70% fight line — wait a few turns for the pack to move off the
+    // corridor instead of stepping in weakened. Bounded (3 holds, reset on
+    // a successful step); the pass/aside/noProgress bounds still terminate
+    // the journey honestly, and holds count in journeyStats.passes.
+    if (!viaAside && !aboardShip && holds < 3) {
+      const delta0 = moveDelta(dirName);
+      const tx = world.constrain(world.x + delta0.dx);
+      const ty = world.constrain(world.y + delta0.dy);
+      const nextCost = navBlockers(world).dangerCosts.get(keyOf(tx, ty)) ?? 0;
+      const belowFightLine = [0, 1, 2, 3].some(
+        (m) => world.memberAlive(m) && world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7,
+      );
+      if (nextCost >= HOLD_DANGER_COST && belowFightLine) {
+        holds++;
+        world.journeyStats.passes++;
+        await endTurn(world, io, hooks);
+        io.redrawMap();
+        if (opts.paceMs) await io.pause(opts.paceMs);
+        if (world.resurrecting) return 'dead';
+        if (world.current.id !== startMapId) return 'stopped';
+        continue;
+      }
+    }
     if (viaAside) {
       world.journeyStats.asides++;
       if (++asideRun > (aboardShip ? 60 : 12)) {
@@ -406,6 +435,7 @@ async function journeyToGoalInner(
         return 'unreachable';
       }
     } else noProgress = 0;
+    if (world.x !== before.x || world.y !== before.y) holds = 0;
     if (world.resurrecting) return 'dead';
     if (world.done || world.party.location === Location.Dungeon) return world.done ? 'stopped' : 'unreachable';
     await endTurn(world, io, hooks);

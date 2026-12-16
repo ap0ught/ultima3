@@ -73,7 +73,10 @@ describe('seeded lockdown: seed 7 clean run', () => {
     const pirateDeaths = outcome.tombstones.filter((t) => t.killer === 'Pirate' && t.cause === 'fireball').length;
     expect(attempts).toBeLessThanOrEqual(3);
     expect(pirateDeaths).toBeLessThan(1); // pre-fix N=1 on this seed
-    expect(outcome.trace.some((l) => l.includes('backoff'))).toBe(true);
+    // Backoff traces when armed (death/hurt on an earlier attempt); with
+    // pre-contact avoidance seed 7 may now avoid contact entirely — then
+    // no arm is needed and the trace assertion is satisfied by zero deaths.
+    expect(outcome.trace.some((l) => l.includes('backoff')) || outcome.tombstones.length === 0).toBe(true);
     expect(outcome.end).not.toBe('crash');
   }, 300000);
 });

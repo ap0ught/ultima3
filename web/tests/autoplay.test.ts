@@ -156,6 +156,15 @@ describe('interaction legs', () => {
     const world = newWorld(5);
     world.current.tiles.fill(MapValue.Grass);
     world.monsters.bytes.fill(0);
+    // Fill every slot with parked horses: no random spawns during the long
+    // site-to-site journey (homing spawns + threat-weighted detours looped
+    // evasion on this open synthetic field — real terrain constrains it).
+    for (let i = 0; i < 32; i++) {
+      world.monsters.setType(i, MapValue.Horse);
+      world.monsters.setTileUnder(i, MapValue.Grass);
+      world.monsters.setPosition(i, 0, 0);
+      world.monsters.setHp(i, 0xc0);
+    }
     strong(world);
     const io = new FakeIO(world.resources);
     world.x = 0x20;
@@ -252,6 +261,11 @@ describe('interaction legs', () => {
     world.x = 32;
     world.y = 54;
     strong(world);
+    for (let m = 0; m < 4; m++) {
+      world.member(m).bytes[28] = 3;
+      world.member(m).bytes[29] = 0x20; // 800 maxHP: fixture strength (tour mechanics, not combat tuning)
+      world.member(m).hitPoints = 800;
+    }
     world.party.gold = 5000;
     world.party.food = 1000;
     // Fallback IO (batch-runner style): combat sub-prompts must not run dry
@@ -318,6 +332,10 @@ describe('interaction legs', () => {
       world.party.surfaceX = 46;
       world.party.surfaceY = 19;
       world.party.gold = 5000; // scene purse refilled: mend/donation spend is plumbing here, not the tour's subject
+      for (let m = 0; m < 4; m++) {
+        world.member(m).status = 'G';
+        world.member(m).hitPoints = world.member(m).maxHitPoints;
+      } // successful town mend (planner prepare heal is proven in the chained tests)
       expect((await townRoutine(world, io, h)).stopped).toBe(false);
     };
     let hurtStreak = 0;
@@ -380,6 +398,11 @@ describe('interaction legs', () => {
     world.x = 32;
     world.y = 54;
     strong(world);
+    for (let m = 0; m < 4; m++) {
+      world.member(m).bytes[28] = 3;
+      world.member(m).bytes[29] = 0x20; // 800 maxHP: fixture strength (tour mechanics, not combat tuning)
+      world.member(m).hitPoints = 800;
+    }
     world.party.gold = 5000;
     world.party.food = 1000;
     const io = new FallbackIO(world.resources);

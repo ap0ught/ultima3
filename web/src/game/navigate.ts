@@ -72,6 +72,24 @@ export interface NavBlockers {
   movable: Set<string>;
   /** Squares a movable creature could step onto next turn (its own square and neighbours). */
   danger: Set<string>;
+  /**
+   * Per-square step cost over the danger area. Off Sosaria: flat DANGER_COST
+   * on the ring-1 squares (townsfolk behaviour unchanged). On Sosaria (every
+   * roaming creature homes on the party): threat-weighted by monster shape
+   * (experience table + shooter bonus), ring-1 full weight plus a
+   * half-weight Chebyshev ring-2 (tuned weights — full weights measured
+   * evasion loops in the synthetic open-field dig scene).
+   */
+  dangerCosts: Map<string, number>;
+}
+
+/** Threat weight of one movable creature's danger ring on Sosaria. */
+function dangerWeight(world: World, slot: number): number {
+  const type = world.monsters.type(slot);
+  const exp = world.resources.misc.experience[(type >> 2) & 0x0f] ?? 0;
+  let w = DANGER_COST + exp;
+  if (type === MapValue.Pirate || type === MapValue.Dragon) w += 4; // fireball shooters threaten from range
+  return w;
 }
 
 /** Classify every creature on the current map. Squares are `"x,y"` keys, wrap-normalized on Sosaria. */
@@ -82,6 +100,10 @@ export function navBlockers(world: World): NavBlockers {
   const fixed = new Set<string>();
   const movable = new Set<string>();
   const danger = new Set<string>();
+  const dangerCosts = new Map<string, number>();
+  const raise = (k: string, cost: number): void => {
+    if (cost > (dangerCosts.get(k) ?? 0)) dangerCosts.set(k, cost);
+  };
   const m = world.monsters;
   for (let slot = 0; slot < 32; slot++) {
     if (m.type(slot) < MapValue.Serpent) continue;
@@ -89,19 +111,36 @@ export function navBlockers(world: World): NavBlockers {
     const y = norm(m.y(slot));
     if (isMovableNpc(world, slot)) {
       movable.add(keyOf(x, y));
+      const weight = wraps ? dangerWeight(world, slot) : DANGER_COST;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const nx = norm(x + dx);
           const ny = norm(y + dy);
           if (!wraps && (nx < 0 || ny < 0 || nx >= size || ny >= size)) continue;
-          danger.add(keyOf(nx, ny));
+          const k = keyOf(nx, ny);
+          danger.add(k);
+          raise(k, weight);
+        }
+      }
+      if (wraps) {
+        // Half-weight ring-2 (pre-contact: a 1-square ring mostly delays
+        // contact by one turn against hunters). Tuned weights only — the
+        // first full-weight ring-2 measured evasion loops in the synthetic
+        // open-field dig scene (979 steps on a 55-step leg); real terrain
+        // constrains evasion enough in the canonical batch (0 stalled).
+        const ring2 = Math.ceil(weight / 2);
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
+            raise(keyOf(norm(x + dx), norm(y + dy)), ring2);
+          }
         }
       }
     } else {
       fixed.add(keyOf(x, y));
     }
   }
-  return { fixed, movable, danger };
+  return { fixed, movable, danger, dangerCosts };
 }
 
 /**
@@ -169,7 +208,11 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
   const blockers = navBlockers(world);
   const fixedN = numSet(blockers.fixed);
   const movableN = numSet(blockers.movable);
-  const dangerN = numSet(blockers.danger);
+  const dangerCostN = new Map<number, number>();
+  for (const [k, cost] of blockers.dangerCosts) {
+    const comma = k.indexOf(',');
+    dangerCostN.set(Number(k.slice(comma + 1)) * size + Number(k.slice(0, comma)), cost);
+  }
   const startKey = start.y * size + start.x;
   const dist = new Float64Array(size * size).fill(Infinity);
   dist[startKey] = 0;
@@ -236,7 +279,7 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
       if (fixedN.has(nk) && !isGoal) continue;
       if (movableN.has(nk) && !isGoal) continue;
       let step = 1;
-      if (dangerN.has(nk)) step += DANGER_COST;
+      step += dangerCostN.get(nk) ?? 0;
       if (tabuN?.has(nk)) step += TABU_COST;
       if ((fixedN.has(nk) || movableN.has(nk)) && isGoal) step += OCCUPIED_GOAL_COST;
       const next = cost + step;

@@ -36,6 +36,55 @@ function npc(world: World, slot: number, x: number, y: number, behaviour: number
 
 const at = (x: number, y: number) => (px: number, py: number) => px === x && py === y;
 
+describe('threat-weighted danger (pre-contact avoidance)', () => {
+  function surface(seed = 5): World {
+    const world = newWorld(seed);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    return world;
+  }
+  function creature(world: World, slot: number, type: number, x: number, y: number): void {
+    const m = world.monsters;
+    m.setType(slot, type);
+    m.setTileUnder(slot, MapValue.Grass);
+    m.setPosition(slot, x, y);
+    m.setHp(slot, 0xc0);
+  }
+
+  it('pirate ring costs materially more than orc ring; ring-2 exists only on Sosaria', () => {
+    const world = surface();
+    creature(world, 0, MapValue.Pirate, 20, 20);
+    creature(world, 1, MapValue.Orc, 10, 20);
+    const { dangerCosts } = navBlockers(world);
+    const pirate1 = dangerCosts.get('21,20') ?? 0;
+    const orc1 = dangerCosts.get('11,20') ?? 0;
+    expect(pirate1).toBeGreaterThan(orc1);
+    expect(pirate1).toBe(13); // tuned weights: 4 + exp5 + shooter4 (avoidance A/B: heavier weights starved XP, completions fell)
+    expect(dangerCosts.get('22,20') ?? 0).toBeGreaterThan(0); // pirate ring-2 (half weight)
+    expect(dangerCosts.get('22,20') ?? 0).toBeLessThan(pirate1);
+    expect(dangerCosts.get('12,20') ?? 0).toBeGreaterThan(0); // orc ring-2 (cheaper)
+
+    const townWorld = town();
+    creature(townWorld, 0, MapValue.Pirate, 20, 20);
+    const townCosts = navBlockers(townWorld).dangerCosts;
+    expect(townCosts.get('21,20')).toBe(4); // townsfolk flat cost unchanged off Sosaria
+    expect(townCosts.get('22,20')).toBeUndefined(); // no ring-2 off Sosaria
+  });
+
+  it('navPath detours around a pirate ring-1 when a clear route exists', () => {
+    const world = surface();
+    rect(world, 5, 35, 14, 26);
+    creature(world, 0, MapValue.Pirate, 20, 20);
+    world.x = 10;
+    world.y = 20;
+    const { dangerCosts } = navBlockers(world);
+    const path = navPath(world, at(30, 20));
+    expect(path).not.toBeNull();
+    const maxCost = Math.max(...path!.map((p) => dangerCosts.get(`${p.x},${p.y}`) ?? 0));
+    expect(maxCost).toBe(0); // detours clear of the ring-1 entirely
+  });
+});
+
 describe('marked terrain', () => {
   it('routes through lava only when every living member bears the Mark of Fire', () => {
     const world = town();

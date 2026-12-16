@@ -443,6 +443,32 @@ describe('interaction legs', () => {
     expect(world.member(3).intelligence).toBeGreaterThan(25); // donated at the INT shrine
   }, 180000);
 
+  it('ambrosiaLeg: a door-blocked shrine is skipped for a reachable one (re-plan from the strand)', async () => {
+    const { world, io, h } = ambrosiaScene([]);
+    // Nearest unheld shrine (45,52, bit 1) sits behind a locked door with no
+    // key; the far shrine (4,36, bit 0) is reachable. The tour must not retry
+    // the blocked one - it must bank the reachable card.
+    for (let m = 0; m < 4; m++) world.member(m).bytes[14] = (world.member(m).bytes[14] & ~0x03) | 0x0c;
+    world.party.keys = 0;
+    const size = world.current.size;
+    const ring = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let x = x0; x <= x1; x++) {
+        world.current.tiles[y0 * size + x] = MapValue.Mountains;
+        world.current.tiles[y1 * size + x] = MapValue.Mountains;
+      }
+      for (let y = y0; y <= y1; y++) {
+        world.current.tiles[y * size + x0] = MapValue.Mountains;
+        world.current.tiles[y * size + x1] = MapValue.Mountains;
+      }
+    };
+    ring(1, 7, 33, 39); // the (4,36) shrine island, sealed...
+    world.current.tiles[33 * size + 4] = MapValue.LetterI; // ...but for a locked door
+    const state = policyState();
+    state.shrineBudget = 1800;
+    expect(await ambrosiaLeg(world, io, h, {}, state)).toBe('ok');
+    expect([0, 1, 2, 3].some((m) => (world.member(m).marks & 2) !== 0)).toBe(true); // reached (45,52)
+  }, 180000);
+
   it('ambrosiaLeg: a banked card makes a later failed entry return ok (party home), zero-progress returns failed', async () => {
     const { world, io, h, savedTiles, ring } = ambrosiaScene([]);
     const state = policyState();

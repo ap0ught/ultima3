@@ -1076,18 +1076,28 @@ export async function ambrosiaLeg(
   let leg: LegResult = 'ok';
   if (shrines.length) {
     // Nearest remaining shrine by foot distance (snapshot navPath length;
-    // sealed shrines sort last, in scan order).
-    let bestIdx = 0;
-    let bestLen = Number.POSITIVE_INFINITY;
-    shrines.forEach((s, i) => {
-      const p = navPath(world, (x, y) => x === s.x && y === s.y);
-      const len = p ? p.length : 1e9;
-      if (len < bestLen) {
-        bestLen = len;
-        bestIdx = i;
+    // sealed shrines sort last, in scan order), skipping ones already tried
+    // this entry: a target that cannot be reached in practice (the strand:
+    // the only route crosses a locked door the party has no key for) must not
+    // be retried while another shrine waits.
+    const triedShrines = new Set<string>();
+    const pickShrine = (): { x: number; y: number } | null => {
+      let best: { x: number; y: number } | null = null;
+      let bestLen = Number.POSITIVE_INFINITY;
+      for (const s of shrines) {
+        if (triedShrines.has(`${s.x},${s.y}`)) continue;
+        const p = navPath(world, (x, y) => x === s.x && y === s.y);
+        const len = p ? p.length : 1e9;
+        if (len < bestLen) {
+          bestLen = len;
+          best = s;
+        }
       }
-    });
-    const shrine = shrines[bestIdx];
+      if (best) triedShrines.add(`${best.x},${best.y}`);
+      return best;
+    };
+    let shrine = pickShrine();
+    let switchMode = false;
     // Foot first (adaptive: blockers move, a snapshot-null route often opens
     // mid-journey), then the destination's own lake by ship, then foot once
     // more with whatever the ship attempt stirred loose. A hurt stop heals
@@ -1113,8 +1123,12 @@ export async function ambrosiaLeg(
       // bleeding pirate combats instead of one controlled capture); a
       // terrain-reachable shrine walks first (snapshot routes open as
       // blockers move).
+      if (!shrine) {
+        leg = 'failed';
+        break;
+      }
       const reach = terrainReachable(world, shrine);
-      const modes = reach ? ['foot', 'ship', 'foot'] : ['ship', 'foot', 'ship'];
+      const modes = switchMode ? ['ship', 'foot', 'ship'] : reach ? ['foot', 'ship', 'foot'] : ['ship', 'foot', 'ship'];
       let r: JourneyResult = 'unreachable';
       for (const mode of modes) {
         r =
@@ -1130,9 +1144,18 @@ export async function ambrosiaLeg(
         if (healed !== 'ok') return bailHome(healed);
         continue;
       }
+      if (r === 'unreachable') {
+        // Re-plan from a reachable stand: switch travel mode (the failed mode
+        // may be the wrong lake) and take the next shrine; bail only when no
+        // target is left.
+        switchMode = true;
+        shrine = pickShrine();
+        if (shrine) continue;
+      }
       return bailHome(leg);
     }
     if (leg !== 'ok') return bailHome(leg);
+    if (!shrine) return bailHome('failed');
     const bit = bitOf(shrine.x);
     // SEARCH speaker re-picked per shrine (a fixed cardholder who falls
     // mid-entry would speak for nobody): first living member who gains it.

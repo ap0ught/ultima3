@@ -85,7 +85,7 @@ import {
   type AdjustRow,
   type SpellFlash,
 } from '../game/io.ts';
-import { cardWrap, gearName } from '../game/cards.ts';
+import { cardWrap, gearName, tombstoneInventoryLine } from '../game/cards.ts';
 import {
   controllerKeyFor,
   COMMAND_MENUS,
@@ -1285,6 +1285,10 @@ export class Screen implements GameIO {
                       `Taken ${t.damageTaken.toLocaleString('en-US')} · Healed ${t.damageHealed.toLocaleString('en-US')} · Dealt ${t.damageDealt.toLocaleString('en-US')} dmg`,
                     ]
                   : []),
+                ...(() => {
+                  const invLine = tombstoneInventoryLine(w, t.inventory);
+                  return invLine ? [invLine] : [];
+                })(),
                 ...(t.cheatsActive.length ? [`cheats: ${t.cheatsActive.join(', ')}`] : []),
               ])
             : ['No tombstones yet.'];

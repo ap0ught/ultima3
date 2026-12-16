@@ -166,6 +166,122 @@ export interface Tombstone {
   damageHealed: number;
   damageDealt: number;
   kills: number;
+  /** Inventory snapshot at death (optional: legacy saves have none). */
+  inventory?: TombstoneInventory;
+}
+
+/**
+ * What the party carried when a member died (owner diagnostics: "stalled
+ * lighting a torch but had no torches", "died of hunger but had food",
+ * "better weapon in bag unequipped"). Bag and supplies are party-pooled
+ * in this port, so every tombstone from one wipe shares those; the
+ * equipped weapon/armour and mana are the dead member's own — that
+ * difference is the point. betterInBag flags are computed at capture
+ * with the shops' upgrade comparison (canUse + weaponValue), duplicated
+ * small here with values mirrored from shops.ts/cards.ts SHOOTS.
+ */
+export interface TombstoneInventory {
+  equippedWeapon: number;
+  equippedArmour: number;
+  /** Pooled bag counts by weapon index 0..15 at death. */
+  bagWeapons: number[];
+  /** Pooled bag counts by armour index 0..7 at death. */
+  bagArmour: number[];
+  supplies: { gold: number; foodHundredths: number; keys: number; gems: number; powders: number; torches: number };
+  /** The dead member's mana at death. */
+  mana: number;
+  /** A strictly better usable weapon sat in the bag (shops isUpgrade logic). */
+  betterWeaponInBag: boolean;
+  betterArmourInBag: boolean;
+}
+
+/** Snapshot the party inventory for a death/stall record (deep-copied counts). */
+export function captureInventory(world: World, slot: number): TombstoneInventory {
+  const p = world.member(slot);
+  const equippedWeapon = p.bytes[PlayerOffset.WeaponReadied];
+  const equippedArmour = p.bytes[PlayerOffset.ArmourWorn];
+  const bagWeapons = Array.from({ length: 16 }, (_, i) => world.party.gear(true, i));
+  const bagArmour = Array.from({ length: 8 }, (_, i) => world.party.gear(false, i));
+  // Mirrors shops.ts weaponValue (index*2 + shoots bonus; SHOOTS in cards.ts).
+  const weaponValue = (index: number): number => index * 2 + ([3, 5, 9, 13].includes(index) ? 1 : 0);
+  const betterWeaponInBag = bagWeapons.some((n, i) => n > 0 && world.canUse(p, true, i) && weaponValue(i) > weaponValue(equippedWeapon));
+  const betterArmourInBag = bagArmour.some((n, i) => n > 0 && world.canUse(p, false, i) && i > equippedArmour);
+  return {
+    equippedWeapon,
+    equippedArmour,
+    bagWeapons,
+    bagArmour,
+    supplies: {
+      gold: world.party.gold,
+      foodHundredths: world.party.foodHundredths,
+      keys: world.party.keys,
+      gems: world.party.gems,
+      powders: world.party.powders,
+      torches: world.party.torches,
+    },
+    mana: p.mana,
+    betterWeaponInBag,
+    betterArmourInBag,
+  };
+}
+
+/** Compact one-line inventory state for batch seed lines (stalls, failures, deaths). */
+export function inventorySummary(world: World): string {
+  const eq = [0, 1, 2, 3]
+    .filter((m) => world.party.memberSlot(m) >= 0)
+    .map((m) => {
+      const p = world.member(m);
+      return `${p.classLetter}${p.bytes[PlayerOffset.WeaponReadied]}/${p.bytes[PlayerOffset.ArmourWorn]}`;
+    })
+    .join(' ');
+  return (
+    `gold${world.party.gold} food${world.party.food} keys${world.party.keys} gems${world.party.gems} ` +
+    `powders${world.party.powders} torches${world.party.torches} eq[${eq}]`
+  );
+}
+
+export interface InventoryDiagnostics {
+  /** Deaths (with inventory) whose pooled torches were 0. */
+  zeroTorches: number;
+  /** Of those, deaths underground. */
+  zeroTorchesInDungeon: number;
+  /** Starvation-cause deaths with foodHundredths > 0 (logging-bug flag; expect 0). */
+  starvationWithFood: number;
+  /** Deaths carrying a strictly-better usable weapon in the bag. */
+  betterWeaponUnequipped: number;
+  /** Deaths carrying a strictly-better usable armour in the bag. */
+  betterArmourUnequipped: number;
+  /** Deaths with dagger readied and no spare dagger in the bag (throw dry). */
+  daggerDry: number;
+  /** Tombstones carrying an inventory snapshot. */
+  withInventory: number;
+}
+
+/** Owner-diagnostic counts over tombstone inventories (computed at death; see TombstoneInventory). */
+export function aggregateInventoryDiagnostics(tombstones: Tombstone[]): InventoryDiagnostics {
+  const out: InventoryDiagnostics = {
+    zeroTorches: 0,
+    zeroTorchesInDungeon: 0,
+    starvationWithFood: 0,
+    betterWeaponUnequipped: 0,
+    betterArmourUnequipped: 0,
+    daggerDry: 0,
+    withInventory: 0,
+  };
+  for (const t of tombstones) {
+    const inv = t.inventory;
+    if (!inv) continue;
+    out.withInventory++;
+    if (inv.supplies.torches === 0) {
+      out.zeroTorches++;
+      if (t.areaKey.startsWith('dungeon:')) out.zeroTorchesInDungeon++;
+    }
+    if (/starv/i.test(t.cause) && inv.supplies.foodHundredths > 0) out.starvationWithFood++;
+    if (inv.betterWeaponInBag) out.betterWeaponUnequipped++;
+    if (inv.betterArmourInBag) out.betterArmourUnequipped++;
+    if (inv.equippedWeapon === 1 && inv.bagWeapons[1] === 0) out.daggerDry++;
+  }
+  return out;
 }
 
 /**
@@ -1089,6 +1205,7 @@ export class World {
         damageHealed: this.memberStats[slot]?.damageHealed ?? 0,
         damageDealt: this.memberStats[slot]?.damageDealt ?? 0,
         kills: this.memberStats[slot]?.kills ?? 0,
+        inventory: captureInventory(this, slot),
       });
     }
     if (!this.saveAtDeath) return;

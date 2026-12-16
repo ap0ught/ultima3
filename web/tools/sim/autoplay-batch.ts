@@ -25,7 +25,7 @@
 
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World, Tombstone } from '../../src/game/world.ts';
-import { aggregateTombstones, aggregateAreaDanger } from '../../src/game/world.ts';
+import { aggregateTombstones, aggregateAreaDanger, inventorySummary, aggregateInventoryDiagnostics } from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
@@ -361,7 +361,7 @@ async function playSeed(seed: number): Promise<RunOutcome> {
     moves: world.party.moves,
     ms: Date.now() - started,
     goals,
-    detail: `${detail}; ${snapshot(world)}`,
+    detail: `${detail}; ${snapshot(world)}${end === 'stalled' || end === 'failed' ? ` ${inventorySummary(world)}` : ''}`,
     tail: io.output.slice(-1200),
     trace,
     tombstones: [...world.deathLog],
@@ -406,7 +406,7 @@ for (let i = 0; i < SEEDS; i++) {
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
       console.log(
-        `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}${t.cheatsActive.length ? ` [cheats: ${t.cheatsActive.join(', ')}]` : ''}`,
+        `  tombstone seed${o.seed} ${t.name} — ${t.cause} (killer: ${t.killer}; ${t.accomplishment}) age ${t.ageMoves} ${t.place}${t.cheatsActive.length ? ` [cheats: ${t.cheatsActive.join(', ')}]` : ''}${t.inventory ? ` inv: ${t.inventory.equippedWeapon}/${t.inventory.equippedArmour} bag[${t.inventory.bagWeapons.reduce((a, b) => a + b, 0) + t.inventory.bagArmour.reduce((a, b) => a + b, 0)} items] torch${t.inventory.supplies.torches} food${Math.floor(t.inventory.supplies.foodHundredths / 100)}` : ''}`,
       );
   }
   if (LOG && o.end !== 'won') {
@@ -448,6 +448,14 @@ if (failed.length) {
       console.log(`    ${c}: ${seeds.length} (seeds ${[...new Set(seeds)].join(',')})`);
     console.log('  by place:');
     for (const [pl, n] of [...agg.byPlace.entries()].sort((a, b) => b[1] - a[1])) console.log(`    ${pl}: ${n}`);
+    {
+      const diag = aggregateInventoryDiagnostics(all);
+      if (diag.withInventory)
+        console.log(
+          `inventory diagnostics (${diag.withInventory} tombstones w/ snapshot): torches0 ${diag.zeroTorches} (in dungeon ${diag.zeroTorchesInDungeon}), ` +
+            `starvation-with-food ${diag.starvationWithFood}, better-in-bag unequipped weapon ${diag.betterWeaponUnequipped}/armour ${diag.betterArmourUnequipped}, dagger-dry ${diag.daggerDry}`,
+        );
+    }
   }
   {
     const allT = outcomes.flatMap((o) => o.tombstones);

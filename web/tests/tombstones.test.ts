@@ -11,7 +11,8 @@ import { ageChars } from '../src/game/turn.ts';
 import { processMagic } from '../src/game/spells.ts';
 import { serialize, restore } from '../src/game/save.ts';
 import { MapValue } from '../src/game/tiles.ts';
-import { aggregateAreaDanger } from '../src/game/world.ts';
+import { aggregateAreaDanger, aggregateInventoryDiagnostics, inventorySummary, type Tombstone } from '../src/game/world.ts';
+import { tombstoneInventoryLine } from '../src/game/cards.ts';
 import { endTurn } from '../src/game/turn.ts';
 import { shop } from '../src/game/shops.ts';
 import { trialWorld } from '../src/game/quickFights.ts';
@@ -339,5 +340,128 @@ describe('tombstones', () => {
       expect(t.revivedCount).toBe(1);
       expect(t.lifeNumber).toBe(2);
     });
+  });
+});
+
+describe('tombstone inventory snapshot', () => {
+  it('captures equipped, bag, supplies and mana at death; later bag changes do not mutate it', () => {
+    const world = surfaceWorld();
+    const p = world.member(0);
+    p.bytes[48] = 1; // dagger readied
+    p.bytes[40] = 2;
+    p.mana = 17;
+    world.party.setWeapons(15, 1); // exotic in the bag: better than the dagger
+    world.party.setWeapons(1, 2);
+    world.party.setArmour(3, 1);
+    world.party.gold = 777;
+    world.party.food = 120;
+    world.party.keys = 2;
+    world.party.gems = 1;
+    world.party.powders = 3;
+    world.party.torches = 4;
+    world.hurt(p, 9999, 'test blow');
+    const t = world.deathLog.at(-1)!;
+    expect(t.inventory?.equippedWeapon).toBe(1);
+    expect(t.inventory?.equippedArmour).toBe(2);
+    expect(t.inventory?.bagWeapons[15]).toBe(1);
+    expect(t.inventory?.bagWeapons[1]).toBe(2);
+    expect(t.inventory?.bagArmour[3]).toBe(1);
+    expect(t.inventory?.supplies).toEqual({ gold: 777, foodHundredths: 12000, keys: 2, gems: 1, powders: 3, torches: 4 });
+    expect(t.inventory?.mana).toBe(17);
+    expect(t.inventory?.betterWeaponInBag).toBe(true);
+    world.party.setWeapons(15, 9);
+    world.party.torches = 0;
+    expect(t.inventory?.bagWeapons[15]).toBe(1); // snapshot is a copy
+    expect(t.inventory?.supplies.torches).toBe(4);
+  });
+
+  it('wipe tombstones share bag/supplies but differ in equipped gear', () => {
+    const world = surfaceWorld();
+    world.party.setWeapons(6, 2);
+    world.party.torches = 3;
+    world.member(0).bytes[48] = 6;
+    world.member(1).bytes[48] = 2;
+    for (let m = 0; m < 4; m++) world.hurt(world.member(m), 9999, 'wipe test');
+    expect(world.deathLog).toHaveLength(4);
+    const bags = world.deathLog.map((t) => t.inventory?.bagWeapons);
+    for (const b of bags) expect(b).toEqual(bags[0]);
+    const supplies = world.deathLog.map((t) => t.inventory?.supplies);
+    for (const sp of supplies) expect(sp).toEqual(supplies[0]);
+    expect(world.deathLog[0].inventory?.equippedWeapon).toBe(6);
+    expect(world.deathLog[1].inventory?.equippedWeapon).toBe(2);
+  });
+
+  it('legacy save without inventory restores and the line is skipped', () => {
+    const world = surfaceWorld();
+    world.hurt(world.member(0), 9999, 'test blow');
+    const data = serialize(world);
+    delete (Array.isArray(data.deathLog) ? data.deathLog[0] : undefined)?.inventory;
+    const world2 = surfaceWorld(9);
+    expect(restore(world2, data)).toBe(true);
+    expect(world2.deathLog[0].inventory).toBeUndefined();
+    expect(tombstoneInventoryLine(world2, world2.deathLog[0].inventory)).toBeNull();
+    expect(tombstoneInventoryLine(world, world.deathLog[0].inventory)).toContain('torches');
+  });
+
+  it('diagnostics aggregate flags zero-torch dungeon deaths, starvation-with-food, upgrades in bag, dagger dry', () => {
+    const mk = (over: Partial<Tombstone>): Tombstone =>
+      ({
+        cause: 'Orc hit',
+        areaKey: 'map:420',
+        inventory: {
+          equippedWeapon: 1,
+          equippedArmour: 1,
+          bagWeapons: Array(16).fill(0),
+          bagArmour: Array(8).fill(0),
+          supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
+          mana: 0,
+          betterWeaponInBag: false,
+          betterArmourInBag: false,
+        },
+        ...over,
+      }) as Tombstone;
+    const inv = (patch: Partial<NonNullable<Tombstone['inventory']>>): Tombstone['inventory'] =>
+      ({
+        equippedWeapon: 1,
+        equippedArmour: 1,
+        bagWeapons: Array(16).fill(0),
+        bagArmour: Array(8).fill(0),
+        supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
+        mana: 0,
+        betterWeaponInBag: false,
+        betterArmourInBag: false,
+        ...patch,
+      }) as Tombstone['inventory'];
+    const t1 = mk({
+      areaKey: 'dungeon:418:L1',
+      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 0 } }),
+    });
+    const t2 = mk({
+      cause: 'Starvation',
+      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 1 } }),
+    });
+    const t3 = mk({ inventory: inv({ betterWeaponInBag: true, betterArmourInBag: true }) }); // dagger equipped, bag daggers 0 -> also dagger-dry
+    const d = aggregateInventoryDiagnostics([t1, t2, t3]);
+    expect(d.withInventory).toBe(3);
+    expect(d.zeroTorches).toBe(1);
+    expect(d.zeroTorchesInDungeon).toBe(1);
+    expect(d.starvationWithFood).toBe(1);
+    expect(d.betterWeaponUnequipped).toBe(1);
+    expect(d.betterArmourUnequipped).toBe(1);
+    expect(d.daggerDry).toBe(3);
+  });
+
+  it('inventorySummary carries supplies and per-member equipped gear', () => {
+    const world = surfaceWorld();
+    world.party.gold = 1234;
+    world.party.food = 120;
+    world.party.torches = 7;
+    world.member(0).bytes[48] = 15;
+    world.member(0).bytes[40] = 7;
+    const line = inventorySummary(world);
+    expect(line).toContain('gold1234');
+    expect(line).toContain('food120');
+    expect(line).toContain('torches7');
+    expect(line).toContain('15/7');
   });
 });

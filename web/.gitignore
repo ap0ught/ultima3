@@ -4,3 +4,5 @@ videos/
 
 # Scratch probes (never commit)
 tools/sim/_probe*.ts
+
+tools/sim/logs/

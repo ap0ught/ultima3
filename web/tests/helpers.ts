@@ -41,7 +41,7 @@ export function loadTestResources(): GameResources {
 export function makeHooks(world: World, io: FakeIO, overrides: Partial<TurnHooks> = {}): TurnHooks {
   return {
     attack: (i) => attackMonster(world, io, i, true),
-    bombTrap: () => bombTrap(world, io),
+    bombTrap: (source) => bombTrap(world, io, source?.cause, source?.killer),
     showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
     goWhirlpool: async () => {},
     dungeonTurn: async () => {},

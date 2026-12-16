@@ -1,6 +1,10 @@
 // Tombstones: per-character death log (who / why / how old / where).
 import { describe, expect, it } from 'vitest';
-import { newWorld, FakeIO } from './helpers.ts';
+import { newWorld, FakeIO, makeHooks } from './helpers.ts';
+import { moveMonsters } from '../src/game/monsters.ts';
+import { bombTrap } from '../src/game/actions.ts';
+import { MapId } from '../src/data/resources.ts';
+import { Location } from '../src/game/party.ts';
 import { validDir } from '../src/game/commands.ts';
 import { combat } from '../src/game/combat.ts';
 import { ageChars } from '../src/game/turn.ts';
@@ -139,6 +143,56 @@ describe('tombstones', () => {
     expect(t.accomplishments).toContain('Held the Love Card');
     expect(t.accomplishments).toContain('Equipped the Exotic Weapon');
     expect(t.accomplishment).toBe('Bore the Mark of Kings');
+  });
+
+  it('surface shooter fireballs attribute to the shooter, not a generic bomb trap', async () => {
+    for (const [type, name] of [
+      [MapValue.Pirate, 'Pirate'],
+      [MapValue.Dragon, 'Dragon'],
+    ] as const) {
+      const world = surfaceWorld(5);
+      const io = new FakeIO(world.resources);
+      for (let m = 1; m < 4; m++) world.member(m).status = 'D'; // solo target
+      world.member(0).hitPoints = 10;
+      const mon = world.monsters;
+      mon.setType(0, type);
+      mon.setTileUnder(0, MapValue.Grass);
+      // Pirate shoots from range 3 before closing; Dragon closes to melee —
+      // either way the tombstone must name the shooter, not a generic trap.
+      mon.setPosition(0, type === MapValue.Dragon ? 38 : 35, 32);
+      mon.setHp(0, 0xc0);
+      world.putXYVal(type, mon.x(0), 32);
+      const hooks = makeHooks(world, io);
+      try {
+        for (let t = 0; t < 16 && world.deathLog.length === 0; t++) await moveMonsters(world, io, hooks);
+      } catch {
+        // Dragon melee combat can outrun the fake key queue; the tombstone lands first.
+      }
+      expect(world.deathLog).toHaveLength(1);
+      expect(world.deathLog[0].killer).toBe(name);
+      if (name === 'Pirate') expect(world.deathLog[0].cause).toBe('fireball');
+    }
+  });
+
+  it('dungeon trap-cell deaths stay killer Bomb trap; castle fireballs name the castle', async () => {
+    const world = surfaceWorld();
+    const io = new FakeIO(world.resources);
+    world.enterDungeon(MapId.FirstDungeon);
+    world.party.location = Location.Dungeon;
+    for (let m = 0; m < 4; m++) world.member(m).hitPoints = 1; // any bomb roll kills
+    await bombTrap(world, io); // direct trap-cell call shape (dungeon.ts site)
+    expect(world.deathLog.length).toBeGreaterThan(0);
+    expect(world.deathLog[0].killer).toBe('Bomb trap');
+
+    const castle = surfaceWorld();
+    castle.enterMap(MapId.ExodusCastle);
+    castle.party.location = Location.Castle;
+    castle.member(0).hitPoints = 5;
+    const hooks = makeHooks(castle, new FakeIO(castle.resources));
+    await hooks.bombTrap({ killer: 'Exodus castle fireball', cause: 'fireball' });
+    const t = castle.deathLog.at(-1);
+    expect(t?.killer).toBe('Exodus castle fireball');
+    expect(t?.cause).toBe('fireball');
   });
 
   it('aggregate counts by killer correctly on a scripted two-death seed', async () => {

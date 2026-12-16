@@ -64,7 +64,7 @@ export class Game {
   ) {
     this.hooks = {
       attack: (i) => attackMonster(world, io, i, true), // a monster come at the party: perhaps a quick fight
-      bombTrap: () => act.bombTrap(world, io),
+      bombTrap: (source) => act.bombTrap(world, io, source?.cause, source?.killer),
       showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
       goWhirlpool: () => this.goWhirlpool(),
       dungeonTurn: async () => {},

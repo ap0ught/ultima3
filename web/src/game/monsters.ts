@@ -15,6 +15,7 @@ import { pirateDue, sendPirate } from './pirates.ts';
 import { Behaviour } from './monsterTable.ts';
 import { MapValue, Shape } from './tiles.ts';
 import { VIEW_CENTRE, VIEW_SIZE } from './viewport.ts';
+import { monsterName } from './combat.ts';
 import { type GameIO, Sound } from './io.ts';
 
 /**
@@ -29,8 +30,8 @@ export const SPAWN_TERRAIN = [4, 4, 4, 4, 4, 4, 0, 4, 4, 0, 0, 4, 4];
 export interface MonsterHooks {
   /** A monster has reached the party: start combat. (`AttackCode`) */
   attack(monsterIndex: number): Promise<void>;
-  /** A fireball hit the party. (`BombTrap`) */
-  bombTrap(): Promise<void>;
+  /** A fireball hit the party. (`BombTrap`) Optional source attribution for tombstones. */
+  bombTrap(source?: { killer: string; cause: string }): Promise<void>;
   /** Draw a fireball at viewport cell (vx, vy) for one frame. Used by shooting monsters. */
   showBall(vx: number, vy: number, background: number): Promise<void>;
 }
@@ -195,7 +196,10 @@ async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): 
     if (under === Shape.Mountains || under === Shape.Wall || under === Shape.Void) return;
     await hooks.showBall(vx, vy, under);
     if (vx === VIEW_CENTRE && vy === VIEW_CENTRE) {
-      await hooks.bombTrap();
+      await hooks.bombTrap({
+        killer: monsterName(world, world.monsters.type(i) >> 1, world.monsters.variant(i), false),
+        cause: 'fireball',
+      });
       return;
     }
   }

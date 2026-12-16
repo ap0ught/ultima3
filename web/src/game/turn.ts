@@ -313,7 +313,7 @@ export async function endTurn(world: World, io: GameIO, hooks: TurnHooks): Promi
       const under = world.getXYVal(world.x - VIEW_CENTRE + vx, world.y - VIEW_CENTRE + vy) >> 1;
       if (vx === VIEW_CENTRE && vy === VIEW_CENTRE) {
         await hooks.showBall(vx, vy, under);
-        await hooks.bombTrap();
+        await hooks.bombTrap({ killer: 'Exodus castle fireball', cause: 'fireball' });
       } else if (under === Shape.Floor) {
         await hooks.showBall(vx, vy, under);
         io.sound(Sound.Hit);

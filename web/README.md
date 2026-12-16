@@ -414,6 +414,113 @@ the files marked dirty by other work may move them):
 | Combat thresholds   | Flat: nearly dead under 50 HP absolute, Sanctu only under 75 HP, area spells at threat >60/>80 (`combat/auto_combat.py`)                                                                                                                                                                                                                                           | Scaled: nearly dead under max/4 capped at 50, danger-based heal (4 heaviest blows or twice nearly-dead), Sanctu Mani over a 60 wound (`autocombat.ts`) — the >60/>80 spell lines are the same                                    |
 | INSERT              | Only at all-level-25, after the stat return trips are bought, with food 200/member and a full HP/MP ready-up at the gate (`planner.py`, `controller.py _ready_for_exodus`); castle entry to win measured 546-588 steps                                                                                                                                             | Entry attempted first from the serpent pocket, travel hurt-stop at 50%, field Sanctu between panels, card holder re-picked at each panel (`insertExodusCards`, `autoplay.ts`)                                                    |
 
+### NES-port differences (not in this port)
+
+The Ultima Codex [walkthrough](https://wiki.ultimacodex.com/wiki/Ultima_III_Walkthrough)
+(CC BY-SA 3.0; summarised here in our own words) explicitly flags the
+following as NES-port behaviour. None of it is in this port, whose lineage
+is the Apple II / LairWare Mac sources. The Codex
+[NES-port page](https://wiki.ultimacodex.com/wiki/NES-port_of_Ultima_III)
+(same licence, likewise summarised in our own words) adds the gameplay
+differences below:
+
+- **Ambrosian flowers → Compass Hearts.** NES: flowers can be gathered in
+  Ambrosia; taking them to Sherry (Noriko Hidaka) in Britain exchanges them
+  for Compass Hearts. This port: no such NPC or item exists (no Sherry,
+  Noriko or Compass Heart anywhere in the tree — only wind compass
+  directions); the flower tiles are decorative grass variants with no
+  gameplay function (`tools/remastered/originals.ts`). Relevance: cosmetic
+  Easter egg — except that in the NES port a Compass Heart is the _only_
+  way to flee combat (see Fleeing below); here there is no flee command,
+  so the item would change winning odds, not just grace.
+- **Dig tools.** NES: the dig command is replaced by a Gold Pick (a Dawn
+  guild-shop chest) and a Silver Pick (bottom of Dardin's Pit). This port:
+  no picks; digging is the DIG word spoken at the two fixed squares
+  (`interact.ts`). Relevance: none for winning — same exotics, same two
+  sites; it would only gate them behind item hunts.
+- **Blood donation.** NES: healers in Britain Castle and Moon pay 30 gold
+  per 100 HP donated, heal-and-repeat. This port: healers only cure, heal,
+  resurrect and recall, each charging gold (`shops.ts`). Relevance: a
+  gold-farm alternative only; the walkthrough itself presents dungeon
+  chest looting as the efficient gold route.
+- **Dawn clue.** NES: a Dawn character adds the clue "Search the island!".
+  This port: no such line exists. Relevance: none — a hint, not a mechanic.
+- **Save point.** NES: the game saves only at an inn (Castle Britannia's
+  the accessible one). This port: autosave at every town, castle and
+  dungeon door and on Q quit-and-save (`game.ts`); no inn exists.
+  Relevance: none for winning — failure is kinder here, autoplay included.
+- **Druid mana.** NES: druids regenerate mana at the same rate as everyone
+  else. This port: a druid regenerates on both half-stat streams (INT/2
+  and WIS/2 in `ageChars`, `turn.ts`) — up to +2 a turn against a cleric's
+  or wizard's +1, with lark/alchemist on the INT stream and
+  paladin/illusionist on the WIS stream. Relevance: minor, faster field
+  MP recovery for druids.
+- **Lord British.** NES: on a wipe he resurrects only the first party
+  member, and a level-up audience raises max HP straight to the allowed
+  maximum. This port: a wipe offers last-save instead, or his mercy
+  restoring _everyone_ at 100 HP with starter kit (`death.ts`); an
+  audience adds +100 max HP (and that much healing) per visit
+  (`interact.ts`). Relevance: ours is kinder on wipes, slower on levels.
+- **Monsters and spawns.** NES: simpler monster AI with more HP; stronger
+  types gated by character-level bands (3/5/7/9), and dungeon level 1
+  hosts up to level-5 monsters. This port: surface spawns at 7/135 a turn,
+  the weakest three types while _every_ member is at most 150 max HP and a
+  skewed random type after (`monsters.ts`); dungeon encounters roll
+  `min(6, rand(0, level+2))`, so level 1 is weakest-band only
+  (`dungeon.ts`). Relevance: real — spawn bands are what make an early
+  grind (or a dungeon raid) safe; the dials differ, the intent matches.
+  (Monster HP totals per type are data-driven here; the NES "more HP"
+  claim was not re-measured.)
+- **Fleeing.** NES: combat can be fled only by using a Compass Heart (the
+  flowers/Sherry item above). This port: no flee command exists — a fight
+  turn is pass, step, attack or cast. Relevance: winning-relevant; NES
+  sells an escape ours lacks.
+- **Mounts.** NES: encounter rate is _not_ lowered on horse or ship. This
+  port: while mounted or sailing, monsters act only every other turn
+  (`skipMonstersThisTurn`, `world.ts`) — the computer versions' toggle.
+  Relevance: real for travel legs; ours halves exposure, NES does not.
+- **Sailing.** NES: a ship can creep against the wind, and winds are never
+  calm. This port: a frigate cannot sail directly into the wind at all
+  (`validTrans`, `commands.ts`), and calm (direction 0) is one of the
+  wind shifts (`doWind`, `turn.ts`). Relevance: routing only.
+- **Cold.** NES: a second ailment, inflicted by some trapped chests,
+  spreads like poison, cured only by upgraded healers and curing
+  fountains. This port: statuses are G/P/D/A only (`player.ts`) — poison
+  is the one ailment, and any healer or cure fountain mends it.
+  Relevance: would add a second attrition clock to chests and dungeons.
+- **Two healer types.** NES: traditional healers (cure poison, heal,
+  resurrect) versus upgraded ones (cure poison and cold, resurrect, _no_
+  heal, and pay the 30g-per-100HP blood rate above — the upgraded healer
+  _is_ the blood bullet); Moon's temple is the sole recall-from-ashes
+  site. This port: one healer menu in every town — cure, heal, resurrect
+  _and_ recall-from-ashes, all charging gold (`shops.ts`). Relevance:
+  gold-economy and ashes-detour differences only.
+- **Casino.** NES: a casino shop (rock-paper-scissors for gold) found only
+  in Guild-of-Thieves towns. This port: eight shop kinds, no casino
+  (`shops.ts`). Relevance: a gold-economy alternative only.
+- **Food.** NES: the Food command auto-distributes rations equally,
+  replacing Hand-food. This port: food is pooled party-wide and eaten
+  from the pool (`party.ts`, `world.ts`) — a partial convergence: there
+  is nothing left to distribute. Relevance: none.
+- **Terrain pace.** NES: walking is slower in brush, slowest in forest.
+  This port: one square a turn everywhere (no terrain speed table found
+  in the code); terrain gates monsters and navigation cost, not party
+  pace. Relevance: routing timings only.
+- Trivia, from the same page: an NES bug reportedly lets a party reach
+  Exodus without the four cards (moongate/pirate-pond exploit). Not
+  reproduced here — insertion still requires holding each card in slot
+  order (`insertCard`, `interact.ts`); the exploit itself was not tested
+  against this port.
+
+Presentation, compactly: the NES controller pop-up interface (ours has a
+controller mode and command menu already), leader-and-followers sprites
+(ours draws trail followers), distinct art per monster subtype (ours has
+variant rows, `tiles.ts`), class-fixed gender (ours allows M/F/O,
+`menu.ts`), and Richard Garriott replacing Shamino in Montor West
+(absent here — Shamino is only a name word in the case table).
+
+Candidates for a future NES-parity decision, not implemented.
+
 ### Semantic prompts
 
 Game logic never reads raw keys for a decision. It asks the `GameIO` for a

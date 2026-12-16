@@ -314,6 +314,11 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
     if (keysBefore === 0 && world.party.keys === 0 && (opts.keysTarget ?? 5) > 0 && goldBefore >= 50) return 'keyless';
     return 'ok';
   };
+  // A key run is cross-country travel; a wounded party should heal first and
+  // try next iteration instead (clean-cohort debt: seed 3 retried at
+  // hp[36,37,36,84] and was wiped walking to the second town). The noHurt
+  // ladder never drops HP, so this gate cannot fire there.
+  const healthyForKeys = () => aliveMembers(world).every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 7);
   // Bounded town retry when a prepare could not buy keys: two towns actually
   // toured (an unreachable one does not use up the budget), excluding the one
   // just tried, over at most four journey attempts.
@@ -322,7 +327,7 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
     let attempts = 0;
     for (const t of orderedTowns(world)) {
       if (t.name === exclude) continue;
-      if (toured >= 2 || attempts >= 4) break;
+      if (toured >= 2 || attempts >= 4 || !healthyForKeys()) break;
       attempts++;
       if (isStopped(world, opts)) return 'stopped';
       const out = await journeyToPlace(world, io, t.name, hooks, opts);

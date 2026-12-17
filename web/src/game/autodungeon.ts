@@ -116,7 +116,12 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
         if (inDoorway && dir !== h && dir !== ((h + 2) & 3)) continue;
         const nx = (x + HEAD_X[dir]) & 15;
         const ny = (y + HEAD_Y[dir]) & 15;
-        if (cellAt(level, nx, ny) === DungeonCell.Wall) continue;
+        const next = cellAt(level, nx, ny);
+        if (next === DungeonCell.Wall) continue;
+        // Floor trap (bomb): stepping on it rolls a disarm and can bomb the whole
+        // party (dungeon 415 L0 (7,7) killed 2 in the seed-3 cohort). Route around;
+        // the driver holds the full map, as it does for walls.
+        if (next === DungeonCell.Trap) continue;
         moves.push({ key: COMPASS_KEYS[dir], level, x: nx, y: ny, h: dir });
       }
       if (cell <= 127 && cell & DungeonCell.LadderDown && level < 7) moves.push({ key: 'D', level: level + 1, x, y, h });

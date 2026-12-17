@@ -140,6 +140,20 @@ describe('runAutoDungeon', () => {
     const outcome = await runAutoDungeon(world, io, { shouldStop: () => ++checks > 2 });
     expect(outcome).toBe('stopped');
   });
+
+  it('routes around a Bomb trap floor tile instead of stepping on it (dungeon 415 L0 (7,7) class)', async () => {
+    const { world, io } = dungeon();
+    // A trap sits on the direct east route (3,1); a clear detour runs south.
+    world.dungeon.tiles[1 * 16 + 3] = DungeonCell.Trap; // was a chest in the base layout
+    // Open a detour row so the target is still reachable without the trap.
+    for (let x = 1; x <= 6; x++) world.dungeon.tiles[2 * 16 + x] = DungeonCell.Open;
+    const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 6, y: 1 } });
+    expect(outcome).toBe('goal');
+    // The trap must never have been stepped on (stepping clears it to Open and
+    // rolls the disarm/bomb); routing around leaves it intact and the party unharmed.
+    expect(world.dungeon.tiles[1 * 16 + 3]).toBe(DungeonCell.Trap);
+    for (let m = 0; m < 4; m++) expect(world.member(m).hitPoints).toBe(400);
+  });
 });
 it('wind cell on the route: moves off first instead of ignite-looping (Fires (12,11) stall)', async () => {
   const { world, io } = dungeon();

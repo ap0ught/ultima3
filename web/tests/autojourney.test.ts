@@ -111,6 +111,38 @@ describe('journeyTo', () => {
     expect([world.x, world.y]).toEqual([10, 10]); // never took the first step toward the next fight
   });
 
+  it('disengages on severe surface attrition (multi-low HP, caster mana broken) even without hurt-stop', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    // Seed-6 shape: back-to-back fights left most of the party critically low and the wizard drained.
+    world.member(0).hitPoints = 25;
+    world.member(1).hitPoints = 13;
+    world.member(2).hitPoints = 26;
+    world.member(3).hitPoints = 82;
+    // Drain the wizard's mana (mana is the record field; manaOf reads it).
+    for (let m = 0; m < 4; m++) world.member(m).mana = 0;
+    const io = new FakeIO(world.resources);
+    // No stopWhenHurtBelow: the attrition guard must still disengage.
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('hurt');
+    expect([world.x, world.y]).toEqual([10, 10]);
+  });
+
+  it('disengages on severe surface attrition after drain-fights (wounded party, no push-through)', async () => {
+    const world = surface();
+    world.x = 10;
+    world.y = 10;
+    // Seed-14 shape: 6 zombie fights left party depleted before the next fight.
+    world.member(0).hitPoints = 20;
+    world.member(1).hitPoints = 12;
+    world.member(2).hitPoints = 55;
+    world.member(3).hitPoints = 28;
+    for (let m = 0; m < 4; m++) world.member(m).mana = 0;
+    const io = new FakeIO(world.resources);
+    expect(await journeyTo(world, io, { x: 13, y: 10 }, hooks(world, io))).toBe('hurt');
+    expect([world.x, world.y]).toEqual([10, 10]);
+  });
+
   it('refuses to start inside a fight', async () => {
     const world = surface();
     world.combat = {} as unknown as World['combat'];

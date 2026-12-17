@@ -260,6 +260,34 @@ export async function journeyToGoal(
   }
 }
 
+/** Severe surface attrition from back-to-back fights: disengage so the caller can recover/prepare. */
+function severeSurfaceAttrition(world: World, stopWhenHurtBelow: number | undefined): boolean {
+  // Sosaria-surface only: Ambrosia/shrines/towns/dungeons have their own recovery flows.
+  if (world.party.location !== Location.Sosaria) return false;
+  if (world.inTownOrCastle || world.inDungeon || world.inShrine) return false;
+  // Explicit stopWhenHurtBelow===0 means the caller is deliberately pushing through (capture/boarding deadlock avoidance).
+  if (stopWhenHurtBelow === 0) return false;
+  const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
+  if (alive.length < 2) return false;
+  let low = 0; // <30% max HP
+  let critical = 0; // <15% max HP
+  let hpSum = 0;
+  let maxSum = 0;
+  for (const m of alive) {
+    const p = world.member(m);
+    hpSum += p.hitPoints;
+    maxSum += p.maxHitPoints;
+    const pct = p.maxHitPoints > 0 ? p.hitPoints / p.maxHitPoints : 1;
+    if (pct < 0.3) low++;
+    if (pct < 0.15) critical++;
+  }
+  const ratio = maxSum > 0 ? hpSum / maxSum : 1;
+  // Multi-member collapse from consecutive fights (e.g. seed-6 thief chain, seed-14 zombie drain into next fight).
+  // 3+ members under 30% HP with at least one critical or party below 40% total.
+  if (low >= 3 && (critical >= 1 || ratio < 0.4)) return true;
+  return false;
+}
+
 async function journeyToGoalInner(
   world: World,
   io: GameIO,
@@ -338,6 +366,9 @@ async function journeyToGoalInner(
       const dd = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
       if (dd(world.x, so.x) + dd(world.y, so.y) > so.radius) return 'hurt';
     }
+    // Severe post-fight/re-entry attrition: disengage before the next fight on Sosaria.
+    // Skips only explicit stopWhenHurtBelow===0 push-through callers (capture/boarding deadlock avoidance).
+    if (severeSurfaceAttrition(world, opts.stopWhenHurtBelow)) return 'hurt';
     if (
       opts.stopWhenHurtBelow !== undefined &&
       [0, 1, 2, 3].some(

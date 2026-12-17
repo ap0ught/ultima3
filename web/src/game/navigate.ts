@@ -89,6 +89,13 @@ function dangerWeight(world: World, slot: number): number {
   const exp = world.resources.misc.experience[(type >> 2) & 0x0f] ?? 0;
   let w = DANGER_COST + exp;
   if (type === MapValue.Pirate || type === MapValue.Dragon) w += 4; // fireball shooters threaten from range
+  if (type === MapValue.Pirate) {
+    // Weak parties (no member past 150 maxHP, the pirateDue threshold) cannot
+    // afford Pirate fireball contact on Sosaria; seeds 8/19 died undergeared.
+    // Strong parties keep the tuned base weight to avoid starving grind XP.
+    const strong = world.members().some((p) => p.maxHitPoints > 150);
+    if (!strong) w += 8;
+  }
   return w;
 }
 

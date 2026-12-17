@@ -59,11 +59,17 @@ describe('threat-weighted danger (pre-contact avoidance)', () => {
     const pirate1 = dangerCosts.get('21,20') ?? 0;
     const orc1 = dangerCosts.get('11,20') ?? 0;
     expect(pirate1).toBeGreaterThan(orc1);
-    expect(pirate1).toBe(13); // tuned weights: 4 + exp5 + shooter4 (avoidance A/B: heavier weights starved XP, completions fell)
+    // Weak party (default maxHP 100, no member >150): pirate contact is lethal.
+    expect(pirate1).toBe(21); // 4 + exp5 + shooter4 + weak-party8
     expect(dangerCosts.get('22,20')).toBe(pirate1); // east firing ray dist 2: full weight (see ray test below)
     expect(dangerCosts.get('22,21') ?? 0).toBeGreaterThan(0); // off-ray ring-2 (half weight)
     expect(dangerCosts.get('22,21') ?? 0).toBeLessThan(pirate1);
     expect(dangerCosts.get('12,20') ?? 0).toBeGreaterThan(0); // orc ring-2 (cheaper)
+
+    // Strong party keeps the tuned base weight to avoid starving grind XP.
+    for (let m = 0; m < 4; m++) world.member(m).bytes[29] = 200; // maxHP 200 (>150)
+    const strongPirate = navBlockers(world).dangerCosts.get('21,20') ?? 0;
+    expect(strongPirate).toBe(13); // 4 + exp5 + shooter4
 
     const townWorld = town();
     creature(townWorld, 0, MapValue.Pirate, 20, 20);
@@ -81,7 +87,7 @@ describe('threat-weighted danger (pre-contact avoidance)', () => {
     creature(world, 0, MapValue.Pirate, 20, 20);
     const { danger, dangerCosts } = navBlockers(world);
     const w1 = dangerCosts.get('21,20') ?? 0;
-    expect(w1).toBe(13);
+    expect(w1).toBe(21); // weak party: base 13 + weak-party8
     expect(dangerCosts.get('23,20')).toBe(w1); // east ray, dist 3: full weight (was ring-2/no cost)
     expect(dangerCosts.get('23,23')).toBe(w1); // diagonal ray, dist 3
     expect(dangerCosts.get('20,17')).toBe(w1); // north ray, dist 3

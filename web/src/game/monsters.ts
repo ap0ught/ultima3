@@ -17,6 +17,7 @@ import { MapValue, Shape } from './tiles.ts';
 import { VIEW_CENTRE, VIEW_SIZE } from './viewport.ts';
 import { monsterName } from './combat.ts';
 import { type GameIO, Sound } from './io.ts';
+import { Location } from './party.ts';
 
 /**
  * Monster tiles (map value / 4) that can spawn on the surface, indexed by the
@@ -179,7 +180,7 @@ function isShooter(type: number): boolean {
  * viewport fires a ball three squares toward the party. Walls, forcefields
  * and void stop it; reaching the party triggers `bombTrap`.
  */
-async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): Promise<void> {
+export async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): Promise<void> {
   if (world.rng.range(0, 255) > 127) return;
   const step = getMonsterDirection(world, i);
   let vx = VIEW_CENTRE - step.distX;
@@ -196,8 +197,19 @@ async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): 
     if (under === Shape.Mountains || under === Shape.Wall || under === Shape.Void) return;
     await hooks.showBall(vx, vy, under);
     if (vx === VIEW_CENTRE && vy === VIEW_CENTRE) {
+      // Overworld ranged hit: a Pirate fireball on Sosaria is an encounter, not a
+      // raw bomb-trap. Converting to combat gives a strong party a tactical response
+      // (and avoids the armour-ignoring full-party AoE) while keeping the pirate a
+      // real threat. Scoped to Sosaria (the dominant death cluster, map:420) to
+      // avoid changing Ambrosia/town fireball semantics. Dragon fireball keeps the
+      // original bomb-trap behaviour.
+      const type = world.monsters.type(i);
+      if (type === MapValue.Pirate && world.party.location === Location.Sosaria) {
+        await hooks.attack(i);
+        return;
+      }
       await hooks.bombTrap({
-        killer: monsterName(world, world.monsters.type(i) >> 1, world.monsters.variant(i), false),
+        killer: monsterName(world, type >> 1, world.monsters.variant(i), false),
         cause: 'fireball',
       });
       return;

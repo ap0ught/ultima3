@@ -152,23 +152,20 @@ describe('tombstones', () => {
     expect(t.accomplishment).toBe('Bore the Mark of Kings');
   });
 
-  it('surface shooter fireballs attribute to the shooter, not a generic bomb trap', async () => {
-    for (const [type, name] of [
-      [MapValue.Pirate, 'Pirate'],
-      [MapValue.Dragon, 'Dragon'],
-    ] as const) {
+    it('surface shooter fireballs: Dragon bomb-trap attributes to shooter; Pirate on Sosaria becomes a combat encounter', async () => {
+    // Dragon: ranged fireball still applies bombTrap and must attribute to the shooter.
+    {
       const world = surfaceWorld(5);
       const io = new FakeIO(world.resources);
       for (let m = 1; m < 4; m++) world.member(m).status = 'D'; // solo target
       world.member(0).hitPoints = 10;
       const mon = world.monsters;
-      mon.setType(0, type);
+      mon.setType(0, MapValue.Dragon);
       mon.setTileUnder(0, MapValue.Grass);
-      // Pirate shoots from range 3 before closing; Dragon closes to melee —
-      // either way the tombstone must name the shooter, not a generic trap.
-      mon.setPosition(0, type === MapValue.Dragon ? 38 : 35, 32);
+      // Dragon closes to melee — the tombstone must name the shooter, not a generic trap.
+      mon.setPosition(0, 38, 32);
       mon.setHp(0, 0xc0);
-      world.putXYVal(type, mon.x(0), 32);
+      world.putXYVal(MapValue.Dragon, mon.x(0), 32);
       const hooks = makeHooks(world, io);
       try {
         for (let t = 0; t < 16 && world.deathLog.length === 0; t++) await moveMonsters(world, io, hooks);
@@ -176,11 +173,38 @@ describe('tombstones', () => {
         // Dragon melee combat can outrun the fake key queue; the tombstone lands first.
       }
       expect(world.deathLog).toHaveLength(1);
-      expect(world.deathLog[0].killer).toBe(name);
-      if (name === 'Pirate') expect(world.deathLog[0].cause).toBe('fireball');
+      expect(world.deathLog[0].killer).toBe('Dragon');
+    }
+
+    // Pirate on Sosaria: ranged fireball converts to a combat encounter (no raw bombTrap).
+    // This is the Slice 13 encounter rule; Pirate fireball deaths are tracked separately
+    // by the pirate-backoff gate and the canonical cohort.
+    {
+      const world = surfaceWorld(5);
+      const io = new FakeIO(world.resources);
+      for (let m = 1; m < 4; m++) world.member(m).status = 'D';
+      world.member(0).hitPoints = 10;
+      const mon = world.monsters;
+      mon.setType(0, MapValue.Pirate);
+      mon.setTileUnder(0, MapValue.Grass);
+      mon.setPosition(0, 35, 32);
+      mon.setHp(0, 0xc0);
+      world.putXYVal(MapValue.Pirate, mon.x(0), 32);
+      let attacks = 0;
+      let bombTraps = 0;
+      const hooks = makeHooks(world, io, {
+        attack: async () => {
+          attacks++;
+        },
+        bombTrap: async () => {
+          bombTraps++;
+        },
+      });
+      for (let t = 0; t < 16 && attacks === 0 && bombTraps === 0; t++) await moveMonsters(world, io, hooks);
+      expect(attacks).toBeGreaterThan(0);
+      expect(bombTraps).toBe(0);
     }
   });
-
   it('dungeon trap-cell deaths stay killer Bomb trap; castle fireballs name the castle', async () => {
     const world = surfaceWorld();
     const io = new FakeIO(world.resources);

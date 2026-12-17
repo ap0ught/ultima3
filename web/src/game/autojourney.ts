@@ -264,7 +264,7 @@ export async function journeyToGoal(
 function severeSurfaceAttrition(world: World, stopWhenHurtBelow: number | undefined): boolean {
   // Sosaria-surface only: Ambrosia/shrines/towns/dungeons have their own recovery flows.
   if (world.party.location !== Location.Sosaria) return false;
-  if (world.inTownOrCastle || world.inDungeon || world.inShrine) return false;
+  if (world.inTownOrCastle) return false;
   // Explicit stopWhenHurtBelow===0 means the caller is deliberately pushing through (capture/boarding deadlock avoidance).
   if (stopWhenHurtBelow === 0) return false;
   const alive = [0, 1, 2, 3].filter((m) => world.memberAlive(m));

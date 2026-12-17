@@ -374,7 +374,32 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
     }
   }
   const levelUpDueAny = aliveMembers(world).some((m) => levelUpDue(world.member(m)));
-  const best = bestTown ?? (levelUpDueAny ? bestCastle : null);
+  const needsGuildSupplies =
+    (world.party.keys < (opts.keysTarget ?? 5) || world.party.torches < (opts.torchesTarget ?? 10)) && world.plannerGold() >= 30;
+  const isSealedGuildTown = (name: string | undefined) => {
+    if (!name) return false;
+    const place = journeyPlaces(world).find((p) => p.name === name);
+    return place?.id === MapId.FirstTown; // LCB Towne: guild keeper never mans counters
+  };
+  let best = bestTown ?? (levelUpDueAny ? bestCastle : null);
+  if (needsGuildSupplies && isSealedGuildTown(best?.name)) {
+    // Prefer a guild-capable town when we need keys/torches and LCB is sealed.
+    let altTown: { name: string; len: number } | null = null;
+    let altNearest: { name: string; dist: number } | null = null;
+    for (const p of journeyPlaces(world)) {
+      const tile = world.getXYVal(p.x, p.y) >> 1;
+      if (tile !== Shape.Town) continue;
+      if (p.id === MapId.FirstTown) continue;
+      const path = navPath(world, (x, y) => x === p.x && y === p.y);
+      const size = world.current.size;
+      const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+      const dist = d(world.x, p.x) + d(world.y, p.y);
+      if (path && (!altTown || path.length < altTown.len)) altTown = { name: p.name, len: path.length };
+      if (!altNearest || dist < altNearest.dist) altNearest = { name: p.name, dist };
+    }
+    best = altTown ?? best;
+    if (needsGuildSupplies && isSealedGuildTown(nearestTown?.name) && altNearest) nearestTown = altNearest;
+  }
   // No foot route (aboard ship, say): journeyToPlace sails to the nearest town instead.
   const targetName = best?.name ?? nearestTown?.name ?? nearestCastle?.name;
   if (!targetName) return 'failed';
@@ -460,8 +485,8 @@ export async function grindUntilReady(
       const prepared = await prepareAtTown(world, io, hooks, {
         ...opts,
         foodTarget: Math.max(opts.foodTarget ?? 0, 400),
-        keysTarget: Math.min(opts.keysTarget ?? 2, 2),
-        torchesTarget: Math.min(opts.torchesTarget ?? 3, 3),
+        keysTarget: Math.max(opts.keysTarget ?? 0, 5),
+        torchesTarget: Math.max(opts.torchesTarget ?? 0, 10),
       });
       if (prepared === 'stopped' || prepared === 'dead') return prepared;
       if (prepared !== 'ok') return 'failed';
@@ -499,8 +524,7 @@ export async function grindUntilReady(
     // #1 cohort killer) — type/level gate, grind-chase only (travel fights
     // still intercept en route). Not the inert HP-vs-XP selectivity knob.
     const lowLevelGrind = aliveMembers(world).some((m) => world.member(m).level < 8);
-    const grindDangerous = (t: number) =>
-      lowLevelGrind && (t === MapValue.Dragon || t === MapValue.Pirate);
+    const grindDangerous = (t: number) => lowLevelGrind && (t === MapValue.Dragon || t === MapValue.Pirate);
     const besideMonster = (x: number, y: number) => {
       if (!withinPatrol(x, y)) return false;
       const m = world.monsters;

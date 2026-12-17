@@ -100,40 +100,45 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
 
   /** First action key of a shortest route (compass/ladder steps) to a state satisfying `goal`, or null. */
   const bfsFirstKey = (goal: (level: number, x: number, y: number) => boolean): string | null => {
-    const encode = (level: number, x: number, y: number, h: number) => ((level * 16 + y) * 16 + x) * 4 + h;
-    const start = encode(d.level, world.x, world.y, d.heading);
-    const firstKey = new Map<number, string>([[start, '']]);
-    const queue: [number, number, number, number][] = [[d.level, world.x, world.y, d.heading]];
-    while (queue.length) {
-      const [level, x, y, h] = queue.shift()!;
-      const state = encode(level, x, y, h);
-      const first = firstKey.get(state)!;
-      if (goal(level, x, y)) return first || null;
-      const cell = cellAt(level, x, y);
-      const inDoorway = cell >= 0xa0;
-      const moves: { key: string; level: number; x: number; y: number; h: number }[] = [];
-      for (let dir = 0; dir < 4; dir++) {
-        if (inDoorway && dir !== h && dir !== ((h + 2) & 3)) continue;
-        const nx = (x + HEAD_X[dir]) & 15;
-        const ny = (y + HEAD_Y[dir]) & 15;
-        const next = cellAt(level, nx, ny);
-        if (next === DungeonCell.Wall) continue;
-        // Floor trap (bomb): stepping on it rolls a disarm and can bomb the whole
-        // party (dungeon 415 L0 (7,7) killed 2 in the seed-3 cohort). Route around;
-        // the driver holds the full map, as it does for walls.
-        if (next === DungeonCell.Trap) continue;
-        moves.push({ key: COMPASS_KEYS[dir], level, x: nx, y: ny, h: dir });
+    const run = (allowTraps: boolean): string | null => {
+      const encode = (level: number, x: number, y: number, h: number) => ((level * 16 + y) * 16 + x) * 4 + h;
+      const start = encode(d.level, world.x, world.y, d.heading);
+      const firstKey = new Map<number, string>([[start, '']]);
+      const queue: [number, number, number, number][] = [[d.level, world.x, world.y, d.heading]];
+      while (queue.length) {
+        const [level, x, y, h] = queue.shift()!;
+        const state = encode(level, x, y, h);
+        const first = firstKey.get(state)!;
+        if (goal(level, x, y)) return first || null;
+        const cell = cellAt(level, x, y);
+        const inDoorway = cell >= 0xa0;
+        const moves: { key: string; level: number; x: number; y: number; h: number }[] = [];
+        for (let dir = 0; dir < 4; dir++) {
+          if (inDoorway && dir !== h && dir !== ((h + 2) & 3)) continue;
+          const nx = (x + HEAD_X[dir]) & 15;
+          const ny = (y + HEAD_Y[dir]) & 15;
+          const next = cellAt(level, nx, ny);
+          if (next === DungeonCell.Wall) continue;
+          // Floor trap (bomb): stepping on it rolls a disarm and can bomb the whole
+          // party (dungeon 415 L0 (7,7) killed 2 in the seed-3 cohort). Route around;
+          // the driver holds the full map, as it does for walls. When no trap-free
+          // route reaches the goal (e.g. Fires of Hell L4's 1,15 shaft is trap-gated)
+          // fall back to allowing traps rather than declaring the goal unreachable.
+          if (!allowTraps && next === DungeonCell.Trap) continue;
+          moves.push({ key: COMPASS_KEYS[dir], level, x: nx, y: ny, h: dir });
+        }
+        if (cell <= 127 && cell & DungeonCell.LadderDown && level < 7) moves.push({ key: 'D', level: level + 1, x, y, h });
+        if (cell & DungeonCell.LadderUp && level > 0) moves.push({ key: 'K', level: level - 1, x, y, h });
+        for (const mv of moves) {
+          const ns = encode(mv.level, mv.x, mv.y, mv.h);
+          if (firstKey.has(ns)) continue;
+          firstKey.set(ns, first || mv.key);
+          queue.push([mv.level, mv.x, mv.y, mv.h]);
+        }
       }
-      if (cell <= 127 && cell & DungeonCell.LadderDown && level < 7) moves.push({ key: 'D', level: level + 1, x, y, h });
-      if (cell & DungeonCell.LadderUp && level > 0) moves.push({ key: 'K', level: level - 1, x, y, h });
-      for (const mv of moves) {
-        const ns = encode(mv.level, mv.x, mv.y, mv.h);
-        if (firstKey.has(ns)) continue;
-        firstKey.set(ns, first || mv.key);
-        queue.push([mv.level, mv.x, mv.y, mv.h]);
-      }
-    }
-    return null;
+      return null;
+    };
+    return run(false) ?? run(true);
   };
 
   const nextKey = async (scope: string, timeoutMs?: number): Promise<string> => {

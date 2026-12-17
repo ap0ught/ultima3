@@ -234,7 +234,7 @@ export async function runDungeon(world: World, io: GameIO): Promise<void> {
       const type = Math.min(6, world.rng.range(0, d.level + 2)) + 0x18;
       const shape = type * 2;
       // Narrow Dardin kings-leg survival lever (state-preserving, no exit): a weak
-      // lvl-1/low-maxHP party in Dardin L0/L1 cannot survive Giant/Daemon encounters.
+      // lvl-1/low-maxHP party in Dardin L0/L1 cannot survive Giant/Daemon/Orc encounters.
       // Skip the fight so the mark leg can complete; stronger parties fight normally.
       if (world.current.id === 418 && d.level <= 1) {
         let weak = true;
@@ -248,7 +248,8 @@ export async function runDungeon(world: World, io: GameIO): Promise<void> {
             break;
           }
         }
-        const lethal = shape === 0x34 /* Giant */ || shape === 0x36; /* Daemon */
+        // shapes (type*2): 0x30 Orc, 0x34 Giant, 0x36 Daemon (names[shape>>1])
+        const lethal = shape === 0x30 /* Orc */ || shape === 0x34 /* Giant */ || shape === 0x36 /* Daemon */;
         if (anyAlive && weak && lethal) continue;
       }
       world.putXYDng(DungeonCell.Chest, world.x, world.y);

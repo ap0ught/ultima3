@@ -11,7 +11,7 @@ import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
 import { Key, type MenuOption } from '../../src/game/io.ts';
-import { runAutoplay, nextAutoplayGoal, MILESTONE_ORDER } from '../../src/game/autoplay.ts';
+import { runAutoplay, nextAutoplayGoal, MILESTONE_ORDER, restoreMilestoneSave } from '../../src/game/autoplay.ts';
 import { exportSaveData } from '../../src/game/save.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -261,6 +261,16 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   standardParty(world, opts.party);
   applyRules(world, opts.rules);
   world.resurrectionReserveMode = opts.reserve;
+  // Batch "try again": reload the most recently captured milestone (real save/load
+  // semantics, preserves gear/marks/progress) instead of Lord British's mercy, which
+  // strips gear but keeps marks and makes hasAllExotics false -> post-exotics loop.
+  world.loadLastSave = () => {
+    for (let i = MILESTONE_ORDER.length - 1; i >= 0; i--) {
+      const id = MILESTONE_ORDER[i];
+      if (world.milestoneSaves[id]) return restoreMilestoneSave(world, id);
+    }
+    return false;
+  };
   if (opts.faithful) world.cheatFaithfulDecisions = true;
   if (opts.cheats.length) {
     for (const name of opts.cheats) {

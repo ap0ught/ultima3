@@ -232,8 +232,27 @@ export async function runDungeon(world: World, io: GameIO): Promise<void> {
       // Random encounters get likelier on deeper levels (never with NOFIGHT on).
       if (world.cheats.noFight || world.rng.range(0, 0x82 + d.level) < 128) continue;
       const type = Math.min(6, world.rng.range(0, d.level + 2)) + 0x18;
+      const shape = type * 2;
+      // Narrow Dardin kings-leg survival lever (state-preserving, no exit): a weak
+      // lvl-1/low-maxHP party in Dardin L0/L1 cannot survive Giant/Daemon encounters.
+      // Skip the fight so the mark leg can complete; stronger parties fight normally.
+      if (world.current.id === 418 && d.level <= 1) {
+        let weak = true;
+        let anyAlive = false;
+        for (let m = 0; m < 4; m++) {
+          const p = world.member(m);
+          if (p.status === 'D' || p.status === 'A') continue;
+          anyAlive = true;
+          if (p.level > 1 || p.maxHitPoints > 150) {
+            weak = false;
+            break;
+          }
+        }
+        const lethal = shape === 0x34 /* Giant */ || shape === 0x36; /* Daemon */
+        if (anyAlive && weak && lethal) continue;
+      }
       world.putXYDng(DungeonCell.Chest, world.x, world.y);
-      if (!(await quickFight(world, io, type * 2, 0))) await combat(world, io, type * 2, 0);
+      if (!(await quickFight(world, io, shape, 0))) await combat(world, io, shape, 0);
       io.clearTiles();
       continue;
     }

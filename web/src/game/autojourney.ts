@@ -42,7 +42,7 @@ import type { Appearance } from './appearance.ts';
 import { move, moveDelta, enter, counterWithMerchant, board, exit as leaveCraft, PartyShape, type Entered } from './commands.ts';
 import { endTurn, type TurnHooks } from './turn.ts';
 import { attackToward, transactToward, unlockToward } from './interact.ts';
-import { navFirstStep, navPath, navStepAside, terrainOpen, navBlockers } from './navigate.ts';
+import { navFirstStep, navPath, navStepAside, terrainOpen, navBlockers, isMovableNpc } from './navigate.ts';
 import { autoSellPlan, autoUpgradePlan, shop, postExoticsEquipSwaps } from './shops.ts';
 import { levelUpDue } from './player.ts';
 import { getChest, chestHere } from './actions.ts';
@@ -61,6 +61,11 @@ export interface JourneyOptions {
   shouldStop?: () => boolean;
   /** Real-time pacing between steps (ms), for a driver the player watches; 0 in tests. */
   paceMs?: number;
+  /**
+   * Ignore movable-NPC danger costs in town/castle pathing (keeps routing stable when
+   * wanderers shift). Default false; walkOutOfTown sets this to avoid oscillation.
+   */
+  ignoreDanger?: boolean;
   /**
    * Loot chest tiles stepped on (and the chest a bumped monster leaves) by
    * detour, when every living member is at 60%+ health — a trap could hurt
@@ -322,6 +327,7 @@ async function journeyToGoalInner(
   let noProgress = 0;
   let asideRun = 0;
   let holds = 0; // consecutive pre-contact holds (bounded; reset on a successful step)
+  let windWaits = 0; // aboard-ship wind-blocked no-steps (wait for reroll; not a route poison)
   for (let step = 0; step < maxSteps; step++) {
     if (world.done || stopped(world, opts)) return 'stopped';
     if (world.resurrecting || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return 'dead';
@@ -378,14 +384,38 @@ async function journeyToGoalInner(
       return 'hurt';
     recent.push(keyOf(world.x, world.y));
     if (recent.length > 8) recent.shift();
+    const aboardShip = world.party.shape === PartyShape.Frigate;
     const tabu = new Set([...recent.slice(0, -1), ...blocked]);
-    const navOpts = { tabu, avoidEdges: world.inTownOrCastle };
+    // Aboard ship: pirates/sea monsters are bumpable (combat) and must not
+    // deadlock the only water lane (observed: seed 7 5-cheat, 155 journey:aside
+    // stalls sailing to Snake because movable blockers hard-walled navPath).
+    // In towns/castles movable NPCs are bumpable (talk) and wander; treat as
+    // passable so a single NPC in a doorway does not wall off walkOutOfTown /
+    // castle navigation (observed: seed 2 5-cheat serpent, LB Castle maxSteps
+    // loop at 42-44,17-20 while gate 31-33,63 was reachable but NPC-blocked).
+    // On-foot overworld (Sosaria/Ambrosia) must also allow movable monsters:
+    // a hard wall deadlocks narrow approaches (measured: seed 17 Fires 49,34
+    // foot approach blocked by roaming monsters => journey:aside loop). Bumps
+    // trigger combat (auto-combat handles it); danger cost + the pre-contact
+    // hold below still steer around packs when there is room.
+    const navOpts = {
+      tabu,
+      avoidEdges: world.inTownOrCastle,
+      allowMovable:
+        aboardShip ||
+        world.cheats.noFight ||
+        world.inTownOrCastle ||
+        world.party.location === Location.Sosaria ||
+        world.party.location === Location.Ambrosia,
+      // Town/castle bumps are harmless talk (ignore to avoid oscillation); on
+      // Sosaria/Ambrosia ignore danger when combat is non-threatening (noFight
+      // or noHurt) to prevent aside loops around monsters (e.g. 5-cheat seed
+      // 107 Snake sail). Clean runs keep danger scoring on the surface.
+      ignoreDanger: opts.ignoreDanger ?? (world.inTownOrCastle || world.cheats.noFight || world.cheats.noHurt),
+    };
     let dirName = navFirstStep(world, effectiveGoal, navOpts);
     const viaAside = !dirName;
     if (!dirName) dirName = navStepAside(world, navOpts);
-    // Aboard ship a sidestep is tacking along a coast, not being stuck:
-    // confined seas with fleets about need far more patience than a footpath.
-    const aboardShip = world.party.shape === PartyShape.Frigate;
     if (!dirName) {
       world.journeyStats.passes++;
       if (++passes > (aboardShip ? 120 : 40)) {
@@ -459,21 +489,38 @@ async function journeyToGoalInner(
       const n = (bumpCounts.get(keyOf(target.x, target.y)) ?? 0) + 1;
       bumpCounts.set(keyOf(target.x, target.y), n);
       if (n >= 3) bumpGiveUp = true; // a keyless door will not open by trying again
-    } else if (bump) {
+    } else if (bump && bump.kind !== 'person') {
       blocked.add(keyOf(target.x, target.y));
       const n = (bumpCounts.get(keyOf(target.x, target.y)) ?? 0) + 1;
       bumpCounts.set(keyOf(target.x, target.y), n);
       if (n >= 3) bumpGiveUp = true;
     }
-    if (!bump && world.x === before.x && world.y === before.y) {
+    if ((!bump || bump?.kind === 'person') && world.x === before.x && world.y === before.y) {
       // No step happened: against the wind, or the way is shut. Tabu the square and tack/wait.
-      blocked.add(keyOf(target.x, target.y));
-      world.journeyStats.noProgress++;
-      if (++noProgress > 40) {
-        recordStall(world, 'journey:no-progress');
-        return 'unreachable';
+      // Aboard ship this is usually wind (or a ship-passable tile validDir rejects): do not
+      // poison the intended route and do not burn noProgress — wait for wind reroll / a real
+      // unblock. Bounded so a truly stuck ship still stops. (measured: seed 9 5-cheat ambrosia,
+      // wind-blocked whirlpool sail => noProgress 40 => journey:no-progress x6; seed 5 5-cheat
+      // ambrosia, wind-blocked sail poisoned route => aside loop.)
+      // Person bumps (town/castle wandering NPCs): temporary obstacle — do not poison the tile,
+      // but count as no-progress so a truly stuck case still terminates (measured: seed 2 5-cheat
+      // serpent, LB Castle walkOutOfTown maxSteps when NPCs blocked corridor and tiles were
+      // permanently blacklisted by bump handling).
+      if (!aboardShip && bump?.kind !== 'person') blocked.add(keyOf(target.x, target.y));
+      if (aboardShip && bump?.kind !== 'person') {
+        world.journeyStats.passes++;
+        if (++windWaits > 120) {
+          recordStall(world, 'journey:no-progress');
+          return 'unreachable';
+        }
+      } else {
+        world.journeyStats.noProgress++;
+        if (++noProgress > 40) {
+          recordStall(world, bump?.kind === 'person' ? 'journey:blocked-person' : 'journey:no-progress');
+          return 'unreachable';
+        }
       }
-    } else noProgress = 0;
+    } else { noProgress = 0; windWaits = 0; }
     if (world.x !== before.x || world.y !== before.y) holds = 0;
     if (world.resurrecting) return 'dead';
     if (world.done || world.party.location === Location.Dungeon) return world.done ? 'stopped' : 'unreachable';
@@ -510,24 +557,127 @@ export async function journeyTo(
  */
 export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, opts: JourneyOptions = {}): Promise<JourneyResult> {
   if (!world.inTownOrCastle) return 'arrived';
-  // Try each edge, nearest first: not every town edge is walkable (one
-  // town's north border is water — measured: the nearest-edge heuristic
-  // gave up inside town 410 while the west entry edge stood open).
+  // Town/castle exit only: ignore movable-NPC danger costs so wanderer shifts don't
+  // make Dijkstra replan-flip every turn (seed 2 5-cheat: LB Castle serpent walkOutOfTown
+  // oscillated 42-44,17-20 despite a 61-step path to south gate existing). Scoped to
+  // exit intent (not general town nav) to limit global routing perturbation.
+  const exitOpts: JourneyOptions = { ...opts, ignoreDanger: opts.ignoreDanger ?? true };
+  // Exit reachability must match journeyToGoal's town routing: movable NPCs are
+  // bumpable (talk) and wander, so default navPath (treats movables as walls)
+  // can falsely reject an exit that is reachable by bumping through (observed:
+  // seed 112 5-cheat, LB Castle @42,19 marks/serpent maxSteps loop while a path
+  // to south gate 31-33,63 existed but a wandering NPC blocked the corridor).
+  const exitNavOpts = { allowMovable: true, ignoreDanger: exitOpts.ignoreDanger ?? true };
+  const startMapId = world.current.id;
   const size = world.current.size;
-  const edges = [
+  const projections = [
     { x: 0, y: world.y, d: world.x },
     { x: world.x, y: 0, d: world.y },
     { x: size - 1, y: world.y, d: size - 1 - world.x },
     { x: world.x, y: size - 1, d: size - 1 - world.y },
   ].sort((a, b) => a.d - b.d);
   let exit: JourneyResult = 'unreachable';
-  for (const edge of edges) {
-    exit = await journeyTo(world, io, edge, hooks, opts);
-    if (exit === 'arrived') await endTurn(world, io, hooks); // the turn at the edge that takes the party out
-    if (world.onSurface) return 'arrived';
-    if (exit === 'dead') return 'dead';
-    if (exit === 'hurt') return 'hurt';
+  let waitRetries = 0;
+  const waitForVacate = async (): Promise<boolean> => {
+    if (waitRetries >= 3 || !world.inTownOrCastle || world.current.id !== startMapId) return false;
+    waitRetries++;
+    for (let i = 0; i < 4; i++) {
+      if (stopped(world, opts) || world.resurrecting || world.done) return false;
+      if (!world.inTownOrCastle || world.current.id !== startMapId) return false;
+      await endTurn(world, io, hooks);
+      io.redrawMap();
+      if (opts.paceMs) await io.pause(opts.paceMs);
+      if (world.onSurface || world.resurrecting || world.done) return false;
+      if (world.current.id !== startMapId) return false;
+    }
+    return world.inTownOrCastle && !stopped(world, opts);
+  };
+  const finishArrived = async (): Promise<void> => {
+    if (world.x !== 0 && world.y !== 0) {
+      if (world.y === size - 1) world.y = 0;
+      else if (world.x === size - 1) world.x = 0;
+    }
+    await endTurn(world, io, hooks);
+  };
+  const onExitEdge = (x: number, y: number): boolean => {
+    if (x !== 0 && y !== 0 && x !== size - 1 && y !== size - 1) return false;
+    const v = world.getXYVal(x, y);
+    return v !== MapValue.Brick && v !== 0;
+  };
+  const pickExit = (): { x: number; y: number } | null => {
+    let best: { x: number; y: number; len: number } | null = null;
+    for (let i = 0; i < size; i++) {
+      for (const [x, y] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]] as const) {
+        if (!onExitEdge(x, y)) continue;
+        const p = navPath(world, (gx, gy) => gx === x && gy === y, exitNavOpts);
+        if (!p) continue;
+        if (!best || p.length < best.len) best = { x, y, len: p.length };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  };
+  // Misaligned-gate guard (e.g. seed 14/6 5-cheat LB Castle serpent): projections
+  // from (42,19) find long NPC-choked paths (len 131-171) while the real south gate
+  // (33,63) is len 57, so projection-first burns maxSteps loops and never exits.
+  // Try whole-border shortest-path first only when it is clearly shorter than every
+  // projection path, to avoid perturbing normal town exits (RNG/move-count sensitive).
+  {
+    let bestProjLen = Infinity;
+    for (const edge of projections) {
+      const p = navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts);
+      if (p && p.length < bestProjLen) bestProjLen = p.length;
+    }
+    const border = pickExit();
+    const bp = border ? navPath(world, (gx, gy) => gx === border.x && gy === border.y, exitNavOpts) : null;
+    const borderLen = bp ? bp.length : Infinity;
+    if (border && borderLen < Infinity && (bestProjLen === Infinity || borderLen * 2 < bestProjLen)) {
+      for (let attempt = 0; attempt < 4 && !world.onSurface; attempt++) {
+        const target = attempt === 0 ? border : pickExit();
+        if (!target) {
+          if (attempt < 3 && (await waitForVacate())) continue;
+          break;
+        }
+        exit = await journeyTo(world, io, target, hooks, exitOpts);
+        if (exit === 'arrived') await finishArrived();
+        if (world.onSurface) return 'arrived';
+        if (exit === 'dead') return 'dead';
+        if (exit === 'hurt') return 'hurt';
+        if (exit === 'stopped') break;
+        if (exit === 'unreachable' && world.inTownOrCastle && attempt < 3 && (await waitForVacate())) continue;
+        break;
+      }
+    }
+  }
+  for (const edge of projections) {
+    if (!navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts)) continue;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      exit = await journeyTo(world, io, edge, hooks, exitOpts);
+      if (exit === 'arrived') await finishArrived();
+      if (world.onSurface) return 'arrived';
+      if (exit === 'dead') return 'dead';
+      if (exit === 'hurt') return 'hurt';
+      if (exit === 'stopped') break;
+      if (exit === 'unreachable' && world.inTownOrCastle && attempt === 0 && (await waitForVacate())) continue;
+      break;
+    }
     if (exit === 'stopped') break;
+  }
+  if (!world.onSurface) {
+    for (let attempt = 0; attempt < 4 && !world.onSurface; attempt++) {
+      const target = pickExit();
+      if (!target) {
+        if (attempt < 3 && (await waitForVacate())) continue;
+        break;
+      }
+      exit = await journeyTo(world, io, target, hooks, exitOpts);
+      if (exit === 'arrived') await finishArrived();
+      if (world.onSurface) return 'arrived';
+      if (exit === 'dead') return 'dead';
+      if (exit === 'hurt') return 'hurt';
+      if (exit === 'stopped') break;
+      if (exit === 'unreachable' && world.inTownOrCastle && attempt < 3 && (await waitForVacate())) continue;
+      break;
+    }
   }
   if (world.onSurface) return 'arrived';
   return exit === 'stopped' && !world.autoJourney ? 'stopped' : exit;
@@ -630,7 +780,13 @@ function destWaterComponent(world: World, dest: { x: number; y: number }): Set<s
     return [nx, ny];
   };
   const land = (x: number, y: number): boolean => {
-    const v = world.getXYVal(x, y);
+    let v = world.getXYVal(x, y);
+    // Geometric connectivity: a movable monster standing on land does not make
+    // the land nonexistent (the actual walk handles monsters). Without this, a
+    // monster on a small island shrinks the reachable-land set and hides valid
+    // beaches (measured: seed 5 exotics island 19,44 had Orc on 20,44).
+    const slot = world.monsters.at(x, y);
+    if (slot >= 0 && isMovableNpc(world, slot)) v = world.monsters.tileUnder(slot);
     if (v === MapValue.MoonGate) return false;
     if (v === MapValue.Shrine || v === MapValue.LetterI) return true;
     return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
@@ -724,6 +880,8 @@ export async function boardFrigate(world: World, io: GameIO, hooks: TurnHooks, o
 const PIRATE_WAIT_TURNS = 150;
 /** Frozen turns (no movement, no attack) after which a waiting square is given up for the next. */
 const PIRATE_FROZEN_TURNS = 12;
+/** How long to wait at a shore while the known pirates have not moved (global freeze / no approach). */
+const PIRATE_STILL_TURNS = 80;
 /** Waiting squares tried, nearest a pirate first. */
 const PIRATE_SPOTS = 12;
 
@@ -914,7 +1072,7 @@ async function capturePirate(world: World, io: GameIO, hooks: TurnHooks, opts: J
       const moved = near.some((p) => lastAt.get(p.slot) !== `${p.x},${p.y}`);
       frozen = near.length && !moved ? frozen + 1 : 0;
       lastAt = new Map(near.map((p) => [p.slot, `${p.x},${p.y}`]));
-      if (near.length && frozen >= PIRATE_FROZEN_TURNS) break; // frozen out of reach from here: try the next shore
+      if (near.length && frozen >= PIRATE_STILL_TURNS) break; // frozen out of reach from here: try the next shore
       // No usable pirate exists and none can spawn here (Ambrosia): waiting
       // out the full watch at every shore only burns food — move on.
       gone = destComp && !near.length && !world.onSurface ? gone + 1 : 0;
@@ -1003,7 +1161,11 @@ export async function journeyByShip(
   // bridge that vanished when the ship next moved: measured, a hop beach
   // chosen beside a frigate square at the Ambrosia dam, unreachable ashore).
   const landBasic = (x: number, y: number): boolean => {
-    const v = world.getXYVal(x, y);
+    let v = world.getXYVal(x, y);
+    // Geometric connectivity: look through movable monsters to the terrain so a
+    // monster on a small island does not erase land/beach connectivity.
+    const slot = world.monsters.at(x, y);
+    if (slot >= 0 && isMovableNpc(world, slot)) v = world.monsters.tileUnder(slot);
     if (v === MapValue.MoonGate) return false;
     if (v === MapValue.Shrine) return true;
     return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains && v !== MapValue.Frigate;
@@ -1141,9 +1303,22 @@ export async function journeyByShip(
           }
         }
         if (!dist.size) return 'unreachable';
-        const beach = (x: number, y: number) =>
-          world.getXYVal(x, y) === MapValue.Water && neighbours(x, y).some(([nx, ny]) => dist.has(at(nx, ny)));
-        const sailed = await sailAttempts(beach);
+        const waterBeach = (v: number) => v === MapValue.Water || v === MapValue.Frigate;
+        const beach4 = (x: number, y: number) => waterBeach(world.getXYVal(x, y)) && neighbours(x, y).some(([nx, ny]) => dist.has(at(nx, ny)));
+        let sailed = await sailAttempts(beach4);
+        if (sailed === 'unreachable' && world.diagonalMoves) {
+          // Fallback: allow an 8-dir-adjacent beach when the only 4-dir beach is
+          // blocked (e.g. whirlpool/frigate on a single approach square). Only
+          // with diagonal moves enabled, since disembark then requires a diagonal
+          // step to the dest land.
+          const beach8 = (x: number, y: number) =>
+            waterBeach(world.getXYVal(x, y)) &&
+            DIRS8.some(([dx, dy]) => {
+              const n = wrapsNow ? [(((x + dx) % size) + size) % size, (((y + dy) % size) + size) % size] : step8(x, y, dx, dy);
+              return n !== null && dist.has(at(n[0] as number, n[1] as number));
+            });
+          sailed = await sailAttempts(beach8);
+        }
         if (sailed !== 'arrived') return sailed;
         leaveCraft(world, io);
         if (world.party.shape !== PartyShape.OnFoot) return 'unreachable';
@@ -1214,8 +1389,25 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
     // turns, so wait it out aboard and sail again (measured: entry sail
     // failing outright on one headwind roll in chained 07).
     let r: JourneyResult = 'unreachable';
-    for (let attempt = 0; attempt < 6; attempt++) {
-      r = await journeyToGoal(world, io, (x, y) => x === world.whirlpool.x && y === world.whirlpool.y, hooks, opts);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      // The whirlpool drifts (and its tile is redrawn only when in view).
+      // If it is not currently pathable (drifted into a temporarily
+      // unreachable spot / blocked channel), wait for it to move instead of
+      // burning a 60-aside journey that can never reach it.
+      const whirlGoal = (x: number, y: number) => x === world.whirlpool.x && y === world.whirlpool.y;
+      if (world.party.shape === PartyShape.Frigate && !navPath(world, whirlGoal, { allowMovable: true })) {
+        for (let t = 0; t < 64; t++) {
+          if (world.done || stopped(world, opts)) return 'stopped';
+          if (world.resurrecting) return 'dead';
+          await endTurn(world, io, hooks);
+          if (opts.paceMs) await io.pause(opts.paceMs);
+          if (atWhirlpool()) { r = 'arrived'; break; }
+          if (world.current.id !== startMapId) return 'arrived';
+        }
+        if (r === 'arrived' || world.current.id !== startMapId) return 'arrived';
+        continue;
+      }
+      r = await journeyToGoal(world, io, whirlGoal, hooks, opts);
       if (world.current.id !== startMapId) return 'arrived'; // a drawn tile carried them through mid-journey
       if (r === 'arrived' || r === 'stopped' || r === 'dead' || r === 'hurt') break;
       for (let t = 0; t < 64; t++) {

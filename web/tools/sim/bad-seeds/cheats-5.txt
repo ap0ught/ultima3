@@ -1,0 +1,26 @@
+# 5-cheat bad seeds (oneHit,infiniteGold,noHurt,fullMp,supplies; no noFight; standard party)
+# format: seed<TAB>lastGoal<TAB>note
+# source: diag-seed1-50 (maxMoves 200000 maxMs 120000, --no-tombstones-file) + diag-seed101-120b
+
+# --- seeds 1-50 (36/50 won, 14 failed, 0 dead, 0 stalled) ---
+1	ambrosia	Sosaria @37,53 on foot (marks 80 kings only; ambrosia not completed)
+3	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+6	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+8	ambrosia	Sosaria @15,16 aboard frigate (marks 8f, has all 4 cards on member 0; ambrosia leg not completed)
+14	exotics	LB Castle @42,19 (marks ff, regressed to exotics goal late; exotics not re-acquired)
+17	marks	Sosaria @61,19 aboard frigate (marks bf missing Snake; marks not completed)
+25	serpent	LB Castle @43,18 maxSteps loop (marks ff, alive 4)
+28	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+33	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+34	ambrosia	LB Castle @32,15 (marks 81; ambrosia not completed)
+44	exotics	Sosaria @33,42 on foot (marks 80 kings only; stuck early exotics)
+45	exotics	Sosaria @46,11 on foot (marks 80 kings only; stuck early exotics)
+46	exodus	Sosaria @10,55 aboard frigate (marks ff, all marks+serpent done; exodus not inserted/completed)
+47	serpent	LB Castle @43,17 maxSteps loop (marks ff, alive 4)
+
+# --- seeds 101-120 (15/20 won, 5 failed, 0 dead, 0 stalled) ---
+107	serpent	LB Castle @42,17 maxSteps loop (marks ff, alive 4)
+109	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+111	exotics	Sosaria @38,7 on foot (marks 80 kings only; stuck early exotics)
+112	serpent	Sosaria @11,54 aboard frigate (marks ff; serpent phase ended badly)
+117	serpent	LB Castle @43,18 maxSteps loop (marks ff, alive 4)

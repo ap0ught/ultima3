@@ -183,8 +183,14 @@ export function navBlockers(world: World): NavBlockers {
  * past Whirlpool, or named here).
  */
 export function terrainOpen(world: World, x: number, y: number, isGoal: boolean): boolean {
-  const v = world.getXYVal(x, y);
-  if (world.party.shape === PartyShape.Frigate) return v === MapValue.Water || (isGoal && v === MapValue.Whirlpool);
+  let v = world.getXYVal(x, y);
+  // noFight: quick contact removes the monster (attackMonster), so route through movable monsters as if on their underlying terrain.
+  // In towns/castles a bump is a person (talk), not a removable monster - keep them blocking.
+  if (world.cheats.noFight && !world.inTownOrCastle) {
+    const slot = world.monsters.at(x, y);
+    if (slot >= 0 && isMovableNpc(world, slot)) v = world.monsters.tileUnder(slot);
+  }
+  if (world.party.shape === PartyShape.Frigate) return v === MapValue.Water || v === MapValue.Frigate || (isGoal && v === MapValue.Whirlpool);
   if (v === MapValue.MoonGate) return isGoal;
   // A locked door is routable: stepping into it bump-unlocks (journeyToGoal),
   // and a keyless party gives up there by the bump bound instead.
@@ -209,6 +215,20 @@ export interface NavOptions {
    * as a goal (leaving), which is the one legitimate reason to stand there.
    */
   avoidEdges?: boolean;
+  /**
+   * Treat movable NPCs/monsters as traversable (a bump handles them) instead of
+   * hard walls. Default: only in noFight surface mode (where contact removes the
+   * monster). Aboard a ship on Sosaria, routing through pirates is required to
+   * avoid deadlocking on narrow sea lanes.
+   */
+  allowMovable?: boolean;
+  /**
+   * Ignore movable-NPC danger costs in path scoring. In towns/castles danger
+   * is only "a wanderer might step here" (bump=talk, harmless) and the soft
+   * penalty destabilises replanned paths into oscillation loops; Sosaria keeps
+   * danger costs where they represent real combat threat.
+   */
+  ignoreDanger?: boolean;
 }
 
 /**
@@ -308,9 +328,13 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
       if (opts.avoidEdges && !isGoal && (nx === 0 || ny === 0)) continue;
       if (!terrainOpen(world, nx, ny, isGoal)) continue;
       if (fixedN.has(nk) && !isGoal) continue;
-      if (movableN.has(nk) && !isGoal) continue;
+      // noFight: quick contact removes the monster (see attackMonster) so don't hard-wall the route; the journey bump will clear it.
+      // In towns/castles bumps are persons (not removed), so keep them blocking.
+      // Aboard a ship (or explicit allowMovable) movable blockers are bumpable (combat) rather than route-deadlocking.
+      const allowMovable = opts.allowMovable ?? (world.cheats.noFight && !world.inTownOrCastle);
+      if (movableN.has(nk) && !isGoal && !allowMovable) continue;
       let step = 1;
-      step += dangerCostN.get(nk) ?? 0;
+      if (!opts.ignoreDanger) step += dangerCostN.get(nk) ?? 0;
       if (tabuN?.has(nk)) step += TABU_COST;
       if ((fixedN.has(nk) || movableN.has(nk)) && isGoal) step += OCCUPIED_GOAL_COST;
       const next = cost + step;
@@ -355,6 +379,7 @@ export function navStepAside(world: World, opts: NavOptions = {}): NavDir | null
   const tabu = opts.tabu ?? new Set<string>();
   const { fixed, movable, danger } = navBlockers(world);
   let best: { dir: NavDir; score: number } | null = null;
+  const allowMovable = opts.allowMovable ?? (world.cheats.noFight && !world.inTownOrCastle);
   for (const { dir, dx, dy } of DIRS) {
     let nx = world.x + dx;
     let ny = world.y + dy;
@@ -364,8 +389,8 @@ export function navStepAside(world: World, opts: NavOptions = {}): NavDir | null
     } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
     const k = keyOf(nx, ny);
     if (opts.avoidEdges && (nx === 0 || ny === 0)) continue;
-    if (!terrainOpen(world, nx, ny, false) || fixed.has(k) || movable.has(k)) continue;
-    const score = (danger.has(k) ? 100 : 0) + (tabu.has(k) ? 10 : 0);
+    if (!terrainOpen(world, nx, ny, false) || fixed.has(k) || (movable.has(k) && !allowMovable)) continue;
+    const score = (!opts.ignoreDanger && danger.has(k) ? 100 : 0) + (tabu.has(k) ? 10 : 0);
     if (!best || score < best.score) best = { dir, score };
   }
   return best?.dir ?? null;

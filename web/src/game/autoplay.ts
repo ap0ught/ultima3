@@ -426,8 +426,11 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
  * (grind bounds-exhausted proceed-anyway is still right for Kings/dig
  * travel, where HP-100 parties demonstrably brand/dig — Ambrosia's ship
  * fights are the different case).
+ * noFight cheat: no combat/XP, so the HP gate is unreachable and the
+ * danger it guards against is absent.
  */
 export function ambrosiaProceedable(world: World): boolean {
+  if (world.cheats.noFight) return aliveMembers(world).length > 0;
   return aliveMembers(world).some((m) => world.member(m).maxHitPoints >= 300);
 }
 
@@ -605,7 +608,7 @@ export async function grindUntilReady(
         if (t === MapValue.Orc) orcNear = true;
       }
       const huntGoal = orcNear ? besideMonster : anyNear ? besideAnyMonster : null;
-      const hunt = huntGoal
+      let hunt = huntGoal
         ? await journeyToGoal(world, io, huntGoal, hooks, {
             ...opts,
             maxSteps: 60,
@@ -614,6 +617,19 @@ export async function grindUntilReady(
             stopOutside: { x: anchor.x, y: anchor.y, radius: radiusNow },
           })
         : 'unreachable';
+      // Orcs are preferred (cheaper fights) but an Orc "near" by manhattan
+      // distance can be unreachable on foot (water/terrain split, e.g. Fawn's
+      // coastal peninsula). Fall back to any reachable monster instead of
+      // asiding/idling forever.
+      if (hunt === 'unreachable' && orcNear && anyNear) {
+        hunt = await journeyToGoal(world, io, besideAnyMonster, hooks, {
+          ...opts,
+          maxSteps: 60,
+          stopWhenHurtBelow: 70,
+          harvestRadius: { x: anchor.x, y: anchor.y, radius: radiusNow },
+          stopOutside: { x: anchor.x, y: anchor.y, radius: radiusNow },
+        });
+      }
       if (hunt === 'stopped') return 'stopped';
       if (hunt === 'dead') return 'dead';
       if (hunt === 'hurt') break; // below the fight line mid-leg: round ends, prepare mends
@@ -761,7 +777,8 @@ export function retryBackoffLevel(deaths: number, hurts: number): number {
 export function retryBackoffReady(world: World, level: number, escalation: ExoticsRetryEscalation = 'topoff100'): boolean {
   const alive = aliveMembers(world);
   if (!alive.length) return false;
-  if (!alive.some((m) => world.member(m).maxHitPoints > 150)) return false;
+  // noFight blocks combat XP so the 150-maxHP gate is unreachable; don't deadlock retries.
+  if (!world.cheats.noFight && !alive.some((m) => world.member(m).maxHitPoints > 150)) return false;
   if (level <= 0) return true;
   const hpOk = (pct: number) => alive.every((m) => world.member(m).hitPoints * 100 >= world.member(m).maxHitPoints * pct);
   if (level === 1) return hpOk(90);
@@ -949,6 +966,14 @@ export async function digAtSite(
 ): Promise<LegResult> {
   const out = legOf(await walkOutOfTown(world, io, hooks, opts));
   if (out !== 'ok') return out;
+  // Exotics sites are on Sosaria; prepareAtTown leaves the party inside a
+  // town/castle and (with supplies cheat) food never hits 0, so the
+  // food-branch walk-out below would be skipped. Leave now so we path on
+  // the Sosaria map, not the town map.
+  if (world.inTownOrCastle) {
+    const out0 = legOf(await walkOutOfTown(world, io, hooks, opts));
+    if (out0 !== 'ok') return out0;
+  }
   // Never walk to a dig site on an empty larder: long travel (capture
   // waits, sea crossings) eats the pooled food en route, and starvation
   // damage is a death cause of its own — re-prepare (grocer) first when
@@ -960,8 +985,16 @@ export async function digAtSite(
     const out2 = legOf(await walkOutOfTown(world, io, hooks, opts));
     if (out2 !== 'ok') return out2;
   }
-  let r = await journeyTo(world, io, site, hooks, opts);
-  if (r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
+  // Exotics dig sites (33,3 weapon, 19,44 armour) sit on small Sosaria
+  // islands with no foot route from the mainland: a foot journey burns the
+  // 12-step aside budget, scrambles position, then falls back to ship anyway.
+  // Detect foot-unreachable sites up front and sail directly (journeyByShip
+  // sails to an adjacent beach, disembarks, and walks the last land step).
+  const footReachable = navPath(world, (x, y) => x === site.x && y === site.y) !== null;
+  let r = footReachable
+    ? await journeyTo(world, io, site, hooks, opts)
+    : await journeyByShip(world, io, site, hooks, opts);
+  if (footReachable && r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
   const leg = legOf(r);
   if (leg !== 'ok') return leg;
   const policy = autoplayPolicyIo(world, io, state);
@@ -1627,10 +1660,13 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     //   survival margin for dig travel comes from hurt-stop + town healing,
     //   not from the level number. Py-exodus digs at ~500 HP after a long
     //   castle-patrol grind our hunt economy cannot yet replicate safely.
+    //   noFight cheat: combat XP cannot be gained and pirateDue is relaxed
+    //   for the same reason, so skip the futile XP gate.
     // - ambrosia: ALL at 400. Survival margin for the pirate-capture fight
     //   plus sea-monster ambushes on the shrine sails (a 400-HP party held
     //   ~450 HP of losses across capture+tour in probes; 100-HP parties
     //   wiped in the same fights).
+    //   noFight cheat: no combat XP possible, so HP gate is unreachable.
     // - marks/serpent/exodus: ALL at 600. Deeper dungeon encounter tiers
     //   (Fires/Snake branding runs) and Exodus-castle fireball attrition;
     //   extrapolating the 400->800 probe survival curve, 600 is the floor
@@ -1642,9 +1678,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         : goal === 'exotics'
           ? retryLevel >= 2 && escalation !== 'topoff100'
             ? (w) => retryBackoffReady(w, 2, escalation)
-            : (w) => aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
+            : (w) => w.cheats.noFight || aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
           : goal === 'ambrosia'
-            ? (w) => partyReady(w, 400)
+            ? (w) => w.cheats.noFight || partyReady(w, 400)
             : (w) => partyReady(w, 600);
     if (!inCastleExodus && grindReady && !grindReady(world)) {
       const ground = await grindUntilReady(world, io, hooks, opts, grindReady);

@@ -118,7 +118,10 @@ export function validTrans(world: World, dir: Compass): boolean {
  */
 export async function validDir(world: World, io: GameIO, value: number): Promise<boolean> {
   if (world.party.shape === PartyShape.Frigate) {
-    return value === MapValue.Water || value === MapValue.Whirlpool;
+    // Unmanned frigate tiles (0x2c) are passable water for ships (nav routes through them;
+    // exit() allows disembarking on them). Without this, navPath proposes them but move()
+    // rejects them as invalid terrain => deterministic no-step/noProgress loop.
+    return value === MapValue.Water || value === MapValue.Whirlpool || value === MapValue.Frigate;
   }
 
   let goodPlace = false;
@@ -373,7 +376,7 @@ export function exit(world: World, io: GameIO): void {
     return;
   }
   const here = world.getXYVal(world.x, world.y);
-  if (here > MapValue.Grass) {
+  if (here > MapValue.Grass && !(world.party.shape === PartyShape.Frigate && here === MapValue.Frigate)) {
     // Only water (for a ship) or grass (for a horse) can hold the mount.
     io.printMessage(Msg.Exit);
     io.print('\n');

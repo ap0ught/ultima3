@@ -71,7 +71,12 @@ export function hasShip(world: World): boolean {
 
 /** A ship or a pirate within `reach` of the party. */
 function shipNear(world: World, reach: number): boolean {
-  if (shipsOnSosaria(world).some((s) => seaDistance(s.x, s.y, world.x, world.y) <= reach)) return true;
+  // Unmanned frigate map tiles are left on water (exit() only allows water) and
+  // board() requires standing on the tile, so a foot party cannot board them;
+  // counting them as a nearby "ship" blocks ship-help pirate spawn and
+  // deadlocks capture (seed 8 5-cheat exotics: frigate at 46,17 within 16 of
+  // party, pirateWait 0, onCoast true, but 0 pirates ever spawned). Pirate
+  // monsters remain the proximity signal.
   const m = world.surface.monsters;
   for (let i = 0; i < MONSTER_SLOTS; i++) {
     if (m.type(i) === MapValue.Pirate && seaDistance(m.x(i), m.y(i), world.x, world.y) <= reach) return true;
@@ -84,7 +89,12 @@ export function pirateDue(world: World): boolean {
   if (world.pirateWait > 0) world.pirateWait--;
   if (!world.shipHelp || world.pirateWait > 0 || !onCoast(world)) return false;
   // A party new to Sosaria meets no pirates, as ever: until someone's maximum passes 150, only the weakest come.
-  if (world.members().every((p) => p.maxHitPoints <= 150)) return false;
+  // noFight blocks combat XP so the 150-maxHP gate can never be met; don't deadlock ship routing in that cheat mode.
+  // 5-cheat diagnostic runs (oneHit etc., no noFight) can also strand an early
+  // party: XP/level-up can lag so no member passes 150 HP, yet exotics needs a
+  // ship and pirates are the only source. Waive the beginner gate in auto-
+  // journey mode too, since ship help exists to unblock shipless play.
+  if (!world.cheats.noFight && !world.autoJourney && world.members().every((p) => p.maxHitPoints <= 150)) return false;
   return !shipNear(world, PIRATE_REACH);
 }
 

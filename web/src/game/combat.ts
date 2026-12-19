@@ -309,7 +309,7 @@ function memberCanStand(tile: number): boolean {
  */
 export async function attackMonster(world: World, io: GameIO, index: number, quick = false): Promise<void> {
   // NOFIGHT (cheats.ts): a fight the monster or the party's step started never happens; the Attack command's still does.
-  if (quick && world.cheats.noFight) return;
+  // Still remove the monster (and leave its chest/frigate) so it doesn't become a permanent blocker in narrow terrain.
   const m = world.monsters;
   const x = m.x(index);
   const y = m.y(index);
@@ -324,6 +324,7 @@ export async function attackMonster(world: World, io: GameIO, index: number, qui
     limitShips(world);
   }
   io.redrawMap();
+  if (quick && world.cheats.noFight) return;
   if (quick && (await quickFight(world, io, shape, variant, { x, y }))) return;
   await combat(world, io, shape, variant);
 }

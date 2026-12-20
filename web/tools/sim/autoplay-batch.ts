@@ -29,6 +29,7 @@ import { playSeed, type CheatName, type RunOutcome } from './seeded-run.ts';
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { buildTombstonesFile, readTombstonesFile, writeTombstonesFile, type CohortOutcome } from './tombstones-file.ts';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -38,6 +39,10 @@ const FIRST = Number(arg('seed') ?? 1);
 const MAX_MOVES = Number(arg('maxMoves') ?? 400_000);
 const MAX_MS = Number(arg('maxMs') ?? 180_000);
 const LOG = args.includes('log');
+const JSON_OUT =
+  arg('json') ??
+  arg('jsonOut') ??
+  (args.includes('--json') ? args[args.indexOf('--json') + 1] : args.includes('--json-out') ? args[args.indexOf('--json-out') + 1] : undefined);
 /**
  * Diagnostic cheat mode: `--cheats oneHit,infiniteGold,noHurt,fullMp,supplies,noFight`
  * (or cheats=...). Output is labelled DIAGNOSTIC and assertNoCheats is bypassed
@@ -151,6 +156,29 @@ const tombstonesHead = {
   commit: gitOut('git status --porcelain') ? 'dirty' : gitOut('git rev-parse --short HEAD') || 'nogit',
   branch: gitOut('git branch --show-current') || 'nogit',
 };
+const runMeta = () => ({
+  timestamp: new Date().toISOString(),
+  node: process.version,
+  platform: process.platform,
+  argv: process.argv.slice(2),
+  cwd: process.cwd(),
+  commit: tombstonesHead.commit,
+  branch: tombstonesHead.branch,
+  rev: gitOut('git rev-parse HEAD') || 'nogit',
+  dirty: !!gitOut('git status --porcelain'),
+  seeds: SEEDS,
+  seedStart: FIRST,
+  maxMoves: MAX_MOVES,
+  maxMs: MAX_MS,
+  rules: RULES,
+  party: PARTY,
+  reserve: RESERVE,
+  cheats: [...DIAGNOSTIC_CHEATS],
+  faithful: FAITHFUL,
+  horses: HORSES,
+  retryEscalation: RETRY_ESCALATION_ARG ?? null,
+  retryArming: RETRY_ARMING_ARG ?? null,
+});
 let tombstonesExisting = tombstonesSkip ? null : readTombstonesFile(tombstonesPath);
 const writeTombstonesLive = (complete: boolean): void => {
   if (tombstonesSkip) return;
@@ -216,6 +244,7 @@ for (let i = 0; i < SEEDS; i++) {
       (HORSES ? ` horses:${o.horses}` : '') +
       (RESERVE !== 'off' ? ` reserve:${RESERVE}` : ''),
   );
+  console.log(`  sig: ${o.signature}`);
   if (o.milestoneFiles.length) console.log(`  milestone saves seed${o.seed}: ${o.milestoneFiles.join(', ')}`);
   if (o.end === 'dead' || o.end === 'failed') {
     for (const t of o.tombstones)
@@ -393,4 +422,45 @@ if (outcomes.some((o) => o.end === 'stalled'))
 // Finalize the canonical tombstones file (history entry appended there).
 writeTombstonesLive(true);
 if (!tombstonesSkip) console.log(`tombstones file: ${tombstonesPath} (complete)`);
+if (JSON_OUT) {
+  const summary = {
+    meta: runMeta(),
+    totals: {
+      seeds: SEEDS,
+      won: wins.length,
+      dead: outcomes.filter((o) => o.end === 'dead').length,
+      failed: outcomes.filter((o) => o.end === 'failed').length,
+      stalled: outcomes.filter((o) => o.end === 'stalled').length,
+      crash: outcomes.filter((o) => o.end === 'crash').length,
+      medianMovesToWin: median,
+    },
+    seeds: outcomes.map((o) => ({
+      seed: o.seed,
+      end: o.end,
+      moves: o.moves,
+      ms: o.ms,
+      goals: o.goals,
+      signature: o.signature,
+      invariants: o.invariants,
+      detail: o.detail,
+      milestones: o.milestones,
+      tombstoneCount: o.tombstones.length,
+      stalls: o.stalls.map((s) => ({
+        reason: s.reason,
+        goal: s.goal ?? null,
+        place: s.place,
+        areaKey: s.areaKey,
+        x: s.x,
+        y: s.y,
+        movesAtStall: s.movesAtStall,
+      })),
+      lifetime: o.lifetime,
+      efficiency: o.efficiency,
+    })),
+  };
+  const outPath = JSON_OUT.startsWith('/') ? JSON_OUT : join(process.cwd(), JSON_OUT);
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n');
+  console.log(`json summary: ${outPath}`);
+}
 process.exitCode = failed.length ? 1 : 0;

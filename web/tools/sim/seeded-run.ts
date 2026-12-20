@@ -6,7 +6,7 @@
  */
 import { newWorld, FakeIO, makeHooks } from '../../tests/helpers.ts';
 import type { World, Tombstone, StallRecord, ResurrectionReserveMode } from '../../src/game/world.ts';
-import { inventorySummary, recordStall } from '../../src/game/world.ts';
+import { inventorySummary, recordStall, hasAllExotics, exoticCount } from '../../src/game/world.ts';
 import { Location } from '../../src/game/party.ts';
 import { MapValue } from '../../src/game/tiles.ts';
 import { MapId, type GameResources } from '../../src/data/resources.ts';
@@ -220,6 +220,29 @@ function standardParty(world: World, party: string): void {
   world.autoCombat = true;
 }
 
+export interface RunInvariants {
+  map: number;
+  loc: number;
+  x: number;
+  y: number;
+  shape: number;
+  alive: number;
+  marks: string;
+  marksMask: number;
+  cards: number;
+  exoticWeapons: number;
+  exoticArmour: number;
+  hasAllExotics: boolean;
+  serpentParted: boolean;
+  ambrosia: boolean;
+  gold: number;
+  food: number;
+  torches: number;
+  keys: number;
+  gems: number;
+  lastStall: string | null;
+}
+
 export interface RunOutcome {
   seed: number;
   end: 'won' | 'stopped' | 'dead' | 'failed' | 'stalled' | 'crash';
@@ -227,6 +250,10 @@ export interface RunOutcome {
   ms: number;
   goals: string[];
   detail: string;
+  /** Stable one-line signature for diffing/regression triage. */
+  signature: string;
+  /** Machine-readable end-state invariants for flake/compare tooling. */
+  invariants: RunInvariants;
   tail: string;
   trace: string[];
   tombstones: Tombstone[];
@@ -247,6 +274,43 @@ export interface RunOutcome {
     legOverheads: { name: string; planned: number; actual: number }[];
     reserveViolations: number;
   };
+}
+
+function buildInvariants(world: World): RunInvariants {
+  const marksPer = [0, 1, 2, 3].map((m) => world.member(m).marks & 0xff);
+  const marksMask = marksPer.reduce((a, b) => a | b, 0);
+  // 4 ambrosia shrine cards correspond to mark bits 1,2,4,8 (journalTop).
+  let cards = 0;
+  for (let i = 0; i < 4; i++) if (marksPer.some((mk) => (mk & (1 << i)) !== 0)) cards++;
+  const lastStall = world.stallLog.at(-1)?.reason ?? null;
+  return {
+    map: world.current.id,
+    loc: world.party.location,
+    x: world.x,
+    y: world.y,
+    shape: world.party.shape,
+    alive: [0, 1, 2, 3].filter((m) => world.memberAlive(m)).length,
+    marks: marksPer.map((m) => m.toString(16)).join('/'),
+    marksMask,
+    cards,
+    exoticWeapons: exoticCount(world, true),
+    exoticArmour: exoticCount(world, false),
+    hasAllExotics: hasAllExotics(world),
+    serpentParted: !!world.journal.serpentParted,
+    ambrosia: !!world.journal.ambrosia,
+    gold: world.party.gold,
+    food: world.party.food,
+    torches: world.party.torches,
+    keys: world.party.keys,
+    gems: world.party.gems,
+    lastStall,
+  };
+}
+
+function buildSignature(end: RunOutcome['end'], goals: string[], inv: RunInvariants): string {
+  const lastGoal = goals.at(-1) ?? 'prepare';
+  const stall = inv.lastStall ? ` stall=${inv.lastStall}` : '';
+  return `${end} goal=${lastGoal}${stall} m${inv.map}@${inv.x},${inv.y} loc${inv.loc} sh${inv.shape.toString(16)} mk${inv.marks} cards${inv.cards} ex${inv.exoticWeapons}/${inv.exoticArmour}${inv.hasAllExotics ? '+all' : ''}${inv.serpentParted ? ' serp' : ''}`;
 }
 
 const snapshot = (world: World): string => {
@@ -329,6 +393,8 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       milestoneFiles.push(filename);
     }
   }
+  const invariants = buildInvariants(world);
+  const signature = buildSignature(end, goals, invariants);
   return {
     seed,
     end,
@@ -336,6 +402,8 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     ms: Date.now() - started,
     goals,
     detail: `${detail}; ${snapshot(world)}${end === 'stalled' || end === 'failed' ? ` ${inventorySummary(world)}` : ''}`,
+    signature,
+    invariants,
     tail: io.output.slice(-1200),
     trace,
     tombstones: [...world.deathLog],

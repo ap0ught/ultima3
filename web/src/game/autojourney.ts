@@ -1366,7 +1366,7 @@ export async function journeyByShip(
             waterBeach(world.getXYVal(x, y)) &&
             DIRS8.some(([dx, dy]) => {
               const n = wrapsNow ? [(((x + dx) % size) + size) % size, (((y + dy) % size) + size) % size] : step8(x, y, dx, dy);
-              return n !== null && dist.has(at(n[0] as number, n[1] as number));
+              return n !== null && dist.has(at(n[0], n[1]));
             });
           sailed = await sailAttempts(beach8);
         }

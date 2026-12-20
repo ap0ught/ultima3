@@ -416,7 +416,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   let xpAtStart = 0;
   let levelsAtStart = 0;
   let end: RunOutcome['end'];
-  let goals: string[] = [];
+  let goals: string[];
   // Incremental goal history: a thrown bound/crash never reaches runAutoplay's
   // return, and an empty list would label the failure 'prepare'.
   const goalHistory: string[] = [];

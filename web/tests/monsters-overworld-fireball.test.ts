@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeIO, newWorld } from './helpers.ts';
 import { Location } from '../src/game/party.ts';
 import { MapValue } from '../src/game/tiles.ts';
-import { shoot } from '../src/game/monsters.ts';
+import { moveMonsters, shoot } from '../src/game/monsters.ts';
 import type { MonsterHooks } from '../src/game/monsters.ts';
 
 function placePirate(world: ReturnType<typeof newWorld>, slot: number, x: number, y: number): void {
@@ -61,5 +61,27 @@ describe('overworld pirate fireball encounter rule', () => {
     await shoot(world, 0, hooks, io);
     expect(bombTrap.mock.calls.length).toBe(0);
     expect(attack.mock.calls.length).toBe(0);
+  });
+
+  it('stops monster movement after a Pirate fireball starts combat', async () => {
+    const world = newWorld(1);
+    world.party.location = Location.Sosaria;
+    world.x = 13;
+    world.y = 10;
+    placePirate(world, 31, 15, 10);
+    placePirate(world, 30, 16, 10);
+    vi.spyOn(world.rng, 'range').mockReturnValue(0);
+
+    const io = new FakeIO(world.resources);
+    const attack = vi.fn(async (_i: number) => {});
+    const hooks: MonsterHooks = {
+      attack,
+      bombTrap: vi.fn(async () => {}),
+      showBall: vi.fn(async () => {}),
+    };
+
+    await moveMonsters(world, io, hooks);
+
+    expect(attack).toHaveBeenCalledTimes(1);
   });
 });

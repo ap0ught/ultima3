@@ -182,15 +182,18 @@ export function navBlockers(world: World): NavBlockers {
  * forcefields, mountains and water are not (their map values are at or
  * past Whirlpool, or named here).
  */
-export function terrainOpen(world: World, x: number, y: number, isGoal: boolean): boolean {
+export function terrainOpen(world: World, x: number, y: number, isGoal: boolean, allowMovable = false): boolean {
   let v = world.getXYVal(x, y);
-  // noFight: quick contact removes the monster (attackMonster), so route through movable monsters as if on their underlying terrain.
-  // In towns/castles a bump is a person (talk), not a removable monster - keep them blocking.
-  if (world.cheats.noFight && !world.inTownOrCastle) {
+  // When the routing policy permits bumping a movable occupant (noFight, towns,
+  // ships, explicit allowMovable), judge the square by the terrain underneath
+  // it: the creature's display tile is not the floor or water the party enters.
+  const movableDefault = world.cheats.noFight && !world.inTownOrCastle;
+  if (allowMovable || movableDefault) {
     const slot = world.monsters.at(x, y);
     if (slot >= 0 && isMovableNpc(world, slot)) v = world.monsters.tileUnder(slot);
   }
-  if (world.party.shape === PartyShape.Frigate) return v === MapValue.Water || v === MapValue.Frigate || (isGoal && v === MapValue.Whirlpool);
+  if (world.party.shape === PartyShape.Frigate)
+    return v === MapValue.Water || v === MapValue.Frigate || (isGoal && v === MapValue.Whirlpool);
   if (v === MapValue.MoonGate) return isGoal;
   // A locked door is routable: stepping into it bump-unlocks (journeyToGoal),
   // and a keyless party gives up there by the bump bound instead.
@@ -265,6 +268,10 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
     dangerCostN.set(Number(k.slice(comma + 1)) * size + Number(k.slice(0, comma)), cost);
   }
   const startKey = start.y * size + start.x;
+  // noFight: quick contact removes the monster (see attackMonster) so don't hard-wall the route; the journey bump will clear it.
+  // In towns/castles bumps are persons (not removed), so keep them blocking.
+  // Aboard a ship (or explicit allowMovable) movable blockers are bumpable (combat) rather than route-deadlocking.
+  const allowMovable = opts.allowMovable ?? (world.cheats.noFight && !world.inTownOrCastle);
   const dist = new Float64Array(size * size).fill(Infinity);
   dist[startKey] = 0;
   const prev = new Int32Array(size * size).fill(-1);
@@ -326,12 +333,8 @@ export function navPath(world: World, goal: (x: number, y: number) => boolean, o
       const nk = ny * size + nx;
       const isGoal = goal(nx, ny);
       if (opts.avoidEdges && !isGoal && (nx === 0 || ny === 0)) continue;
-      if (!terrainOpen(world, nx, ny, isGoal)) continue;
+      if (!terrainOpen(world, nx, ny, isGoal, allowMovable)) continue;
       if (fixedN.has(nk) && !isGoal) continue;
-      // noFight: quick contact removes the monster (see attackMonster) so don't hard-wall the route; the journey bump will clear it.
-      // In towns/castles bumps are persons (not removed), so keep them blocking.
-      // Aboard a ship (or explicit allowMovable) movable blockers are bumpable (combat) rather than route-deadlocking.
-      const allowMovable = opts.allowMovable ?? (world.cheats.noFight && !world.inTownOrCastle);
       if (movableN.has(nk) && !isGoal && !allowMovable) continue;
       let step = 1;
       if (!opts.ignoreDanger) step += dangerCostN.get(nk) ?? 0;
@@ -389,7 +392,7 @@ export function navStepAside(world: World, opts: NavOptions = {}): NavDir | null
     } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
     const k = keyOf(nx, ny);
     if (opts.avoidEdges && (nx === 0 || ny === 0)) continue;
-    if (!terrainOpen(world, nx, ny, false) || fixed.has(k) || (movable.has(k) && !allowMovable)) continue;
+    if (!terrainOpen(world, nx, ny, false, allowMovable) || fixed.has(k) || (movable.has(k) && !allowMovable)) continue;
     const score = (!opts.ignoreDanger && danger.has(k) ? 100 : 0) + (tabu.has(k) ? 10 : 0);
     if (!best || score < best.score) best = { dir, score };
   }

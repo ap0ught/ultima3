@@ -20,6 +20,7 @@ import {
   type Starvation,
   type Timer,
   type Tombstone,
+  type TombstoneInventory,
 } from './world.ts';
 import { Location } from './party.ts';
 import { ROSTER_SIZE } from './player.ts';
@@ -147,9 +148,97 @@ function restoreJournal(j: unknown): JournalState {
   return out;
 }
 
+function finiteNumber(v: unknown, fallback = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+function stringOr(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function stringList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
+/** A complete inventory snapshot from a save, or undefined when it is missing or malformed. */
+function restoreInventory(raw: unknown): TombstoneInventory | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const supplies = r.supplies;
+  if (!supplies || typeof supplies !== 'object') return undefined;
+  const s = supplies as Record<string, unknown>;
+  const counts = (v: unknown, length: number): number[] =>
+    Array.from({ length }, (_, i) => Math.max(0, finiteNumber(Array.isArray(v) ? v[i] : undefined)));
+  const weapon = Math.max(0, Math.min(15, Math.trunc(finiteNumber(r.equippedWeapon))));
+  const armour = Math.max(0, Math.min(7, Math.trunc(finiteNumber(r.equippedArmour))));
+  return {
+    equippedWeapon: weapon,
+    equippedArmour: armour,
+    bagWeapons: counts(r.bagWeapons, 16),
+    bagArmour: counts(r.bagArmour, 8),
+    supplies: {
+      gold: Math.max(0, finiteNumber(s.gold)),
+      foodHundredths: Math.max(0, finiteNumber(s.foodHundredths)),
+      keys: Math.max(0, finiteNumber(s.keys)),
+      gems: Math.max(0, finiteNumber(s.gems)),
+      powders: Math.max(0, finiteNumber(s.powders)),
+      torches: Math.max(0, finiteNumber(s.torches)),
+    },
+    mana: Math.max(0, finiteNumber(r.mana)),
+    betterWeaponInBag: r.betterWeaponInBag === true,
+    betterArmourInBag: r.betterArmourInBag === true,
+  };
+}
+
+/** Normalize one deathLog entry from a save; null if it does not even look like a tombstone. */
+function restoreTombstone(raw: unknown): Tombstone | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!Number.isInteger(r.slot) || typeof r.cause !== 'string') return null;
+  const cause = r.cause;
+  const accomplishments = stringList(r.accomplishments);
+  const mapId = finiteNumber(r.mapId);
+  const out: Tombstone = {
+    slot: r.slot as number,
+    name: stringOr(r.name),
+    classLetter: stringOr(r.classLetter, '?'),
+    race: stringOr(r.race),
+    level: finiteNumber(r.level),
+    maxHitPoints: finiteNumber(r.maxHitPoints),
+    cause,
+    killer: stringOr(r.killer, cause),
+    accomplishment: stringOr(r.accomplishment, accomplishments[0] ?? 'No great deeds'),
+    accomplishments,
+    mapId,
+    place: stringOr(r.place),
+    areaKey: stringOr(r.areaKey, `map:${mapId}`),
+    x: finiteNumber(r.x),
+    y: finiteNumber(r.y),
+    inCombatMonsterShape:
+      typeof r.inCombatMonsterShape === 'number' && Number.isFinite(r.inCombatMonsterShape) ? r.inCombatMonsterShape : null,
+    movesAtDeath: finiteNumber(r.movesAtDeath),
+    ageMoves: finiteNumber(r.ageMoves),
+    lifeNumber: finiteNumber(r.lifeNumber, 1),
+    cheatsActive: stringList(r.cheatsActive),
+    revivedCount: finiteNumber(r.revivedCount),
+    revivalMethod: typeof r.revivalMethod === 'string' ? r.revivalMethod : null,
+    damageTaken: finiteNumber(r.damageTaken),
+    damageHealed: finiteNumber(r.damageHealed),
+    damageDealt: finiteNumber(r.damageDealt),
+    kills: finiteNumber(r.kills),
+  };
+  if (typeof r.dungeonLevel === 'number' && Number.isFinite(r.dungeonLevel)) out.dungeonLevel = r.dungeonLevel;
+  const inventory = restoreInventory(r.inventory);
+  if (inventory) out.inventory = inventory;
+  return out;
+}
+
 /** Capture the world. Position is the surface position even when in a town. */
 export function serialize(world: World): SaveData {
-  const onSurface = world.party.location === Location.Sosaria;
+  // A fight on Sosaria keeps the party's map square in world.x/y (returnX/Y is the last door or spawn).
+  const onSurface =
+    world.party.location === Location.Sosaria ||
+    (world.party.location === Location.Combat && world.combat?.previousLocation === Location.Sosaria);
   return {
     version: SAVE_VERSION,
     party: toBase64(world.party.bytes),
@@ -229,9 +318,7 @@ export function restore(world: World, data: SaveData, settings = true): boolean 
     world.tipsNudged = data.tipsNudged !== false;
     if (typeof data.automap === 'string') world.autoMap.fromText(data.automap);
     world.looks = Array.from({ length: ROSTER_SIZE }, (_, slot) => (Array.isArray(data.looks) ? validAppearance(data.looks[slot]) : null));
-    world.deathLog = Array.isArray(data.deathLog)
-      ? data.deathLog.filter((t) => !!t && typeof t === 'object' && Number.isInteger(t.slot) && typeof t.cause === 'string')
-      : [];
+    world.deathLog = Array.isArray(data.deathLog) ? data.deathLog.map(restoreTombstone).filter((t): t is Tombstone => t !== null) : [];
     world.lifeStartMoves = [0, 1, 2, 3].map((i) =>
       Array.isArray(data.lifeStartMoves) && Number.isFinite(data.lifeStartMoves[i]) ? data.lifeStartMoves[i] : 0,
     );
@@ -325,6 +412,7 @@ export const localSave = {
 
 /** localStorage slot for one milestone checkpoint (see autoplay captureMilestone). */
 export const MILESTONE_SAVE_KEY = (id: string): string => `ultima3.milestone.${id}`;
+export const MILESTONE_IDS = ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'] as const;
 
 /**
  * Milestone checkpoint persistence: one localStorage slot per milestone id,
@@ -367,15 +455,20 @@ export const milestoneSave = {
     return data !== null && restore(world, data);
   },
   clear(id: string): void {
+    if (localSave.off) return;
     try {
       localStorage.removeItem(MILESTONE_SAVE_KEY(id));
     } catch {
       /* ignore */
     }
   },
+  /** Drop every stored milestone (new or imported game: another game's checkpoints must not attach). */
+  clearAll(): void {
+    for (const id of MILESTONE_IDS) this.clear(id);
+  },
   /** Repopulate the session mirror from storage (boot; does not touch the live game). */
   loadAll(world: World): void {
-    for (const id of ['kings', 'exotics', 'ambrosia', 'marks', 'serpent', 'exodus'] as const) {
+    for (const id of MILESTONE_IDS) {
       const data = this.readData(id);
       if (data) {
         world.milestoneSaves[id] = data;

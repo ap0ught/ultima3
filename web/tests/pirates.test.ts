@@ -81,6 +81,47 @@ describe('ship help', () => {
     ).toBe(false);
   });
 
+  it('counts a nearby ship only when the party can actually walk to it', () => {
+    const steps = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [1, 1],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+    ] as const;
+    // A frigate on the water beside the party: boardable on foot, so no pirate.
+    const shore = onTheCoast();
+    for (const i of pirates(shore)) shore.monsters.clear(i);
+    const beside = steps
+      .map(([dx, dy]) => ({ x: shore.constrain(shore.x + dx), y: shore.constrain(shore.y + dy) }))
+      .find((p) => shore.getXYVal(p.x, p.y) === MapValue.Water);
+    expect(beside).toBeDefined();
+    shore.putXYVal(MapValue.Frigate, beside!.x, beside!.y);
+    expect(pirateDue(shore)).toBe(false);
+
+    // The same reach, but the ship is offshore, walled in by water: the party
+    // cannot board it, so ship help still sends a pirate.
+    const offshoreWorld = onTheCoast();
+    for (const i of pirates(offshoreWorld)) offshoreWorld.monsters.clear(i);
+    let offshore: { x: number; y: number } | null = null;
+    for (let y = 0; y < 64 && !offshore; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (offshoreWorld.getXYVal(x, y) !== MapValue.Water) continue;
+        const d = seaDistance(x, y, offshoreWorld.x, offshoreWorld.y);
+        if (d >= 6 && d <= PIRATE_REACH) offshore = { x, y };
+      }
+    }
+    expect(offshore).not.toBeNull();
+    for (const [dx, dy] of steps) {
+      offshoreWorld.putXYVal(MapValue.Water, offshoreWorld.constrain(offshore!.x + dx), offshoreWorld.constrain(offshore!.y + dy));
+    }
+    offshoreWorld.putXYVal(MapValue.Frigate, offshore!.x, offshore!.y);
+    expect(pirateDue(offshoreWorld)).toBe(true);
+  });
+
   it('with every slot taken, the pirate takes the place of the creature farthest away', () => {
     const world = onTheCoast();
     const m = world.monsters;

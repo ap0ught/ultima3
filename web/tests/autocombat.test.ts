@@ -220,9 +220,11 @@ describe('auto-combat in a fight', () => {
     world.onAutoCombatChange = () => changes++;
     const io = new FakeIO(world.resources);
     io.keys = [Key.Escape];
-    // After the interruption every turn passes until the fight is over.
+    // After the interruption every turn passes until the fight is over: the
+    // party never strikes back, so the Orc eventually wipes it. The explicit
+    // outcome says so; what this test guards is the interrupted auto-combat.
     io.keyProvider = () => ' ';
-    await expect(combat(world, io, MapValue.Orc >> 1, 0)).resolves.toBeUndefined();
+    await expect(combat(world, io, MapValue.Orc >> 1, 0)).resolves.toBe('resurrecting');
     expect(world.autoCombat).toBe(false);
     expect(changes).toBe(1);
     expect(io.output).toContain('Manual combat');

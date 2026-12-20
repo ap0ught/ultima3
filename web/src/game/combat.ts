@@ -333,7 +333,9 @@ export async function attackMonster(world: World, io: GameIO, index: number, qui
  * Mirrors `Combat()`: set up the arena, then alternate member and monster
  * turns until one side is gone.
  */
-export async function combat(world: World, io: GameIO, monsterShape: number, variant: number): Promise<void> {
+export type CombatOutcome = 'victory' | 'stalemate' | 'wiped' | 'resurrecting';
+
+export async function combat(world: World, io: GameIO, monsterShape: number, variant: number): Promise<CombatOutcome> {
   const previousMusic = world.music;
   world.spellFlags.repond = false;
   world.spellFlags.pontori = false;
@@ -405,15 +407,20 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         lastMonsterHp = monsterHpNow;
         stalemateRounds = 0;
       } else if (++stalemateRounds > 300) {
-        world.party.location = c.previousLocation;
+        c.outcome = 'stalemate';
         io.print('\nStalemate: the fight breaks off.\n');
+        leaveArena(world, io, c, previousMusic);
         await fieldResurrectAfterCombat(world, io);
-        return;
+        return 'stalemate';
       }
       // A party wiped outside combat (poison/starvation in endTurn) has no
       // death event left to trigger checkAllDead: without this bound the
       // round loop spins forever against corpses (batch seed 6).
-      if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
+      if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) {
+        c.outcome = 'wiped';
+        leaveArena(world, io, c, previousMusic);
+        return 'wiped';
+      }
       // A new round: everyone ages, then each member acts.
       c.round++;
       world.noteAreaMove(); // combat turns count toward the combat's area
@@ -421,7 +428,10 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
       io.updateStats();
       for (let member = 0; member < world.party.size; member++) {
         c.activeMember = member;
-        if (world.resurrecting) return;
+        if (world.resurrecting) {
+          c.outcome = 'resurrecting';
+          return 'resurrecting';
+        }
         placeRevived(world, io);
         io.highlightMember(member, true);
         if (world.autoCombat && world.memberAlive(member)) {
@@ -440,9 +450,10 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         io.highlightMember(member, false);
         io.updateStats();
         if (c.monsters.every((m) => m.hp === 0)) {
+          c.outcome = 'victory';
           await victory(world, io, previousMusic);
           await fieldResurrectAfterCombat(world, io);
-          return;
+          return 'victory';
         }
       }
 
@@ -479,17 +490,23 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   }
 }
 
+/** Put the map view and its music back after the arena ends, won or not. */
+function leaveArena(world: World, io: GameIO, c: CombatState, previousMusic: number): void {
+  world.party.location = c.previousLocation;
+  if (world.combat === c) world.combat = null;
+  c.markedMember = -1;
+  io.music(previousMusic);
+  io.showWind();
+  io.redrawMap();
+}
+
 /** Mirrors `Victory()`. */
 async function victory(world: World, io: GameIO, previousMusic: number): Promise<void> {
   const c = world.combat!;
   world.timeNegate = 0;
   io.printMessage(Msg.Victory);
   io.sound(Sound.CombatVictory);
-  world.party.location = c.previousLocation;
-  world.combat = null;
-  io.music(previousMusic);
-  io.showWind();
-  io.redrawMap();
+  leaveArena(world, io, c, previousMusic);
 }
 
 // ---------------------------------------------------------------------------

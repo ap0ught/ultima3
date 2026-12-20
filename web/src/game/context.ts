@@ -289,7 +289,7 @@ function dungeonSuggestions(world: World): string[] {
     if (cell & DungeonCell.LadderDown) out.push('D');
     if (cell & DungeonCell.Chest) out.push('G');
   }
-  if ((world.dungeon.torch === 0 && world.cheats.supplies) || world.party.torches > 0) out.push('I');
+  if (world.dungeon.torch === 0 && (world.cheats.supplies || world.party.torches > 0)) out.push('I');
   return out;
 }
 

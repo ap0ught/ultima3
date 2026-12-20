@@ -42,7 +42,11 @@ const LOG = args.includes('log');
 const JSON_OUT =
   arg('json') ??
   arg('jsonOut') ??
-  (args.includes('--json') ? args[args.indexOf('--json') + 1] : args.includes('--json-out') ? args[args.indexOf('--json-out') + 1] : undefined);
+  (args.includes('--json')
+    ? args[args.indexOf('--json') + 1]
+    : args.includes('--json-out')
+      ? args[args.indexOf('--json-out') + 1]
+      : undefined);
 /**
  * Diagnostic cheat mode: `--cheats oneHit,infiniteGold,noHurt,fullMp,supplies,noFight`
  * (or cheats=...). Output is labelled DIAGNOSTIC and assertNoCheats is bypassed
@@ -131,16 +135,24 @@ const started = Date.now();
 const outcomes: RunOutcome[] = [];
 // Canonical tombstones file (web/tools/sim/tombstone-archive/tombstones.json):
 // rewritten atomically after EVERY seed (complete=false) and finalized at
-// the end (complete=true, history appended). Diagnostic/faithful/horse runs
-// skip the canonical file unless --tombstones <path> is explicit.
+// the end (complete=true, history appended). Diagnostic runs (cheats,
+// faithful, horses, a non-standard party) skip the canonical file unless
+// --tombstones <path> is explicit.
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const tombstonesExplicit = arg('tombstones') ?? (args.includes('--tombstones') ? args[args.indexOf('--tombstones') + 1] : undefined);
 const tombstonesPath = tombstonesExplicit ?? join(scriptDir, 'tombstone-archive', 'tombstones.json');
-const tombstonesSkip = args.includes('--no-tombstones-file') || ((DIAGNOSTIC || FAITHFUL || HORSES) && !tombstonesExplicit);
+const tombstonesSkip =
+  args.includes('--no-tombstones-file') || ((DIAGNOSTIC || FAITHFUL || HORSES || PARTY !== 'standard') && !tombstonesExplicit);
 const tombstonesLabel =
   arg('archive-label') ??
   (args.includes('--archive-label') ? args[args.indexOf('--archive-label') + 1] : undefined) ??
-  (HORSES ? 'horses-diag' : DIAGNOSTIC_CHEATS.length ? `diag-${DIAGNOSTIC_CHEATS.join('-').toLowerCase()}` : 'clean');
+  (HORSES
+    ? 'horses-diag'
+    : DIAGNOSTIC_CHEATS.length
+      ? `diag-${DIAGNOSTIC_CHEATS.join('-').toLowerCase()}`
+      : PARTY !== 'standard'
+        ? `${PARTY}-diag`
+        : 'clean');
 if (!/^[a-z0-9][a-z0-9-]*$/.test(tombstonesLabel)) {
   console.log(`error: bad --archive-label '${tombstonesLabel}' (lowercase letters, digits, dashes)`);
   process.exit(2);

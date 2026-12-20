@@ -10,7 +10,7 @@
  */
 
 import { World } from './world.ts';
-import { Location } from './party.ts';
+import { Location, GOLD_MAX } from './party.ts';
 import { shipsToKeep } from './pirates.ts';
 import { type GameIO, Sound, Music } from './io.ts';
 
@@ -63,9 +63,10 @@ export async function checkAllDead(world: World, io: GameIO): Promise<void> {
   const shadowWasActive = world.party.shadowGold !== null;
   const goldEarnedBefore = world.party.goldEarned;
   const goldSpentBefore = world.party.goldSpent;
+  const allowance = Math.min(GOLD_MAX, 150 * world.party.size);
   if (shadowWasActive) world.party.shadowGold = null; // setter delta from the pinned purse is meaningless here; reseed below
-  world.party.gold = 150 * world.party.size;
-  if (shadowWasActive) world.party.shadowGold = world.party.gold;
+  world.party.gold = allowance;
+  if (shadowWasActive) world.party.shadowGold = allowance; // pinned purse stays at max; shadow is the post-wipe allowance
   world.party.goldEarned = goldEarnedBefore; // the wipe reset itself is neither earned nor spent
   world.party.goldSpent = goldSpentBefore;
   world.party.food = Math.max(world.party.food, 100 * world.party.size);

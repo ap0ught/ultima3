@@ -1231,6 +1231,8 @@ export class Screen implements GameIO {
     const quit: MenuOption[] = canQuit ? [{ key: 'Q', label: 'Quit and save' }] : [];
     // The cheats, in play only: at the title there is no party for them to work on.
     const cheats: MenuOption[] = title === 'Paused' ? [{ key: 'C', label: 'Cheats' }] : [];
+    // Milestone restore switches to Sosaria; combat and dungeon loops would resume stale state after it.
+    const canRestore = title === 'Paused' && !w.combat && w.party.location !== Location.Dungeon;
     let cursor = 0;
     for (;;) {
       // A newer version, in play: its line says the way to it (updateOffer.ts inPlayWay), or opens a release's page.
@@ -1242,7 +1244,7 @@ export class Screen implements GameIO {
         ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
         ...(title === 'Paused' ? [{ key: 'S', label: `Auto speed: ${autoSpeedLabel(w.autoSpeed)}` }] : []),
         ...(title === 'Paused' ? [{ key: 'D', label: 'Tombstones' }] : []),
-        ...(title === 'Paused' ? [{ key: 'M', label: 'Milestone saves' }] : []),
+        ...(canRestore ? [{ key: 'M', label: 'Milestone saves' }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -2102,6 +2104,7 @@ export class Screen implements GameIO {
    */
   private async milestoneSavesMenu(): Promise<boolean> {
     const w = this.world;
+    if (w.combat || w.party.location === Location.Dungeon) return false;
     const captured = MILESTONE_ORDER.filter((id) => w.milestoneCaptured.has(id) || w.milestoneSaves[id]);
     if (!captured.length) {
       await this.showText('Milestone saves', ['No milestone saves yet.']);

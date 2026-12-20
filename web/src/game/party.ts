@@ -184,17 +184,17 @@ export class Party {
     }
     let out = Math.max(0, Math.min(GOLD_MAX, intended));
     if (this.infiniteGold && out < this.gold) out = this.gold; // pinned: decreases ignored while on
+    let reported = delta; // shadow tracks the intended movement; real mode the post-pin actual
     if (this.shadowGold === null) {
       const actual = out - prevReal; // post-pin actual movement (pinned spends freeze at 0)
       if (actual > 0) this.goldEarned += actual;
       else if (actual < 0) this.goldSpent += -actual;
-      this.onGoldDelta?.(actual);
-    } else {
-      this.onGoldDelta?.(delta);
+      reported = actual;
     }
     this.bytes[20] = out & 0xff;
     this.bytes[21] = (out >> 8) & 0xff;
     this.bytes[22] = (out >> 16) & 0xff;
+    this.onGoldDelta?.(reported);
   }
 
   /** The party's food in hundredths of a ration (members eat a tenth of a ration per turn). */

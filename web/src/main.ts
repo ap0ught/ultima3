@@ -292,15 +292,20 @@ async function start(): Promise<void> {
   world.autoMap = new AutoMap();
 
   // Resume the saved game unless the URL asks for a new one (?new).
-  if (params.has('new') || !localSave.read(world)) {
+  const resumed = !params.has('new') && localSave.read(world);
+  if (!resumed) {
     world.newGame();
     world.autoMap.clear();
+    // A new game starts without the previous game's milestone checkpoints.
+    world.milestoneSaves = {};
+    world.milestoneCaptured = new Set();
+    milestoneSave.clearAll();
   }
   // Milestone checkpoints: persist captures to localStorage slots, mirror stored ones back in.
   world.onMilestoneCaptured = (id, data) => {
     milestoneSave.writeData(id, data);
   };
-  milestoneSave.loadAll(world);
+  if (resumed) milestoneSave.loadAll(world);
 
   const sounds = new SoundPlayer();
   sounds.set = prefs.soundSet;
@@ -462,6 +467,10 @@ async function start(): Promise<void> {
         return (e as Error).message;
       }
       if (!restoreExported(world, parsed)) return 'the save does not fit';
+      // The imported game replaces the active one: its milestone checkpoints are not this game's.
+      world.milestoneSaves = {};
+      world.milestoneCaptured = new Set();
+      milestoneSave.clearAll();
       localSave.write(world);
       return null;
     },

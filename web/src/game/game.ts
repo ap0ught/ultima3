@@ -181,7 +181,9 @@ export class Game {
   private async runAutoJourney(): Promise<void> {
     const { world, io } = this;
     const stop = () => !world.autoJourney;
-    const paceMs = AUTO_PACE_MS[world.autoSpeed];
+    // Live accessor: `[` / `]` adjustAutoSpeed updates world.autoSpeed mid-run,
+    // and each pause resolves the current speed instead of a startup snapshot.
+    const paceMs = () => AUTO_PACE_MS[world.autoSpeed];
     // Mark the journey actually running (takeOverAutoJourney's gate): the
     // flag alone is set by the Pause picker while its menu is still open,
     // and menu keypresses there must not disarm what they just armed.

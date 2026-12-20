@@ -31,13 +31,13 @@ import type { World } from './world.ts';
 import { DungeonCell, recordStall } from './world.ts';
 import { type GameIO, Key, type MenuOption } from './io.ts';
 import { runDungeon } from './dungeon.ts';
-import { delegateIo } from './autojourney.ts';
+import { delegateIo, pacePause, type PaceOption } from './autojourney.ts';
 import { Location, GOLD_MAX } from './party.ts';
 import { QUICK_CAST_KEY, SAFE_CHEST_KEY } from './context.ts';
 import { healPlan, partySurvivesBombTrap, safeChestCaster, spellBooks } from './spells.ts';
 import { ROD_BURN } from './whom.ts';
 
-export type AutoDungeonOutcome = 'goal' | 'mark' | 'exited' | 'unreachable' | 'stopped' | 'dead';
+export type AutoDungeonOutcome = 'goal' | 'mark' | 'exited' | 'unreachable' | 'stopped' | 'stalled' | 'dead';
 
 export interface AutoDungeonOptions {
   /** Stop (by climbing out) once the party stands here. */
@@ -57,7 +57,9 @@ export interface AutoDungeonOptions {
    */
   raid?: boolean;
   shouldStop?: () => boolean;
-  paceMs?: number;
+  paceMs?: PaceOption;
+  /** Terminal give-up hands the dungeon to manual play (default); batch runs set false to exit and report 'stalled'. */
+  handOff?: boolean;
 }
 
 const HEAD_X = [0, 1, 0, -1];
@@ -91,6 +93,8 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   const CHEST_ATTEMPTS = 3;
   let mode: 'target' | 'mark' | 'raid' | 'exit' = opts.raid ? 'raid' : opts.mark || opts.markAll ? 'mark' : opts.target ? 'target' : 'exit';
   let manual = false;
+  let terminalManual = false;
+  let stalled = false;
   let markTaken = false;
   let goalReached = false;
   let unreachable = false;
@@ -148,14 +152,14 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
     // party walks into walls until it wipes — found by autoplay-fuzz.)
     if (world.combat) return (await io.waitCommand(scope as never, timeoutMs)) ?? Key.Space;
     if (manual) {
-      if (!isStopped()) manual = false;
+      if (!terminalManual && !isStopped()) manual = false;
       else return (await io.waitCommand(scope as never, timeoutMs)) ?? Key.Space;
     }
     if (isStopped()) {
       manual = true;
       return Key.Escape; // runDungeon opens the Pause menu; resume then reads manual keys
     }
-    if (opts.paceMs) await io.pause(opts.paceMs);
+    await pacePause(io, opts.paceMs);
     // A mark taken last turn (the encounter ran after the step onto it)?
     if (!opts.markAll && !markTaken && [0, 1, 2, 3].some((m) => world.member(m).marks !== marksAtStart[m])) {
       markTaken = true;
@@ -182,7 +186,11 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
         if (away) return away; // sidestep off the cell and re-plan from there
       } else {
         recordStall(world, 'dungeon:no-progress');
-        world.done = true; // truly stuck (sealed pocket): end the run honestly instead of spinning
+        stalled = true;
+        manual = true;
+        terminalManual = true;
+        // Browser runs hand this dungeon to the player; batch runs must return promptly with 'stalled'.
+        if (opts.handOff === false) world.dungeon.exit = true;
         return Key.Escape;
       }
     }
@@ -296,14 +304,14 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
   Object.assign(policy, {
     waitCommand: (scope: string, timeoutMs?: number) => nextKey(scope, timeoutMs),
     // Raw waits are the Time Lord's pause and the wipe prompt's beat: pass them.
-    waitKey: async () => Key.Space,
-    chooseFromList: async (options: MenuOption[]) => options[0]?.key ?? '',
+    waitKey: async () => (manual ? io.waitKey() : Key.Space),
+    chooseFromList: async (options: MenuOption[]) => (manual ? io.chooseFromList(options) : (options[0]?.key ?? '')),
     // Who? prompts outside combat: honour the caller's preferred/only (chest: nimblest; the rod:
     // an unmarked member), and cancel a bare prompt (the fountain asks again and again —
     // declining is the driver's answer). Inside combat, delegate: auto-combat's queued keys
     // are read by the real IO's own prompt implementations.
     chooseMember: async (only?: number[], preferred?: number) => {
-      if (world.combat) return io.chooseMember(only, preferred);
+      if (world.combat || manual) return io.chooseMember(only, preferred);
       if (preferred !== undefined && preferred >= 0) return preferred + 1;
       if (only?.length) return only[0] + 1;
       return 0;
@@ -332,6 +340,7 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
     world.autoCombat = prevAutoCombat;
   }
   if (world.resurrecting || world.done) return world.resurrecting ? 'dead' : 'stopped';
+  if (stalled) return 'stalled';
   if (manual) return 'stopped';
   if (markTaken) return 'mark';
   if (goalReached) return 'goal';

@@ -294,9 +294,23 @@ export async function modifyOrder(world: World, io: GameIO): Promise<void> {
   const b = await io.chooseMember();
   if (b === 0) return cancelled(world, io);
   if (b < 1 || b > 4 || a === b) return io.printMessage(Msg.Aborted);
-  const ra = world.party.memberRosterNumber(a - 1);
-  world.party.setMemberRosterNumber(a - 1, world.party.memberRosterNumber(b - 1));
-  world.party.setMemberRosterNumber(b - 1, ra);
+  const ia = a - 1;
+  const ib = b - 1;
+  const ra = world.party.memberRosterNumber(ia);
+  world.party.setMemberRosterNumber(ia, world.party.memberRosterNumber(ib));
+  world.party.setMemberRosterNumber(ib, ra);
+  // Lifetime counters are indexed by marching slot, so move them with the
+  // characters whose history they record.
+  const swap = <T>(arr: T[]): void => {
+    const tmp = arr[ia];
+    arr[ia] = arr[ib];
+    arr[ib] = tmp;
+  };
+  swap(world.memberStats);
+  swap(world.lifeStartMoves);
+  swap(world.deathCounts);
+  swap(world.revivedCounts);
+  swap(world.lastRevivalMethod);
   io.updateStats(true);
   io.printMessage(Msg.Exchanged);
 }

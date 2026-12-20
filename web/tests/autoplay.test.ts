@@ -777,6 +777,12 @@ describe('grindUntilReady', () => {
     for (const line of trace) {
       const at = /at (\d+),(\d+) map(\d+)$/.exec(line);
       if (!at || at[3] !== '420') continue;
+      // A round that ends under the 70% retreat line stops wherever the last
+      // fight left it (the hunt's stopOutside guard returns 'hurt' as soon as
+      // the next step would leave the diamond). The party heals in town before
+      // the next hunt, so the patrol bound is asserted for healthy rounds.
+      const minHp = Number(/minHP (\d+)%/.exec(line)?.[1] ?? 100);
+      if (minHp < 70) continue;
       const d = Math.abs(Number(at[1]) - 46) + Math.abs(Number(at[2]) - 19);
       const wrapped = Math.min(d, 128 - d);
       expect(wrapped).toBeLessThanOrEqual(16);

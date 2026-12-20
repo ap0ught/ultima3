@@ -71,15 +71,43 @@ export function hasShip(world: World): boolean {
 
 /** A ship or a pirate within `reach` of the party. */
 function shipNear(world: World, reach: number): boolean {
-  // Unmanned frigate map tiles are left on water (exit() only allows water) and
-  // board() requires standing on the tile, so a foot party cannot board them;
-  // counting them as a nearby "ship" blocks ship-help pirate spawn and
-  // deadlocks capture (seed 8 5-cheat exotics: frigate at 46,17 within 16 of
-  // party, pirateWait 0, onCoast true, but 0 pirates ever spawned). Pirate
-  // monsters remain the proximity signal.
   const m = world.surface.monsters;
   for (let i = 0; i < MONSTER_SLOTS; i++) {
     if (m.type(i) === MapValue.Pirate && seaDistance(m.x(i), m.y(i), world.x, world.y) <= reach) return true;
+  }
+  // An unmanned frigate only counts when the foot party can actually walk to
+  // it and board: an offshore frigate on water is unreachable and must not
+  // suppress ship help (or a coastal party with a ship across open water
+  // would never be sent a pirate).
+  const nearby = shipsOnSosaria(world).filter((s) => seaDistance(s.x, s.y, world.x, world.y) <= reach);
+  if (!nearby.length) return false;
+  const walkable = (x: number, y: number): boolean => {
+    let v = world.surface.tiles[wrap(y) * SIZE + wrap(x)];
+    const slot = m.at(wrap(x), wrap(y));
+    if (slot >= 0 && m.type(slot) >= MapValue.Serpent) v = m.tileUnder(slot);
+    return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
+  };
+  const cardinal: readonly (readonly [number, number])[] = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ];
+  const dirs = world.diagonalMoves ? STEPS : cardinal;
+  const targets = new Set(nearby.map((s) => wrap(s.y) * SIZE + wrap(s.x)));
+  const seen = new Set<number>([wrap(world.y) * SIZE + wrap(world.x)]);
+  const q: [number, number][] = [[wrap(world.x), wrap(world.y)]];
+  while (q.length) {
+    const [x, y] = q.shift()!;
+    for (const [dx, dy] of dirs) {
+      const nx = wrap(x + dx);
+      const ny = wrap(y + dy);
+      const k = ny * SIZE + nx;
+      if (seen.has(k) || !walkable(nx, ny)) continue;
+      if (targets.has(k)) return true;
+      seen.add(k);
+      q.push([nx, ny]);
+    }
   }
   return false;
 }

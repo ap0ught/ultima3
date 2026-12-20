@@ -141,6 +141,22 @@ describe('runAutoDungeon', () => {
     expect(outcome).toBe('stopped');
   });
 
+  it("after a manual takeover, follow-up prompts read the player's keys, not the policy's", async () => {
+    const { world, io } = dungeon();
+    world.x = 4;
+    let checks = 0;
+    const before = [0, 1, 2, 3].map((m) => world.party.memberRosterNumber(m));
+    // Manual: Order, swap members 2 and 3, then west, west to the ladder, klimb out.
+    // The policy would cancel a bare "Who?" without consuming a key, so the
+    // roster swap proves chooseMember handed the prompts to the player.
+    io.keys = ['M', '2', '3', '4', '4', 'K'];
+    const outcome = await runAutoDungeon(world, io, { shouldStop: () => ++checks > 2 });
+    expect(outcome).toBe('stopped');
+    const after = [0, 1, 2, 3].map((m) => world.party.memberRosterNumber(m));
+    expect(after[1]).toBe(before[2]);
+    expect(after[2]).toBe(before[1]);
+  });
+
   it('routes around a Bomb trap floor tile instead of stepping on it (dungeon 415 L0 (7,7) class)', async () => {
     const { world, io } = dungeon();
     // A trap sits on the direct east route (3,1); a clear detour runs south.
@@ -169,7 +185,7 @@ it('wind cell on the route: moves off first instead of ignite-looping (Fires (12
   expect(world.party.torches).toBe(2);
 }, 180000);
 
-it('sealed pocket: no-progress bound escalates to done instead of spinning prompts forever', async () => {
+it('sealed pocket: no-progress bound reports stalled instead of ending the game', async () => {
   const { world, io } = dungeon();
   world.dungeon.tiles.fill(DungeonCell.Wall);
   world.dungeon.tiles[1 * 16 + 1] = DungeonCell.Writing; // one sealed cell, no ladders, no encounters
@@ -177,9 +193,13 @@ it('sealed pocket: no-progress bound escalates to done instead of spinning promp
   world.y = 1;
   world.dungeon.level = 0;
   world.dungeon.heading = 1;
-  const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 5, y: 5 } });
-  expect(outcome).toBe('stopped');
-  expect(world.done).toBe(true);
+  // Batch semantics (handOff false): a terminal give-up must return promptly
+  // with its own outcome instead of setting world.done or waiting forever for
+  // a player who is not there.
+  const outcome = await runAutoDungeon(world, io, { target: { level: 0, x: 5, y: 5 }, handOff: false });
+  expect(outcome).toBe('stalled');
+  expect(world.done).toBe(false);
+  expect(world.dungeon.exit).toBe(true);
 }, 180000);
 
 it('raid: loots every reachable level-0 chest, then climbs out with goal', async () => {

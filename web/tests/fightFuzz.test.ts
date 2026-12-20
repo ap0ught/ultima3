@@ -98,10 +98,10 @@ describe('the seeded fight matrix', () => {
       const trial = trialWorld(world);
       assertNoCheats(trial);
       const io = new UnseenIO(20_000);
-      let combatRef: World['combat'] = null;
+      const holder: { combat: World['combat'] } = { combat: null };
       const redraw = io.redrawMap.bind(io);
       io.redrawMap = () => {
-        combatRef ??= trial.combat;
+        holder.combat ??= trial.combat;
         redraw();
       };
       let thrown: unknown = null;
@@ -123,8 +123,8 @@ describe('the seeded fight matrix', () => {
       } else if (trial.resurrecting) {
         outcome = 'resurrect';
       } else {
-        expect(combatRef).not.toBeNull();
-        expect(combatRef!.monsters.every((m) => m.hp <= 0)).toBe(true);
+        expect(holder.combat).not.toBeNull();
+        expect(holder.combat!.monsters.every((m) => m.hp <= 0)).toBe(true);
         expect(xpOf(trial).some((xp, m) => xp > beforeXp[m])).toBe(true);
         outcome = 'victory';
       }

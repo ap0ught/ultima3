@@ -71,6 +71,7 @@ describe('seeded lockdown: seed 7 clean run', () => {
     });
     const attempts = outcome.goals.filter((g) => g === 'exotics').length;
     const pirateDeaths = outcome.tombstones.filter((t) => t.killer === 'Pirate' && t.cause === 'fireball').length;
+    expect(attempts).toBeGreaterThanOrEqual(1);
     expect(attempts).toBeLessThanOrEqual(3);
     expect(pirateDeaths).toBeLessThan(1); // pre-fix N=1 on this seed
     // Backoff traces when armed (death/hurt on an earlier attempt); with

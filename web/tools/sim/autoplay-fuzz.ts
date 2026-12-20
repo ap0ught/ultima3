@@ -18,6 +18,10 @@
  * 'broken' = finished (or gave up at its bound) with the wrong outcome or
  * progress; 'endless' = the 90s leg timeout fired, i.e. no answer at all;
  * 'crash' = any other throw. Wrong answer vs no answer is the diagnosis.
+ * Each leg runs in its own child process (the same script with leg=<name>
+ * seed=<n>): a timeout SIGKILLs the child, because an unbounded driver
+ * spinning on immediately-resolved FakeIO waits can starve the timer and
+ * would otherwise hang the rest of the matrix.
  *
  *   node --import ./tools/node-ts.mjs tools/sim/autoplay-fuzz.ts [seeds=5] [seed=1] [log]
  *   (or npm run autoplay-fuzz -- seeds=5 seed=1 log)
@@ -35,6 +39,8 @@ import { digAtSite } from '../../src/game/autoplay.ts';
 import { endTurn } from '../../src/game/turn.ts';
 import { UnseenIO, trialWorld } from '../../src/game/quickFights.ts';
 import { combat } from '../../src/game/combat.ts';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const arg = (name: string): string | undefined => args.find((a) => a.startsWith(name + '='))?.slice(name.length + 1);
@@ -454,22 +460,80 @@ const LEGS: { name: string; run: (seed: number) => Promise<LegOutcome> }[] = [
   { name: 'fight', run: legFight },
 ];
 
-const outcomes: LegOutcome[] = [];
-const started = Date.now();
-for (let i = 0; i < SEEDS; i++) {
-  const seed = FIRST + i;
-  for (const leg of LEGS) outcomes.push(await leg.run(seed));
+/** A child prints its outcome on one marked line; the parent parses it back. */
+const CHILD_MARKER = '__LEG_OUTCOME__';
+
+/**
+ * Run one leg in a child process and kill it at the timeout. FakeIO waits
+ * resolve immediately, so a driver stuck in a microtask loop never lets the
+ * in-process timer fire; SIGKILL is the only bound that holds there.
+ */
+function runLegIsolated(leg: { name: string; run: (seed: number) => Promise<LegOutcome> }, seed: number): Promise<LegOutcome> {
+  const script = fileURLToPath(import.meta.url);
+  return new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [...process.execArgv, script, `leg=${leg.name}`, `seed=${seed}`],
+      { timeout: LEG_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        const line = stdout
+          .split('\n')
+          .filter((l) => l.startsWith(CHILD_MARKER))
+          .at(-1);
+        if (line) {
+          try {
+            resolve(JSON.parse(line.slice(CHILD_MARKER.length)) as LegOutcome);
+            return;
+          } catch {
+            /* malformed child output: reported as a crash below */
+          }
+        }
+        const timedOut = !!err && (err as { killed?: boolean }).killed === true;
+        resolve({
+          leg: leg.name,
+          seed,
+          end: timedOut ? 'endless' : 'crash',
+          detail: timedOut
+            ? `leg timeout after ${LEG_TIMEOUT_MS}ms (possible stall): ${leg.name} seed=${seed}`
+            : `child process gave no outcome: ${err?.message ?? 'unknown error'}; ${stderr.slice(-400)}`,
+        });
+      },
+    );
+  });
 }
-const seconds = ((Date.now() - started) / 1000).toFixed(1);
-const failed = outcomes.filter((o) => o.end !== 'ok');
-const steps = outcomes.reduce((n, o) => n + (o.steps ?? 0), 0);
-console.log(
-  `${SEEDS} seeds x ${LEGS.length} legs, ${steps} moves in ${seconds}s: ${failed.length} failed (${['crash', 'broken', 'endless'].map((e) => `${outcomes.filter((o) => o.end === e).length} ${e}`).join(', ')})`,
-);
-for (const o of failed) {
-  console.log(`\nseed ${o.seed} leg ${o.leg}: ${o.end} - replay with seeds=1 seed=${o.seed} log`);
-  if (o.detail) console.log(`  ${o.detail}`);
-  if (o.steps !== undefined) console.log(`  moves taken: ${o.steps}`);
-  if (LOG && o.tail) console.log(`  last output:\n${o.tail.replace(/^/gm, '    | ')}`);
+
+const LEG_ARG = arg('leg');
+const SEED_ARG = arg('seed');
+if (LEG_ARG !== undefined) {
+  // Child mode: run exactly one leg, print its outcome, and let the module end.
+  const leg = LEGS.find((l) => l.name === LEG_ARG);
+  const seed = Number(SEED_ARG);
+  if (!leg || !Number.isInteger(seed)) {
+    console.error(`error: unknown leg '${LEG_ARG}' or seed '${SEED_ARG}'`);
+    process.exitCode = 2;
+  } else {
+    const outcome = await leg.run(seed);
+    console.log(CHILD_MARKER + JSON.stringify(outcome));
+    if (outcome.end !== 'ok') process.exitCode = 1;
+  }
+} else {
+  const outcomes: LegOutcome[] = [];
+  const started = Date.now();
+  for (let i = 0; i < SEEDS; i++) {
+    const seed = FIRST + i;
+    for (const leg of LEGS) outcomes.push(await runLegIsolated(leg, seed));
+  }
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const failed = outcomes.filter((o) => o.end !== 'ok');
+  const steps = outcomes.reduce((n, o) => n + (o.steps ?? 0), 0);
+  console.log(
+    `${SEEDS} seeds x ${LEGS.length} legs, ${steps} moves in ${seconds}s: ${failed.length} failed (${['crash', 'broken', 'endless'].map((e) => `${outcomes.filter((o) => o.end === e).length} ${e}`).join(', ')})`,
+  );
+  for (const o of failed) {
+    console.log(`\nseed ${o.seed} leg ${o.leg}: ${o.end} - replay with seeds=1 seed=${o.seed} log`);
+    if (o.detail) console.log(`  ${o.detail}`);
+    if (o.steps !== undefined) console.log(`  moves taken: ${o.steps}`);
+    if (LOG && o.tail) console.log(`  last output:\n${o.tail.replace(/^/gm, '    | ')}`);
+  }
+  process.exitCode = failed.length ? 1 : 0;
 }
-process.exitCode = failed.length ? 1 : 0;

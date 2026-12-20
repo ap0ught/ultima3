@@ -563,6 +563,8 @@ export interface CombatState {
   monsterVariant: number;
   /** Where the party was before combat (`Party[3]`), restored on victory. */
   previousLocation: number;
+  /** How the fight ended (set before `combat()` returns); undefined while it is still running. */
+  outcome?: 'victory' | 'stalemate' | 'wiped' | 'resurrecting';
   /** Member whose turn it is, 0..3. */
   activeMember: number;
   /**
@@ -723,8 +725,8 @@ export class World {
   /**
    * Exposure denominators per area (session-only, deliberately NOT saved):
    * moves/fights/deaths per areaKey, for the batch danger table. Trial
-   * (quick-fight) copies deep-copy this record and never commit it (KEPT
-   * excludes it), so real stats stay clean.
+   * (quick-fight) copies deep-copy this record; an accepted fight commits
+   * it (quickFights.ts KEPT) so trial moves and fights count in real stats.
    */
   areaStats: Record<string, { moves: number; fights: number; deaths: number }> = {};
   /** Journey efficiency counters (session diagnostics; batch reads them). */

@@ -152,7 +152,7 @@ describe('tombstones', () => {
     expect(t.accomplishment).toBe('Bore the Mark of Kings');
   });
 
-    it('surface shooter fireballs: Dragon bomb-trap attributes to shooter; Pirate on Sosaria becomes a combat encounter', async () => {
+  it('surface shooter fireballs: Dragon bomb-trap attributes to shooter; Pirate on Sosaria becomes a combat encounter', async () => {
     // Dragon: ranged fireball still applies bombTrap and must attribute to the shooter.
     {
       const world = surfaceWorld(5);

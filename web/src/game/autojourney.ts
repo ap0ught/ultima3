@@ -59,8 +59,8 @@ export interface JourneyOptions {
   maxSteps?: number;
   /** Extra stop signal (e.g. a manual takeover key), checked with the flag between turns. */
   shouldStop?: () => boolean;
-  /** Real-time pacing between steps (ms), for a driver the player watches; 0 in tests. */
-  paceMs?: number;
+  /** Real-time pacing between steps (ms or live accessor), for a driver the player watches; 0 in tests. */
+  paceMs?: PaceOption;
   /**
    * Ignore movable-NPC danger costs in town/castle pathing (keeps routing stable when
    * wanderers shift). Default false; walkOutOfTown sets this to avoid oscillation.
@@ -160,6 +160,20 @@ export function takeOverAutoJourney(world: World): boolean {
 export type AutoSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 export const AUTO_SPEEDS: readonly AutoSpeed[] = ['slow', 'normal', 'fast', 'instant'];
 export const AUTO_PACE_MS: Record<AutoSpeed, number> = { slow: 400, normal: 160, fast: 40, instant: 0 };
+
+/** Pace option: a fixed millisecond delay, or a live accessor read at every pause. */
+export type PaceOption = number | (() => number);
+
+/** Resolve a pace option now (so live speed changes take effect at the next pause). */
+export function paceMsOf(pace: PaceOption | undefined): number {
+  return typeof pace === 'function' ? pace() : (pace ?? 0);
+}
+
+/** Wait one pacing interval when the live pace is non-zero. */
+export async function pacePause(io: GameIO, pace: PaceOption | undefined): Promise<void> {
+  const ms = paceMsOf(pace);
+  if (ms > 0) await io.pause(ms);
+}
 export function nextAutoSpeed(speed: AutoSpeed): AutoSpeed {
   return AUTO_SPEEDS[(AUTO_SPEEDS.indexOf(speed) + 1) % AUTO_SPEEDS.length];
 }
@@ -399,7 +413,7 @@ async function journeyToGoalInner(
         for (let w = 0; w < 4; w++) {
           await endTurn(world, io, hooks);
           io.redrawMap();
-          if (opts.paceMs) await io.pause(opts.paceMs);
+          await pacePause(io, opts.paceMs);
           if (world.resurrecting) return 'dead';
           if (world.current.id !== startMapId) return 'stopped';
           if (world.onSurface) return 'arrived';
@@ -432,15 +446,12 @@ async function journeyToGoalInner(
         world.inTownOrCastle ||
         world.party.location === Location.Sosaria ||
         world.party.location === Location.Ambrosia,
-      // Town/castle bumps are harmless talk (ignore to avoid oscillation); on
-      // the surface danger scoring still steers around packs when there is room.
-      // EXCEPT aboard ship with noHurt/noFight (combat non-threatening): sea-
-      // monster danger costs make the ship route around packs and trigger
-      // aside loops (seed 107 5-cheat, Snake mark). Foot travel keeps danger
-      // steering (broader surface ignoreDanger regressed 10-seed 6/10->5/10).
-      ignoreDanger:
-        opts.ignoreDanger ??
-        (world.inTownOrCastle || (aboardShip && (world.cheats.noHurt || world.cheats.noFight))),
+      // On the surface danger scoring steers around packs when there is room.
+      // Aboard ship with noHurt/noFight (combat non-threatening), sea-monster
+      // danger costs make the ship route around packs and trigger aside loops
+      // (seed 107 5-cheat, Snake mark). Town exit intent opts out separately in
+      // walkOutOfTown; ordinary town routes keep the danger penalty.
+      ignoreDanger: opts.ignoreDanger ?? (aboardShip && (world.cheats.noHurt || world.cheats.noFight)),
     };
     let dirName = navFirstStep(world, effectiveGoal, navOpts);
     const viaAside = !dirName;
@@ -453,7 +464,7 @@ async function journeyToGoalInner(
       }
       await endTurn(world, io, hooks);
       io.redrawMap(); // the loop internalizes Game.run's per-turn redraw; without it the view freezes while stepping
-      if (opts.paceMs) await io.pause(opts.paceMs);
+      await pacePause(io, opts.paceMs);
       if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
       continue;
     }
@@ -477,7 +488,7 @@ async function journeyToGoalInner(
         world.journeyStats.passes++;
         await endTurn(world, io, hooks);
         io.redrawMap();
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
         if (world.resurrecting) return 'dead';
         if (world.current.id !== startMapId) return 'stopped';
         continue;
@@ -549,14 +560,17 @@ async function journeyToGoalInner(
           return 'unreachable';
         }
       }
-    } else { noProgress = 0; windWaits = 0; }
+    } else {
+      noProgress = 0;
+      windWaits = 0;
+    }
     if (world.x !== before.x || world.y !== before.y) holds = 0;
     if (world.resurrecting) return 'dead';
     if (world.done || world.party.location === Location.Dungeon) return world.done ? 'stopped' : 'unreachable';
     await endTurn(world, io, hooks);
     if (world.resurrecting) return 'dead';
     io.redrawMap(); // paint each step before pacing (see the pass branch above)
-    if (opts.paceMs) await io.pause(opts.paceMs);
+    await pacePause(io, opts.paceMs);
     if (world.current.id !== startMapId) return 'stopped'; // entered/left a place mid-journey: caller re-plans
     if (bumpGiveUp) {
       recordStall(world, 'journey:bump-gave-up');
@@ -596,7 +610,11 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
   // can falsely reject an exit that is reachable by bumping through (observed:
   // seed 112 5-cheat, LB Castle @42,19 marks/serpent maxSteps loop while a path
   // to south gate 31-33,63 existed but a wandering NPC blocked the corridor).
-  const exitNavOpts = { allowMovable: true, ignoreDanger: exitOpts.ignoreDanger ?? true };
+  const exitNavOpts = {
+    allowMovable: true,
+    ignoreDanger: exitOpts.ignoreDanger ?? true,
+    avoidEdges: world.inTownOrCastle,
+  };
   const startMapId = world.current.id;
   const size = world.current.size;
   const projections = [
@@ -617,7 +635,7 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
       if (!world.inTownOrCastle || world.current.id !== startMapId) return false;
       await endTurn(world, io, hooks);
       io.redrawMap();
-      if (opts.paceMs) await io.pause(opts.paceMs);
+      await pacePause(io, opts.paceMs);
       if (world.onSurface || world.resurrecting || world.done) return false;
       if (world.current.id !== startMapId) return false;
     }
@@ -633,19 +651,18 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
   const onExitEdge = (x: number, y: number): boolean => {
     if (x !== 0 && y !== 0 && x !== size - 1 && y !== size - 1) return false;
     const v = world.getXYVal(x, y);
-    return v !== MapValue.Brick && v !== 0;
+    return v !== MapValue.Wall && v !== MapValue.Water;
+  };
+  const pickExitRoute = (): { x: number; y: number; len: number } | null => {
+    if (onExitEdge(world.x, world.y)) return { x: world.x, y: world.y, len: 0 };
+    const p = navPath(world, onExitEdge, exitNavOpts);
+    if (!p || !p.length) return null;
+    const target = p[p.length - 1];
+    return { x: target.x, y: target.y, len: p.length };
   };
   const pickExit = (): { x: number; y: number } | null => {
-    let best: { x: number; y: number; len: number } | null = null;
-    for (let i = 0; i < size; i++) {
-      for (const [x, y] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]] as const) {
-        if (!onExitEdge(x, y)) continue;
-        const p = navPath(world, (gx, gy) => gx === x && gy === y, exitNavOpts);
-        if (!p) continue;
-        if (!best || p.length < best.len) best = { x, y, len: p.length };
-      }
-    }
-    return best ? { x: best.x, y: best.y } : null;
+    const route = pickExitRoute();
+    return route ? { x: route.x, y: route.y } : null;
   };
   // Misaligned-gate guard (e.g. seed 14/6 5-cheat LB Castle serpent): projections
   // from (42,19) find long NPC-choked paths (len 131-171) while the real south gate
@@ -657,14 +674,10 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
   // through to the whole-border pickExit() fallback instead.
   let misalignedGateTried = false;
   {
-    let bestProjLen = Infinity;
-    for (const edge of projections) {
-      const p = navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts);
-      if (p && p.length < bestProjLen) bestProjLen = p.length;
-    }
-    const border = pickExit();
-    const bp = border ? navPath(world, (gx, gy) => gx === border.x && gy === border.y, exitNavOpts) : null;
-    const borderLen = bp ? bp.length : Infinity;
+    const bestProjLen = Math.min(...projections.map((e) => e.plen));
+    const borderRoute = pickExitRoute();
+    const border = borderRoute ? { x: borderRoute.x, y: borderRoute.y } : null;
+    const borderLen = borderRoute ? borderRoute.len : Infinity;
     if (border && borderLen < Infinity && (bestProjLen === Infinity || borderLen * 2 < bestProjLen)) {
       misalignedGateTried = true;
       for (let attempt = 0; attempt < 4 && !world.onSurface; attempt++) {
@@ -684,20 +697,21 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
       }
     }
   }
-  if (!misalignedGateTried) for (const edge of projections) {
-    if (!navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts)) continue;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      exit = await journeyTo(world, io, edge, hooks, exitOpts);
-      if (exit === 'arrived') await finishArrived();
-      if (world.onSurface) return 'arrived';
-      if (exit === 'dead') return 'dead';
-      if (exit === 'hurt') return 'hurt';
+  if (!misalignedGateTried)
+    for (const edge of projections) {
+      if (!navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts)) continue;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        exit = await journeyTo(world, io, edge, hooks, exitOpts);
+        if (exit === 'arrived') await finishArrived();
+        if (world.onSurface) return 'arrived';
+        if (exit === 'dead') return 'dead';
+        if (exit === 'hurt') return 'hurt';
+        if (exit === 'stopped') break;
+        if (exit === 'unreachable' && world.inTownOrCastle && attempt < 3 && (await waitForVacate())) continue;
+        break;
+      }
       if (exit === 'stopped') break;
-      if (exit === 'unreachable' && world.inTownOrCastle && attempt < 3 && (await waitForVacate())) continue;
-      break;
     }
-    if (exit === 'stopped') break;
-  }
   if (!world.onSurface) {
     for (let attempt = 0; attempt < 4 && !world.onSurface; attempt++) {
       const target = pickExit();
@@ -1142,7 +1156,7 @@ async function capturePirate(world: World, io: GameIO, hooks: TurnHooks, opts: J
       }
       await endTurn(world, io, hooks);
       if (world.resurrecting) return 'dead';
-      if (opts.paceMs) await io.pause(opts.paceMs);
+      await pacePause(io, opts.paceMs);
       if (world.party.location === Location.Sosaria && world.current.id !== world.surface.id) return 'stopped';
     }
   }
@@ -1257,7 +1271,7 @@ export async function journeyByShip(
         if (world.resurrecting) return 'dead';
         await endTurn(world, io, hooks);
         if (world.resurrecting) return 'dead';
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       }
     }
     return sailed;
@@ -1340,7 +1354,8 @@ export async function journeyByShip(
         }
         if (!dist.size) return 'unreachable';
         const waterBeach = (v: number) => v === MapValue.Water || v === MapValue.Frigate;
-        const beach4 = (x: number, y: number) => waterBeach(world.getXYVal(x, y)) && neighbours(x, y).some(([nx, ny]) => dist.has(at(nx, ny)));
+        const beach4 = (x: number, y: number) =>
+          waterBeach(world.getXYVal(x, y)) && neighbours(x, y).some(([nx, ny]) => dist.has(at(nx, ny)));
         let sailed = await sailAttempts(beach4);
         if (sailed === 'unreachable' && world.diagonalMoves) {
           // Fallback: allow an 8-dir-adjacent beach when the only 4-dir beach is
@@ -1358,6 +1373,33 @@ export async function journeyByShip(
         if (sailed !== 'arrived') return sailed;
         leaveCraft(world, io);
         if (world.party.shape !== PartyShape.OnFoot) return 'unreachable';
+        // The 8-dir beach fallback can moor where the only land step is
+        // diagonal, but journeyTo plans cardinal steps only. Take the
+        // validated diagonal step onto reachable land first.
+        if (world.diagonalMoves) {
+          const stepAt = (dx: number, dy: number): [number, number] | null => {
+            const n = wrapsNow
+              ? [(((world.x + dx) % size) + size) % size, (((world.y + dy) % size) + size) % size]
+              : [world.x + dx, world.y + dy];
+            if (n[0] < 0 || n[1] < 0 || n[0] >= size || n[1] >= size) return null;
+            return [n[0], n[1]];
+          };
+          const reachable = (dx: number, dy: number): boolean => {
+            const n = stepAt(dx, dy);
+            return n !== null && dist.has(at(n[0], n[1]));
+          };
+          const cardinals = DIRS8.slice(0, 4) as readonly (readonly [number, number])[];
+          const diagonals = DIRS8.slice(4) as readonly (readonly [number, number])[];
+          if (!cardinals.some(([dx, dy]) => reachable(dx, dy))) {
+            const diag = diagonals.find(([dx, dy]) => reachable(dx, dy));
+            if (diag) {
+              const [dx, dy] = diag;
+              const name = dx < 0 ? (dy < 0 ? 'northwest' : 'southwest') : dy < 0 ? 'northeast' : 'southeast';
+              await move(world, io, name);
+              io.redrawMap();
+            }
+          }
+        }
         return journeyTo(world, io, dest, hooks, opts);
       }
       if (boarded === 'stopped' || boarded === 'dead' || boarded === 'hurt') return boarded;
@@ -1436,8 +1478,11 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
           if (world.done || stopped(world, opts)) return 'stopped';
           if (world.resurrecting) return 'dead';
           await endTurn(world, io, hooks);
-          if (opts.paceMs) await io.pause(opts.paceMs);
-          if (atWhirlpool()) { r = 'arrived'; break; }
+          await pacePause(io, opts.paceMs);
+          if (atWhirlpool()) {
+            r = 'arrived';
+            break;
+          }
           if (world.current.id !== startMapId) return 'arrived';
         }
         if (r === 'arrived' || world.current.id !== startMapId) return 'arrived';
@@ -1450,7 +1495,7 @@ export async function sailWhirlpool(world: World, io: GameIO, hooks: TurnHooks, 
         if (world.done || stopped(world, opts)) return 'stopped';
         if (world.resurrecting) return 'dead';
         await endTurn(world, io, hooks);
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       }
       if (atWhirlpool()) {
         r = 'arrived';

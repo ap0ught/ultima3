@@ -243,6 +243,20 @@ export interface RunInvariants {
   lastStall: string | null;
 }
 
+/** Append-only death incidents for one seed run; survives milestone restores that roll back world.deathLog. */
+export class IncidentLog {
+  private readonly seen = new Set<string>();
+  readonly entries: Tombstone[] = [];
+  capture(deathLog: readonly Tombstone[]): void {
+    for (const t of deathLog) {
+      const key = `${t.slot}|${t.lifeNumber}|${t.movesAtDeath}|${t.cause}|${t.killer}|${t.mapId}|${t.place}`;
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
+      this.entries.push({ ...t });
+    }
+  }
+}
+
 export interface RunOutcome {
   seed: number;
   end: 'won' | 'stopped' | 'dead' | 'failed' | 'stalled' | 'crash';
@@ -256,6 +270,7 @@ export interface RunOutcome {
   invariants: RunInvariants;
   tail: string;
   trace: string[];
+  /** Append-only death incidents across retries (not the rolled-back world.deathLog). */
   tombstones: Tombstone[];
   stalls: StallRecord[];
   areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
@@ -328,7 +343,10 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   // Batch "try again": reload the most recently captured milestone (real save/load
   // semantics, preserves gear/marks/progress) instead of Lord British's mercy, which
   // strips gear but keeps marks and makes hasAllExotics false -> post-exotics loop.
+  const incidentLog = new IncidentLog();
+  const captureIncidents = () => incidentLog.capture(world.deathLog);
   world.loadLastSave = () => {
+    captureIncidents(); // keep the deaths (including the wipe) before restore rolls world.deathLog back
     for (let i = MILESTONE_ORDER.length - 1; i >= 0; i--) {
       const id = MILESTONE_ORDER[i];
       if (world.milestoneSaves[id]) return restoreMilestoneSave(world, id);
@@ -359,6 +377,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   let end: RunOutcome['end'];
   let goals: string[] = [];
   let detail: string;
+  let returnedStalled = false;
   try {
     const r = await runAutoplay(world, io, seedHooks, {
       horses: opts.horses || undefined,
@@ -366,6 +385,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       exoticsRetryArming: opts.retryArming === 'death-only' ? 'deathOnly' : opts.retryArming === 'death-hurt' ? 'deathOrHurt' : undefined,
       resurrectionReserve: opts.reserve,
       shouldStop,
+      dungeonHandOff: false,
       onProgress: (line) => {
         trace.push(line);
         if (opts.log) console.log(`  trace: ${line}`);
@@ -373,6 +393,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     });
     goals = r.goals;
     end = r.outcome === 'won' ? 'won' : r.outcome;
+    returnedStalled = r.outcome === 'stalled';
     if (end === 'stopped' && shouldStop()) end = 'stalled';
     detail = `last goal ${r.goals.at(-1) ?? '(prepare)'}`;
   } catch (e) {
@@ -380,7 +401,8 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     end = e instanceof Stall || msg.startsWith('moves bound') ? 'stalled' : 'crash';
     detail = msg.split('\n')[0];
   }
-  if (end === 'stalled' && !world.stallLog.some((s) => s.reason.startsWith('batch:')))
+  captureIncidents();
+  if (end === 'stalled' && !returnedStalled && !world.stallLog.some((s) => s.reason.startsWith('batch:')))
     recordStall(world, detail.startsWith('moves bound') ? 'batch:moves-bound' : 'batch:wait-bound', nextAutoplayGoal(world));
   const milestoneFiles: string[] = [];
   if (opts.milestoneDir) {
@@ -406,7 +428,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     invariants,
     tail: io.output.slice(-1200),
     trace,
-    tombstones: [...world.deathLog],
+    tombstones: incidentLog.entries.map((t) => ({ ...t })),
     stalls: [...world.stallLog],
     areaStats: Object.fromEntries(Object.entries(world.areaStats).map(([k, v]) => [k, { ...v }])),
     horses: horseMounted ? (world.party.shape === PartyShape.Horse ? 'mounted' : 'bought') : 'none',

@@ -17,7 +17,7 @@
  */
 
 import { wrapWords } from './updateOffer.ts';
-import { combat, monsterName, showBall } from './combat.ts';
+import { combat, monsterName, showBall, type CombatOutcome } from './combat.ts';
 import { Key, Sound, type GameIO, type MenuOption } from './io.ts';
 import { Location } from './party.ts';
 import { Roster } from './player.ts';
@@ -237,7 +237,21 @@ export function trialWorld(world: World): World {
 }
 
 /** What a fight changes, taken from the trial when it is kept: never a setting, a tip, the music. */
-const KEPT = ['party', 'roster', 'surface', 'current', 'dungeon', 'journal', 'lastSpell', 'timeNegate', 'ageTimer', 'spellFlags'] as const;
+const KEPT = [
+  'party',
+  'roster',
+  'surface',
+  'current',
+  'dungeon',
+  'journal',
+  'lastSpell',
+  'timeNegate',
+  'ageTimer',
+  'spellFlags',
+  'areaStats',
+  'memberStats',
+  'fightRoundsTotal',
+] as const;
 
 /**
  * `from`'s state put into `into` in place, so whatever holds one of its parts (the dungeon's loop its state, the
@@ -314,8 +328,8 @@ export async function quickFight(
   try {
     trial = trialWorld(world);
     unseen.world = trial;
-    await combat(trial, unseen, shape, variant);
-    why = judged(trial, was);
+    const outcome: CombatOutcome = await combat(trial, unseen, shape, variant);
+    why = outcome === 'victory' ? judged(trial, was) : outcome === 'stalemate' ? 'stalemate' : 'lost';
   } catch (e) {
     // Given up - or anything else gone wrong in the copy, which is no reason to stop the real game: the fight is the
     // player's, as ever.

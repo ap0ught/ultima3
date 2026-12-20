@@ -32,6 +32,7 @@ import {
   walkOutOfTown,
   journeyPlaces,
   delegateIo,
+  pacePause,
   type JourneyOptions,
   type JourneyResult,
 } from './autojourney.ts';
@@ -69,7 +70,7 @@ export function goalLine(goal: AutoplayGoalId, place?: string): string {
       return 'Autoplay done';
   }
 }
-export type AutoplayOutcome = 'won' | 'stopped' | 'dead' | 'failed';
+export type AutoplayOutcome = 'won' | 'stopped' | 'stalled' | 'dead' | 'failed';
 
 export interface AutoplayOptions extends JourneyOptions {
   /** Gold to spend across all shrine visits on this run. */
@@ -100,9 +101,11 @@ export interface AutoplayOptions extends JourneyOptions {
   exoticsRetryEscalation?: ExoticsRetryEscalation;
   /** Backoff arming source: hurt outcomes arm too ('deathOrHurt', default) or deaths only. */
   exoticsRetryArming?: 'deathOrHurt' | 'deathOnly';
+  /** Terminal dungeon give-up: hand off to manual play (default) or return promptly for batch runners. */
+  dungeonHandOff?: boolean;
 }
 
-type LegResult = 'ok' | 'stopped' | 'dead' | 'failed' | 'hurt';
+type LegResult = 'ok' | 'stopped' | 'stalled' | 'dead' | 'failed' | 'hurt';
 const legOf = (r: JourneyResult): LegResult =>
   r === 'arrived' ? 'ok' : r === 'hurt' ? 'hurt' : r === 'stopped' ? 'stopped' : r === 'dead' ? 'dead' : 'failed';
 
@@ -231,6 +234,7 @@ export function clearMilestonesAfter(world: World, id: MilestoneId): void {
 export function restoreMilestoneSave(world: World, id: MilestoneId): boolean {
   const stored = milestoneSave.readData(id) ?? world.milestoneSaves[id];
   if (!stored || !restore(world, stored)) return false;
+  world.lastCard = 0x1e; // the save carries no card cursor; restored Exodus starts at the first slot
   clearMilestonesAfter(world, id);
   world.milestoneCaptured.add(id);
   world.milestoneSaves[id] = serialize(world);
@@ -570,7 +574,7 @@ export async function grindUntilReady(
           await endTurn(world, io, hooks);
         } else break;
         if (world.resurrecting) return 'dead';
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       }
       if (aliveMembers(world).some((m) => world.member(m).hitPoints * 10 < world.member(m).maxHitPoints * 7)) break;
       // A previous leg's nav detour (danger/tabu costs) can overshoot the
@@ -638,7 +642,7 @@ export async function grindUntilReady(
         // attack (an instantly-arrived leg otherwise spins without turns passing).
         await endTurn(world, io, hooks);
         if (world.resurrecting) return 'dead';
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       } else if (hunt === 'unreachable') {
         // No monster foot-reachable on this whole land component (e.g. Fawn's
         // 4-tile peninsula: a monster is "near" by manhattan but across water,
@@ -665,20 +669,30 @@ export async function grindUntilReady(
             if (t === 0 || grindDangerous(t)) continue;
             const mx = world.monsters.x(i);
             const my = world.monsters.y(i);
-            for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]] as const) {
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ] as const) {
               const ax = (mx + dx + world.current.size) % world.current.size;
               const ay = (my + dy + world.current.size) % world.current.size;
               if (!terrainOpen(world, ax, ay, false)) continue;
-              const d = Math.min(Math.abs(ax - world.x), world.current.size - Math.abs(ax - world.x)) +
-                        Math.min(Math.abs(ay - world.y), world.current.size - Math.abs(ay - world.y));
-              if (d < bestD) { bestD = d; dest = { x: ax, y: ay }; }
+              const d =
+                Math.min(Math.abs(ax - world.x), world.current.size - Math.abs(ax - world.x)) +
+                Math.min(Math.abs(ay - world.y), world.current.size - Math.abs(ay - world.y));
+              if (d < bestD) {
+                bestD = d;
+                dest = { x: ax, y: ay };
+              }
             }
           }
           if (dest) {
             const reloc = await journeyByShip(world, io, dest, hooks, { ...opts, maxSteps: 400, stopWhenHurtBelow: 70 });
             if (reloc === 'stopped') return 'stopped';
             if (reloc === 'dead') return 'dead';
-            if (reloc === 'arrived' || world.onSurface) {
+            if (reloc === 'hurt') break; // hurt on the way: end the hunt so the next round prepares
+            if (reloc === 'arrived') {
               anchor = { x: world.x, y: world.y };
               dryRounds = 0;
               reanchoredThisStreak = true;
@@ -736,7 +750,7 @@ export async function grindUntilReady(
           // would otherwise spin legs forever passing no turns at all.
           await endTurn(world, io, hooks);
           if (world.resurrecting) return 'dead';
-          if (opts.paceMs) await io.pause(opts.paceMs);
+          await pacePause(io, opts.paceMs);
         } else {
           if (++idleLegs > 3) break;
           for (let t = 0; t < 20; t++) await endTurn(world, io, hooks);
@@ -877,6 +891,7 @@ async function dungeonMarkLeg(
       markBit: bit,
       shouldStop: opts.shouldStop,
       paceMs: opts.paceMs,
+      handOff: opts.dungeonHandOff,
     });
     exitToSurface(world, io, hooks);
     // Marks survive a wipe-and-resurrect (probe: Snake HP600 seed1 branded
@@ -884,6 +899,7 @@ async function dungeonMarkLeg(
     // intact): the leg's goal is the marks, so count it achieved.
     if ((outcome === 'dead' || world.resurrecting) && everyAliveHas(world, bit) && aliveMembers(world).length) return 'ok';
     if (outcome === 'dead' || world.resurrecting) return 'dead';
+    if (outcome === 'stalled') return 'stalled';
     if (outcome === 'stopped') return 'stopped';
   }
   return everyAliveHas(world, bit) ? 'ok' : 'failed';
@@ -906,9 +922,11 @@ async function raidSnakeLeg(world: World, io: GameIO, hooks: TurnHooks, opts: Au
     raid: true,
     shouldStop: opts.shouldStop,
     paceMs: opts.paceMs,
+    handOff: opts.dungeonHandOff,
   });
   exitToSurface(world, io, hooks);
   if (outcome === 'dead' || world.resurrecting) return 'dead';
+  if (outcome === 'stalled') return 'stalled';
   if (outcome === 'stopped') return 'stopped';
   return 'ok';
 }
@@ -1037,9 +1055,7 @@ export async function digAtSite(
   // Detect foot-unreachable sites up front and sail directly (journeyByShip
   // sails to an adjacent beach, disembarks, and walks the last land step).
   const footReachable = navPath(world, (x, y) => x === site.x && y === site.y) !== null;
-  let r = footReachable
-    ? await journeyTo(world, io, site, hooks, opts)
-    : await journeyByShip(world, io, site, hooks, opts);
+  let r = footReachable ? await journeyTo(world, io, site, hooks, opts) : await journeyByShip(world, io, site, hooks, opts);
   if (footReachable && r === 'unreachable') r = await journeyByShip(world, io, site, hooks, opts);
   const leg = legOf(r);
   if (leg !== 'ok') return leg;
@@ -1213,7 +1229,7 @@ export async function ambrosiaLeg(
       } else if (belowTarget && alive.some((m) => spellBooks(world, m).cleric) && ++waited <= 25) {
         await endTurn(world, io, hooks);
       } else break;
-      if (opts.paceMs) await io.pause(opts.paceMs);
+      await pacePause(io, opts.paceMs);
     }
     return aliveMembers(world).length === 0 || world.resurrecting ? 'dead' : 'ok';
   };
@@ -1462,9 +1478,19 @@ export async function evocareSerpent(
           const t = world.getXYVal(wrap(x), wrap(y));
           return t === MapValue.Water || t === MapValue.Frigate;
         };
-        const has4 = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => pass(world.x + dx, world.y + dy));
+        const has4 = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dy]) => pass(world.x + dx, world.y + dy));
         if (!has4) {
-          for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+          for (const [dx, dy] of [
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1],
+          ] as const) {
             const nx = wrap(world.x + dx);
             const ny = wrap(world.y + dy);
             if (pass(world.x + dx, world.y + dy)) {
@@ -1525,7 +1551,7 @@ export async function insertExodusCards(
           await endTurn(world, io, hooks);
         } else break;
         if (world.resurrecting) return 'dead';
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       }
     }
     const leg = legOf(await journeyTo(world, io, stand, hooks, opts));
@@ -1619,7 +1645,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           else if (++hurtStreak > 3) return { goals, outcome: 'failed' };
           continue;
         }
-        return { goals, outcome: leg === 'stopped' ? 'stopped' : leg === 'dead' ? 'dead' : 'failed' };
+        return { goals, outcome: leg === 'stopped' ? 'stopped' : leg === 'stalled' ? 'stalled' : leg === 'dead' ? 'dead' : 'failed' };
       }
       if (leg0 === 'stopped') return { goals, outcome: 'stopped' };
       if (leg0 === 'dead') return { goals, outcome: 'dead' };
@@ -1709,7 +1735,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           await endTurn(world, io, hooks);
         } else break;
         if (world.resurrecting) return { goals, outcome: 'dead' };
-        if (opts.paceMs) await io.pause(opts.paceMs);
+        await pacePause(io, opts.paceMs);
       }
       if (!retryBackoffReady(world, topOffLevel, escalation) && opts.onProgress)
         opts.onProgress(`exotics retry backoff L${retryLevel}: top-off bounds exhausted, proceeding anyway`);
@@ -1783,6 +1809,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
           printGoal(`Gold farm: Snake level 1 raid ${trip + 1}`);
           const r = await raidSnakeLeg(world, io, hooks, travelOpts);
           if (r === 'stopped') return { goals, outcome: 'stopped' };
+          if (r === 'stalled') return { goals, outcome: 'stalled' };
           if (r === 'dead') return { goals, outcome: 'dead' };
           if (r !== 'ok') break;
           if (opts.onProgress) opts.onProgress(`snake raid ${trip + 1}: gold ${world.plannerGold()}gp (stat unlock needs ${needed}gp)`);
@@ -1864,6 +1891,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     }
     hurtStreak = 0;
     if (leg === 'stopped') return { goals, outcome: 'stopped' };
+    if (leg === 'stalled') return { goals, outcome: 'stalled' };
     if (leg === 'dead') return { goals, outcome: 'dead' };
     if (leg !== 'ok') return { goals, outcome: 'failed' };
     const capturedLeg = captureMilestone(world);

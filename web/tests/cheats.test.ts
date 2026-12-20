@@ -233,11 +233,11 @@ function fightScene(seed = 5) {
 }
 
 describe('NOFIGHT at its fight-starting sites', () => {
-  it('a quick (bump/step-started) fight never happens under NOFIGHT, and the monster stays on the map', async () => {
+  it('a quick (bump/step-started) fight never happens under NOFIGHT, and the monster clears off the map', async () => {
     const { world, io } = fightScene();
     world.cheats.noFight = true;
     await attackMonster(world, io, 0, true);
-    expect(world.monsters.type(0)).toBe(MapValue.Orc); // not removed, not fought
+    expect(world.monsters.type(0)).toBe(0); // cleared so it cannot block the route, not fought
     expect(world.combat).toBeNull();
     expect(io.output).not.toContain('VICTORY');
   });

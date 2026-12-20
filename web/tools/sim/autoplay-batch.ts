@@ -164,8 +164,11 @@ const gitOut = (cmd: string): string => {
     return '';
   }
 };
+// Captured once, before this run rewrites its own tracked outputs: a batch
+// started on a clean checkout must not report itself dirty afterwards.
+const startupDirty = !!gitOut('git status --porcelain');
 const tombstonesHead = {
-  commit: gitOut('git status --porcelain') ? 'dirty' : gitOut('git rev-parse --short HEAD') || 'nogit',
+  commit: startupDirty ? 'dirty' : gitOut('git rev-parse --short HEAD') || 'nogit',
   branch: gitOut('git branch --show-current') || 'nogit',
 };
 const runMeta = () => ({
@@ -177,7 +180,7 @@ const runMeta = () => ({
   commit: tombstonesHead.commit,
   branch: tombstonesHead.branch,
   rev: gitOut('git rev-parse HEAD') || 'nogit',
-  dirty: !!gitOut('git status --porcelain'),
+  dirty: startupDirty,
   seeds: SEEDS,
   seedStart: FIRST,
   maxMoves: MAX_MOVES,

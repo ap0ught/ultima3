@@ -223,6 +223,9 @@ export async function runDungeon(world: World, io: GameIO): Promise<void> {
       d.exit = true;
       return;
     }
+    // This loop never goes through endTurn, so count the completed turn for
+    // the exposure table here (the dungeon area key carries the level).
+    world.noteAreaMove();
     await ageChars(world, io);
     io.updateStats();
     if (d.torch > 0) d.torch--;

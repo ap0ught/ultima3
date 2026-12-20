@@ -82,6 +82,61 @@ describe('Save at a death', () => {
     expect(saves).toBe(2);
   });
 
+  it('defers a multi-member damage effect to its end, saving once and never at a wipe', () => {
+    const world = newWorld();
+    let saves = 0;
+    world.onMemberDeath = () => saves++;
+    world.saveAtDeath = true;
+    world.beginDamageEffect();
+    world.hurt(world.member(0), 9999);
+    world.hurt(world.member(1), 9999);
+    world.hurt(world.member(2), 9999);
+    expect(saves).toBe(0); // no half-dead party's save over the door save
+    world.endDamageEffect();
+    expect(saves).toBe(1); // once, with the survivor left
+    // The same effect wiping everyone saves nothing: "Try again" keeps its save.
+    world.beginDamageEffect();
+    world.hurt(world.member(3), 9999);
+    world.endDamageEffect();
+    expect(saves).toBe(1);
+  });
+
+  it('defers a real multi-member lava step: one save with a survivor, none at a wipe', async () => {
+    // All four unmarked against lava (marks & 0x20 clear), each at a chosen hp.
+    const lavaScene = (hp: number[]) => {
+      const world = newWorld();
+      for (let m = 0; m < 4; m++) {
+        const p = world.member(m);
+        p.bytes[28] = 0x01;
+        p.bytes[29] = 0x90; // 400 hp at most
+        p.hitPoints = hp[m];
+        p.bytes[14] &= ~0x20; // no Mark of Fire
+        p.status = 'G';
+      }
+      return { world, io: new FakeIO(world.resources) };
+    };
+
+    // Three members at exactly lava damage (50) die in one step while the fourth survives.
+    // Without batching each death fires the save over the door save: one at the end, not three.
+    const { world, io } = lavaScene([50, 50, 50, 400]);
+    let saves = 0;
+    world.onMemberDeath = () => saves++;
+    world.saveAtDeath = true;
+    expect(await validDir(world, io, MapValue.Lava)).toBe(true);
+    expect([0, 1, 2].map((m) => world.member(m).status)).toEqual(['D', 'D', 'D']);
+    expect(world.member(3).alive).toBe(true);
+    expect(saves).toBe(1);
+
+    // The same step wiping all four saves nothing: "Try again" keeps its save.
+    const wipe = lavaScene([50, 50, 50, 50]);
+    let wipeSaves = 0;
+    wipe.world.onMemberDeath = () => wipeSaves++;
+    wipe.world.saveAtDeath = true;
+    await validDir(wipe.world, wipe.io, MapValue.Lava);
+    expect([0, 1, 2, 3].every((m) => wipe.world.member(m).status === 'D')).toBe(true);
+    expect(wipeSaves).toBe(0);
+  });
+
   it('saves at a lava death — a non-combat site — exactly once, and not at a lava wipe', async () => {
     // Every member unmarked against lava (marks & 0x20 clear) and sturdily built;
     // member 0 is exactly lava-damage (50) from death.

@@ -125,36 +125,41 @@ export async function validDir(world: World, io: GameIO, value: number): Promise
   }
 
   let goodPlace = false;
-  if (value === MapValue.ForceField) {
-    await io.flashTiles();
-    io.sound(Sound.ForceField);
-    for (let m = 0; m < 4; m++) {
-      if (world.party.memberSlot(m) < 0) continue;
-      const p = world.member(m);
-      if (!(p.marks & 0x10)) {
-        // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
-        if (world.hurt(p, 99, 'Forcefield')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-        await io.flashMember(m);
-        io.sound(Sound.Hit);
-        await io.flashTiles();
-        goodPlace = false;
-        break;
+  world.beginDamageEffect(); // forcefield/lava can kill several members: one save at the end
+  try {
+    if (value === MapValue.ForceField) {
+      await io.flashTiles();
+      io.sound(Sound.ForceField);
+      for (let m = 0; m < 4; m++) {
+        if (world.party.memberSlot(m) < 0) continue;
+        const p = world.member(m);
+        if (!(p.marks & 0x10)) {
+          // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
+          if (world.hurt(p, 99, 'Forcefield')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+          await io.flashMember(m);
+          io.sound(Sound.Hit);
+          await io.flashTiles();
+          goodPlace = false;
+          break;
+        }
+        goodPlace = true;
       }
+    }
+    if (value === MapValue.Lava) {
       goodPlace = true;
-    }
-  }
-  if (value === MapValue.Lava) {
-    goodPlace = true;
-    io.sound(Sound.Attack);
-    for (let m = 0; m < 4; m++) {
-      if (world.party.memberSlot(m) < 0) continue;
-      const p = world.member(m);
-      if (!(p.marks & 0x20) && p.alive) {
-        if (world.hurt(p, 50, 'Lava')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-        await io.flashMember(m);
-        io.sound(Sound.Hit);
+      io.sound(Sound.Attack);
+      for (let m = 0; m < 4; m++) {
+        if (world.party.memberSlot(m) < 0) continue;
+        const p = world.member(m);
+        if (!(p.marks & 0x20) && p.alive) {
+          if (world.hurt(p, 50, 'Lava')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+          await io.flashMember(m);
+          io.sound(Sound.Hit);
+        }
       }
     }
+  } finally {
+    world.endDamageEffect();
   }
   if (value === MapValue.MoonGate || value === MapValue.Shrine) value = MapValue.Grass;
   if (value < MapValue.Whirlpool && value !== MapValue.Water && value !== MapValue.Mountains) {

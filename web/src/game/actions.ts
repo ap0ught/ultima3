@@ -125,14 +125,19 @@ export async function bombTrap(
   cause = world.inExodusCastle() ? 'Exodus fireball' : 'Bomb trap',
   killer = cause,
 ): Promise<void> {
-  for (let m = 0; m < world.party.size; m++) {
-    if (!world.memberAlive(m)) continue;
-    const p = world.member(m);
-    await io.flashMember(m);
-    io.sound(Sound.Hit);
-    let died = world.hurt(p, world.rng.range(0, 255) & 0x77, cause, killer);
-    died = world.hurt(p, (world.dungeon.level + 1) * 8, cause, killer) || died;
-    if (died) io.sound(deathSound(p.sex));
+  world.beginDamageEffect(); // one save at the end, never a half-dead party's over the door save
+  try {
+    for (let m = 0; m < world.party.size; m++) {
+      if (!world.memberAlive(m)) continue;
+      const p = world.member(m);
+      await io.flashMember(m);
+      io.sound(Sound.Hit);
+      let died = world.hurt(p, world.rng.range(0, 255) & 0x77, cause, killer);
+      died = world.hurt(p, (world.dungeon.level + 1) * 8, cause, killer) || died;
+      if (died) io.sound(deathSound(p.sex));
+    }
+  } finally {
+    world.endDamageEffect();
   }
   io.updateStats();
 }

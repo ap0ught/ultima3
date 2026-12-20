@@ -103,6 +103,8 @@ export interface AutoplayOptions extends JourneyOptions {
   exoticsRetryArming?: 'deathOrHurt' | 'deathOnly';
   /** Terminal dungeon give-up: hand off to manual play (default) or return promptly for batch runners. */
   dungeonHandOff?: boolean;
+  /** Called as each leg's goal is planned: incremental history that survives a thrown bound or crash. */
+  onGoal?: (goal: AutoplayGoalId) => void;
 }
 
 type LegResult = 'ok' | 'stopped' | 'stalled' | 'dead' | 'failed' | 'hurt';
@@ -1631,6 +1633,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       if (leg0 === 'ok' && (out0.entered === 'town' || out0.entered === 'castle')) {
         world.currentLegName = 'exodus';
         goals.push('exodus');
+        opts.onGoal?.('exodus');
         printGoal(goalLine('exodus'));
         const leg = await insertExodusCards(world, io, hooks, travelOpts0, state);
         if (leg === 'ok') {
@@ -1701,6 +1704,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (goal === 'done') return { goals, outcome: 'won' };
     world.currentLegName = goal;
     goals.push(goal);
+    opts.onGoal?.(goal);
     const deathsBeforeAttempt = world.deathLog.length;
     const retryLevel =
       goal === 'exotics' ? retryBackoffLevel(exoticsRetry.deaths, opts.exoticsRetryArming === 'deathOnly' ? 0 : exoticsRetry.hurts) : 0;

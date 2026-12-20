@@ -139,32 +139,37 @@ export async function ageChars(world: World, io: GameIO): Promise<void> {
   let starving = false;
   /** The members poison stung this tick: one line and one flash of their boxes for them all, nothing waited on. */
   const stung: number[] = [];
-  for (let m = 3; m >= 0; m--) {
-    if (world.party.memberSlot(m) < 0) continue;
-    const p = world.member(m);
-    const c = p.classLetter;
+  world.beginDamageEffect(); // starvation/poison can kill several members in one tick: one save at the end
+  try {
+    for (let m = 3; m >= 0; m--) {
+      if (world.party.memberSlot(m) < 0) continue;
+      const p = world.member(m);
+      const c = p.classLetter;
 
-    // Mana regenerates toward a class-dependent cap.
-    if (c === wizard && p.mana < p.intelligence) p.mana++;
-    if (c === cleric && p.mana < p.wisdom) p.mana++;
-    if ((c === lark || c === druid || c === alchemist) && p.mana < p.intelligence >> 1) p.mana++;
-    if ((c === paladin || c === illusionist || c === druid) && p.mana < p.wisdom >> 1) p.mana++;
-    if (c === ranger && p.mana < p.intelligence >> 1 && p.mana < p.wisdom >> 1) p.mana++;
+      // Mana regenerates toward a class-dependent cap.
+      if (c === wizard && p.mana < p.intelligence) p.mana++;
+      if (c === cleric && p.mana < p.wisdom) p.mana++;
+      if ((c === lark || c === druid || c === alchemist) && p.mana < p.intelligence >> 1) p.mana++;
+      if ((c === paladin || c === illusionist || c === druid) && p.mana < p.wisdom >> 1) p.mana++;
+      if (c === ranger && p.mana < p.intelligence >> 1 && p.mana < p.wisdom >> 1) p.mana++;
 
-    if (!p.alive) continue;
+      if (!p.alive) continue;
 
-    if (world.eatFromPool()) {
-      // Food is the party's (this port): one warning a tick, below, and damage by the Starvation setting.
-      starving = true;
-      const floor = world.starvation === 'classic' ? 0 : world.starvation === 'mild' ? Math.ceil(p.maxHitPoints / 2) : p.hitPoints;
-      const loss = Math.min(5, Math.max(0, p.hitPoints - floor));
-      if (loss > 0 && world.hurt(p, loss, 'Starvation')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      if (world.eatFromPool()) {
+        // Food is the party's (this port): one warning a tick, below, and damage by the Starvation setting.
+        starving = true;
+        const floor = world.starvation === 'classic' ? 0 : world.starvation === 'mild' ? Math.ceil(p.maxHitPoints / 2) : p.hitPoints;
+        const loss = Math.min(5, Math.max(0, p.hitPoints - floor));
+        if (loss > 0 && world.hurt(p, loss, 'Starvation')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      }
+      if (p.status === 'P' && (world.poisonKills || p.hitPoints > 1)) {
+        if (world.hurt(p, 1, 'Poison')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+        if (!world.cheats.noHurt) stung.push(m);
+      }
+      if (world.ageTimer[1] === 0) world.healActual(p, 1);
     }
-    if (p.status === 'P' && (world.poisonKills || p.hitPoints > 1)) {
-      if (world.hurt(p, 1, 'Poison')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-      if (!world.cheats.noHurt) stung.push(m);
-    }
-    if (world.ageTimer[1] === 0) world.healActual(p, 1);
+  } finally {
+    world.endDamageEffect();
   }
   // The original flashed each poisoned member's box in turn and printed POISON! for each, the game waiting on every
   // flash: with three poisoned, three lines and a stall every turn, enough to break a held diagonal (issue #40).

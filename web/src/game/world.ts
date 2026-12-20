@@ -1345,7 +1345,37 @@ export class World {
     }
     if (!this.saveAtDeath) return;
     if (![0, 1, 2, 3].some((m) => this.memberAlive(m))) return;
+    // A multi-member effect (bomb trap, lava step) is still damaging the rest:
+    // saving now would overwrite the door save with a half-dead party. The
+    // effect's end decides once, with the survivors it left.
+    if (this.damageEffectDepth > 0) {
+      this.deathSaveDeferred = true;
+      return;
+    }
     this.onMemberDeath?.();
+  }
+
+  /** Nested damage effects in progress (see noteMemberDeath). */
+  private damageEffectDepth = 0;
+  private deathSaveDeferred = false;
+
+  /**
+   * Mark the start of one damage effect that can kill several members in a
+   * row (a bomb trap, a lava step, a turn's starvation/poison). Death-triggered
+   * saving waits for the end of the outermost effect instead of firing on the
+   * first corpse while the others are still to be hit.
+   */
+  beginDamageEffect(): void {
+    this.damageEffectDepth++;
+  }
+
+  /** End a damage effect, saving once if it left survivors and a death to save. */
+  endDamageEffect(): void {
+    if (this.damageEffectDepth === 0) return;
+    if (--this.damageEffectDepth > 0) return;
+    if (!this.deathSaveDeferred) return;
+    this.deathSaveDeferred = false;
+    if (this.saveAtDeath && [0, 1, 2, 3].some((m) => this.memberAlive(m))) this.onMemberDeath?.();
   }
 
   /**

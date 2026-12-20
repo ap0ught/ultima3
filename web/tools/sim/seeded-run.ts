@@ -345,11 +345,46 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   // strips gear but keeps marks and makes hasAllExotics false -> post-exotics loop.
   const incidentLog = new IncidentLog();
   const captureIncidents = () => incidentLog.capture(world.deathLog);
+  // A milestone restore rolls the world back to the checkpoint: carry the
+  // discarded stretch's moves and lifetime totals forward so the outcome and
+  // its signature still describe the whole run (the in-game history itself
+  // must roll back with the save).
+  const carried = {
+    moves: 0,
+    members: [0, 1, 2, 3].map(() => ({ damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 })),
+    goldEarned: 0,
+    goldSpent: 0,
+  };
+  const carryPastRestore = (before: {
+    moves: number;
+    members: { damageTaken: number; damageHealed: number; damageDealt: number; kills: number }[];
+    goldEarned: number;
+    goldSpent: number;
+  }): void => {
+    carried.moves += Math.max(0, before.moves - world.party.moves);
+    for (let m = 0; m < 4; m++) {
+      carried.members[m].damageTaken += Math.max(0, before.members[m].damageTaken - world.memberStats[m].damageTaken);
+      carried.members[m].damageHealed += Math.max(0, before.members[m].damageHealed - world.memberStats[m].damageHealed);
+      carried.members[m].damageDealt += Math.max(0, before.members[m].damageDealt - world.memberStats[m].damageDealt);
+      carried.members[m].kills += Math.max(0, before.members[m].kills - world.memberStats[m].kills);
+    }
+    carried.goldEarned += Math.max(0, before.goldEarned - world.party.goldEarned);
+    carried.goldSpent += Math.max(0, before.goldSpent - world.party.goldSpent);
+  };
   world.loadLastSave = () => {
     captureIncidents(); // keep the deaths (including the wipe) before restore rolls world.deathLog back
+    const before = {
+      moves: world.party.moves,
+      members: world.memberStats.map((s) => ({ ...s })),
+      goldEarned: world.party.goldEarned,
+      goldSpent: world.party.goldSpent,
+    };
     for (let i = MILESTONE_ORDER.length - 1; i >= 0; i--) {
       const id = MILESTONE_ORDER[i];
-      if (world.milestoneSaves[id]) return restoreMilestoneSave(world, id);
+      if (!world.milestoneSaves[id]) continue;
+      const restored = restoreMilestoneSave(world, id);
+      if (restored) carryPastRestore(before);
+      return restored;
     }
     return false;
   };
@@ -376,6 +411,9 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   const shouldStop = () => world.party.moves > opts.maxMoves || Date.now() - started > opts.maxMs;
   let end: RunOutcome['end'];
   let goals: string[] = [];
+  // Incremental goal history: a thrown bound/crash never reaches runAutoplay's
+  // return, and an empty list would label the failure 'prepare'.
+  const goalHistory: string[] = [];
   let detail: string;
   let returnedStalled = false;
   try {
@@ -386,6 +424,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       resurrectionReserve: opts.reserve,
       shouldStop,
       dungeonHandOff: false,
+      onGoal: (goal) => goalHistory.push(goal),
       onProgress: (line) => {
         trace.push(line);
         if (opts.log) console.log(`  trace: ${line}`);
@@ -399,6 +438,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     end = e instanceof Stall || msg.startsWith('moves bound') ? 'stalled' : 'crash';
+    goals = [...goalHistory];
     detail = msg.split('\n')[0];
   }
   captureIncidents();
@@ -417,10 +457,11 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   }
   const invariants = buildInvariants(world);
   const signature = buildSignature(end, goals, invariants);
+  const carriedTotal = (key: 'damageTaken' | 'damageHealed' | 'damageDealt' | 'kills') => carried.members.reduce((s, m) => s + m[key], 0);
   return {
     seed,
     end,
-    moves: world.party.moves,
+    moves: world.party.moves + carried.moves,
     ms: Date.now() - started,
     goals,
     detail: `${detail}; ${snapshot(world)}${end === 'stalled' || end === 'failed' ? ` ${inventorySummary(world)}` : ''}`,
@@ -437,12 +478,12 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     amplifiedCasts: world.cheatAmplifiedCasts,
     amplifiedPurchases: world.party.amplifiedPurchases,
     lifetime: {
-      taken: world.memberStats.reduce((s, m) => s + m.damageTaken, 0),
-      healed: world.memberStats.reduce((s, m) => s + m.damageHealed, 0),
-      dealt: world.memberStats.reduce((s, m) => s + m.damageDealt, 0),
-      kills: world.memberStats.reduce((s, m) => s + m.kills, 0),
-      goldEarned: world.party.goldEarned,
-      goldSpent: world.party.goldSpent,
+      taken: world.memberStats.reduce((s, m) => s + m.damageTaken, 0) + carriedTotal('damageTaken'),
+      healed: world.memberStats.reduce((s, m) => s + m.damageHealed, 0) + carriedTotal('damageHealed'),
+      dealt: world.memberStats.reduce((s, m) => s + m.damageDealt, 0) + carriedTotal('damageDealt'),
+      kills: world.memberStats.reduce((s, m) => s + m.kills, 0) + carriedTotal('kills'),
+      goldEarned: world.party.goldEarned + carried.goldEarned,
+      goldSpent: world.party.goldSpent + carried.goldSpent,
     },
     efficiency: {
       fights: Object.values(world.areaStats).reduce((s, a) => s + a.fights, 0),

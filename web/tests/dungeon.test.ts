@@ -117,6 +117,20 @@ describe('the dungeon loop', () => {
     expect(io.output).toContain('Klimb');
   });
 
+  it('counts every completed turn toward the level’s exposure stats, combat or not', async () => {
+    const { world, io } = dungeonWorld();
+    world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);
+    world.putXYDng(DungeonCell.LadderUp, 1, 1);
+    const key = `dungeon:${world.current.id}:L${world.dungeon.level}`;
+    io.keys = [Key.Left, Key.Right, 'K']; // two turns in place, then climb out
+    await runDungeon(world, io);
+    expect(world.dungeon.exit).toBe(true);
+    const stats = world.areaStats[key];
+    expect(stats).toBeDefined();
+    expect(stats.fights).toBe(0); // no combat: the moves are the plain turns
+    expect(stats.moves).toBe(2);
+  });
+
   it('lights a torch and drinks from a fountain', async () => {
     const { world, io } = dungeonWorld();
     world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);

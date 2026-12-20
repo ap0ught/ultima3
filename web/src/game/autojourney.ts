@@ -306,6 +306,7 @@ async function journeyToGoalInner(
   const recent: string[] = [];
   const blocked = new Set<string>();
   const bumpCounts = new Map<string, number>();
+  const visits = new Map<string, number>();
   const harvestChests = opts.harvestChests ?? true;
   const harvested = new Set<string>();
   let detour: { x: number; y: number } | null = null;
@@ -385,6 +386,30 @@ async function journeyToGoalInner(
     recent.push(keyOf(world.x, world.y));
     if (recent.length > 8) recent.shift();
     const aboardShip = world.party.shape === PartyShape.Frigate;
+    // Town/castle oscillation (NPC-choked corridor, e.g. LB Castle 42,19 exit):
+    // revisiting the same tile many times means the path keeps getting rerouted
+    // around wandering NPCs. Yield turns so they reshuffle instead of burning
+    // the step budget to maxSteps. Bounded by the maxSteps loop; only in
+    // town/castle on foot (never on surface/ship where looping means something else).
+    if (world.inTownOrCastle && !aboardShip) {
+      const vk = keyOf(world.x, world.y);
+      const vc = (visits.get(vk) ?? 0) + 1;
+      visits.set(vk, vc);
+      if (vc > 8 && vc % 4 === 0) {
+        for (let w = 0; w < 4; w++) {
+          await endTurn(world, io, hooks);
+          io.redrawMap();
+          if (opts.paceMs) await io.pause(opts.paceMs);
+          if (world.resurrecting) return 'dead';
+          if (world.current.id !== startMapId) return 'stopped';
+          if (world.onSurface) return 'arrived';
+        }
+        // Drop stale blocked/recent tabus (NPCs moved while waiting).
+        blocked.clear();
+        recent.length = 0;
+        continue;
+      }
+    }
     const tabu = new Set([...recent.slice(0, -1), ...blocked]);
     // Aboard ship: pirates/sea monsters are bumpable (combat) and must not
     // deadlock the only water lane (observed: seed 7 5-cheat, 155 journey:aside
@@ -408,10 +433,14 @@ async function journeyToGoalInner(
         world.party.location === Location.Sosaria ||
         world.party.location === Location.Ambrosia,
       // Town/castle bumps are harmless talk (ignore to avoid oscillation); on
-      // Sosaria/Ambrosia ignore danger when combat is non-threatening (noFight
-      // or noHurt) to prevent aside loops around monsters (e.g. 5-cheat seed
-      // 107 Snake sail). Clean runs keep danger scoring on the surface.
-      ignoreDanger: opts.ignoreDanger ?? (world.inTownOrCastle || world.cheats.noFight || world.cheats.noHurt),
+      // the surface danger scoring still steers around packs when there is room.
+      // EXCEPT aboard ship with noHurt/noFight (combat non-threatening): sea-
+      // monster danger costs make the ship route around packs and trigger
+      // aside loops (seed 107 5-cheat, Snake mark). Foot travel keeps danger
+      // steering (broader surface ignoreDanger regressed 10-seed 6/10->5/10).
+      ignoreDanger:
+        opts.ignoreDanger ??
+        (world.inTownOrCastle || (aboardShip && (world.cheats.noHurt || world.cheats.noFight))),
     };
     let dirName = navFirstStep(world, effectiveGoal, navOpts);
     const viaAside = !dirName;
@@ -575,13 +604,15 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
     { x: world.x, y: 0, d: world.y },
     { x: size - 1, y: world.y, d: size - 1 - world.x },
     { x: world.x, y: size - 1, d: size - 1 - world.y },
-  ].sort((a, b) => a.d - b.d);
+  ]
+    .map((e) => ({ ...e, plen: navPath(world, (gx, gy) => gx === e.x && gy === e.y, exitNavOpts)?.length ?? Infinity }))
+    .sort((a, b) => a.plen - b.plen || a.d - b.d);
   let exit: JourneyResult = 'unreachable';
   let waitRetries = 0;
   const waitForVacate = async (): Promise<boolean> => {
-    if (waitRetries >= 3 || !world.inTownOrCastle || world.current.id !== startMapId) return false;
+    if (waitRetries >= 8 || !world.inTownOrCastle || world.current.id !== startMapId) return false;
     waitRetries++;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       if (stopped(world, opts) || world.resurrecting || world.done) return false;
       if (!world.inTownOrCastle || world.current.id !== startMapId) return false;
       await endTurn(world, io, hooks);
@@ -621,6 +652,10 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
   // (33,63) is len 57, so projection-first burns maxSteps loops and never exits.
   // Try whole-border shortest-path first only when it is clearly shorter than every
   // projection path, to avoid perturbing normal town exits (RNG/move-count sensitive).
+  // When it triggers, skip the projection loop on failure: projections are the
+  // known-bad long routes (they burn maxSteps and strand at 42,19), so fall
+  // through to the whole-border pickExit() fallback instead.
+  let misalignedGateTried = false;
   {
     let bestProjLen = Infinity;
     for (const edge of projections) {
@@ -631,6 +666,7 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
     const bp = border ? navPath(world, (gx, gy) => gx === border.x && gy === border.y, exitNavOpts) : null;
     const borderLen = bp ? bp.length : Infinity;
     if (border && borderLen < Infinity && (bestProjLen === Infinity || borderLen * 2 < bestProjLen)) {
+      misalignedGateTried = true;
       for (let attempt = 0; attempt < 4 && !world.onSurface; attempt++) {
         const target = attempt === 0 ? border : pickExit();
         if (!target) {
@@ -648,16 +684,16 @@ export async function walkOutOfTown(world: World, io: GameIO, hooks: TurnHooks, 
       }
     }
   }
-  for (const edge of projections) {
+  if (!misalignedGateTried) for (const edge of projections) {
     if (!navPath(world, (gx, gy) => gx === edge.x && gy === edge.y, exitNavOpts)) continue;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       exit = await journeyTo(world, io, edge, hooks, exitOpts);
       if (exit === 'arrived') await finishArrived();
       if (world.onSurface) return 'arrived';
       if (exit === 'dead') return 'dead';
       if (exit === 'hurt') return 'hurt';
       if (exit === 'stopped') break;
-      if (exit === 'unreachable' && world.inTownOrCastle && attempt === 0 && (await waitForVacate())) continue;
+      if (exit === 'unreachable' && world.inTownOrCastle && attempt < 3 && (await waitForVacate())) continue;
       break;
     }
     if (exit === 'stopped') break;

@@ -640,6 +640,52 @@ export async function grindUntilReady(
         if (world.resurrecting) return 'dead';
         if (opts.paceMs) await io.pause(opts.paceMs);
       } else if (hunt === 'unreachable') {
+        // No monster foot-reachable on this whole land component (e.g. Fawn's
+        // 4-tile peninsula: a monster is "near" by manhattan but across water,
+        // so both Orc-preferred and any-monster hunts aside-loop forever).
+        // Relocate by ship to a land tile adjacent to a reachable monster, then
+        // re-anchor there and resume grinding.
+        const besideAnyGlobal = (x: number, y: number) => {
+          for (let i = 0; i < 32; i++) {
+            const t = world.monsters.type(i);
+            if (t === 0 || grindDangerous(t)) continue;
+            const mx = world.monsters.x(i);
+            const my = world.monsters.y(i);
+            if (Math.abs(mx - x) + Math.abs(my - y) <= 1) return true;
+          }
+          return false;
+        };
+        const globalReachable = navPath(world, besideAnyGlobal, { allowMovable: true, ignoreDanger: false });
+        if (!globalReachable && world.onSurface) {
+          // Pick a concrete adjacent-to-monster land tile as ship destination.
+          let dest: { x: number; y: number } | null = null;
+          let bestD = Infinity;
+          for (let i = 0; i < 32; i++) {
+            const t = world.monsters.type(i);
+            if (t === 0 || grindDangerous(t)) continue;
+            const mx = world.monsters.x(i);
+            const my = world.monsters.y(i);
+            for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]] as const) {
+              const ax = (mx + dx + world.current.size) % world.current.size;
+              const ay = (my + dy + world.current.size) % world.current.size;
+              if (!terrainOpen(world, ax, ay, false)) continue;
+              const d = Math.min(Math.abs(ax - world.x), world.current.size - Math.abs(ax - world.x)) +
+                        Math.min(Math.abs(ay - world.y), world.current.size - Math.abs(ay - world.y));
+              if (d < bestD) { bestD = d; dest = { x: ax, y: ay }; }
+            }
+          }
+          if (dest) {
+            const reloc = await journeyByShip(world, io, dest, hooks, { ...opts, maxSteps: 400, stopWhenHurtBelow: 70 });
+            if (reloc === 'stopped') return 'stopped';
+            if (reloc === 'dead') return 'dead';
+            if (reloc === 'arrived' || world.onSurface) {
+              anchor = { x: world.x, y: world.y };
+              dryRounds = 0;
+              reanchoredThisStreak = true;
+              continue;
+            }
+          }
+        }
         // No Orcs roaming within reach: loot a chest tile instead (py-exodus
         // funds early gear from surface chests) — only at near-full health,
         // else pass turns for spawns.
@@ -1403,7 +1449,34 @@ export async function evocareSerpent(
     await otherCommand(world, policy);
     state.word = '';
     state.memberOverride = null;
-    if (world.journal.serpentParted) return 'ok';
+    if (world.journal.serpentParted) {
+      // EVOCARE teleports 3 tiles across the serpent. The north-side landing
+      // (inside the Exodus-castle pocket) can be a 4-dir-isolated water tile
+      // (only diagonally connected), which strands 4-dir nav/ship movement;
+      // nudge one diagonal water step into the connected pocket.
+      const v = world.getXYVal(world.x, world.y);
+      if (v === MapValue.Water || v === MapValue.Frigate) {
+        const s = world.current.size;
+        const wrap = (n: number) => ((n % s) + s) % s;
+        const pass = (x: number, y: number) => {
+          const t = world.getXYVal(wrap(x), wrap(y));
+          return t === MapValue.Water || t === MapValue.Frigate;
+        };
+        const has4 = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => pass(world.x + dx, world.y + dy));
+        if (!has4) {
+          for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+            const nx = wrap(world.x + dx);
+            const ny = wrap(world.y + dy);
+            if (pass(world.x + dx, world.y + dy)) {
+              world.x = nx;
+              world.y = ny;
+              break;
+            }
+          }
+        }
+      }
+      return 'ok';
+    }
   }
   return leg === 'ok' ? 'failed' : leg;
 }

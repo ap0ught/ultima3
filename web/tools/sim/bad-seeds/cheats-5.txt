@@ -24,3 +24,15 @@
 111	exotics	Sosaria @38,7 on foot (marks 80 kings only; stuck early exotics)
 112	serpent	Sosaria @11,54 aboard frigate (marks ff; serpent phase ended badly)
 117	serpent	LB Castle @43,18 maxSteps loop (marks ff, alive 4)
+
+# --- seeds 121-170 (40/50 won, 10 failed, 0 dead, 0 stalled) ---
+125	ambrosia	Sosaria @44,41 aboard frigate (marks 80 kings only; ambrosia not completed)
+126	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)
+129	exodus	Sosaria @10,55 aboard frigate (marks ff; exodus not completed)
+133	marks	Sosaria @43,38 aboard frigate (marks bf missing Snake)
+134	marks	Sosaria @42,41 aboard frigate (marks bf missing Snake)
+145	serpent	LB Castle @33,46 maxSteps loop (marks ff, alive 4)
+147	marks	Sosaria @42,40 aboard frigate (marks bf missing Snake)
+151	ambrosia	Sosaria @30,2 on foot (marks 80 kings only; ambrosia not completed)
+164	marks	Sosaria @46,28 on foot (marks 8f, has 4 cards; marks not completed)
+167	serpent	LB Castle @42,19 maxSteps loop (marks ff, alive 4)

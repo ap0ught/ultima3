@@ -135,7 +135,7 @@ const tombstonesSkip = args.includes('--no-tombstones-file') || ((DIAGNOSTIC || 
 const tombstonesLabel =
   arg('archive-label') ??
   (args.includes('--archive-label') ? args[args.indexOf('--archive-label') + 1] : undefined) ??
-  (HORSES ? 'horses-diag' : DIAGNOSTIC_CHEATS.length ? `diag-${DIAGNOSTIC_CHEATS.join('-')}` : 'clean');
+  (HORSES ? 'horses-diag' : DIAGNOSTIC_CHEATS.length ? `diag-${DIAGNOSTIC_CHEATS.join('-').toLowerCase()}` : 'clean');
 if (!/^[a-z0-9][a-z0-9-]*$/.test(tombstonesLabel)) {
   console.log(`error: bad --archive-label '${tombstonesLabel}' (lowercase letters, digits, dashes)`);
   process.exit(2);

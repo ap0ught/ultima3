@@ -10,6 +10,7 @@ import { Location } from '../src/game/party.ts';
 import { Key, type MenuOption, type MenuPlacement } from '../src/game/io.ts';
 import { MapId } from '../src/data/resources.ts';
 import { World } from '../src/game/world.ts';
+import { serialize } from '../src/game/save.ts';
 import { emptyJournal } from '../src/game/journal.ts';
 
 function townWorld(): { world: World; io: FakeIO } {
@@ -479,6 +480,9 @@ describe('party screens', () => {
     const world = newWorld(3); // the default party is formed
     const io = new FakeIO(world.resources);
     expect(world.party.formed).toBe(true);
+    // A checkpoint from the old party: the replacement must not inherit it.
+    world.milestoneSaves.kings = serialize(world);
+    world.milestoneCaptured.add('kings');
     // Form: a party exists -> disperse and form a new one; choose entry 2 then entry 1, Done, then Classic.
     io.keys = ['Y', '2', '1', 'D', ' ', 'C'];
     await formParty(world, io);
@@ -487,6 +491,8 @@ describe('party screens', () => {
     expect(world.party.memberSlot(0)).toBe(1);
     expect(world.party.memberSlot(1)).toBe(0);
     expect(world.roster.get(2).inParty).toBe(false);
+    expect(world.milestoneSaves).toEqual({}); // the old party's checkpoints are gone
+    expect(world.milestoneCaptured.size).toBe(0);
 
     // Terminate entry 3 (free now): first decline, then confirm.
     io.keys = ['3', 'N'];

@@ -153,6 +153,28 @@ describe('interaction legs', () => {
     expect(world.y).toBe(13); // teleported across the serpent
   });
 
+  it('a 4-dir-isolated serpent landing is not escaped by a refused diagonal step', async () => {
+    const world = newWorld(5);
+    world.current.tiles.fill(MapValue.Grass);
+    world.monsters.bytes.fill(0);
+    const s = world.current.size;
+    world.current.tiles[11 * s + 10] = MapValue.SnakeBottom;
+    world.x = 10;
+    world.y = 8;
+    strong(world);
+    world.member(1).bytes[14] |= 0x40;
+    // The EVOCARE landing (3 south of the stand at y=10) is water, 4-dir isolated,
+    // with only a diagonal water neighbour. The old nudge wrote x/y directly and
+    // would strand the party on that diagonal; the real move() refuses it on foot.
+    world.current.tiles[13 * s + 10] = MapValue.Water;
+    world.current.tiles[14 * s + 11] = MapValue.Water; // southeast, the only diagonal
+    world.diagonalMoves = true;
+    const io = new FakeIO(world.resources);
+    expect(await evocareSerpent(world, io, hooks(world, io), {}, policyState())).toBe('ok');
+    expect(world.journal.serpentParted).toBe(true);
+    expect([world.x, world.y]).toEqual([10, 13]); // the refused step moved nothing
+  });
+
   it('digs exotics until there is one per living member (DIG repeats at a site)', async () => {
     const world = newWorld(5);
     world.current.tiles.fill(MapValue.Grass);

@@ -44,7 +44,7 @@ import { wrapWords } from './updateOffer.ts';
 import { healPlan, quickHeal, spellBooks } from './spells.ts';
 import { fieldResurrectCaster } from './autocombat.ts';
 import { MapId } from '../data/resources.ts';
-import { enter } from './commands.ts';
+import { enter, move } from './commands.ts';
 import { navPath, terrainOpen } from './navigate.ts';
 import { Location } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
@@ -1487,17 +1487,25 @@ export async function evocareSerpent(
           [0, -1],
         ].some(([dx, dy]) => pass(world.x + dx, world.y + dy));
         if (!has4) {
-          for (const [dx, dy] of [
-            [1, 1],
-            [1, -1],
-            [-1, 1],
-            [-1, -1],
-          ] as const) {
-            const nx = wrap(world.x + dx);
-            const ny = wrap(world.y + dy);
-            if (pass(world.x + dx, world.y + dy)) {
-              world.x = nx;
-              world.y = ny;
+          if (!world.diagonalMoves) {
+            opts.onProgress?.('serpent landing: 4-dir isolated and diagonal moves are off');
+          } else {
+            for (const [dx, dy, name] of [
+              [1, 1, 'southeast'],
+              [1, -1, 'northeast'],
+              [-1, 1, 'southwest'],
+              [-1, -1, 'northwest'],
+            ] as const) {
+              if (!pass(world.x + dx, world.y + dy)) continue;
+              const bx = world.x;
+              const by = world.y;
+              // The real movement command, so headwind, terrain and bumps
+              // apply; a refused step moves nothing and is not an escape.
+              await move(world, io, name);
+              if (world.x === bx && world.y === by) continue;
+              io.redrawMap();
+              await endTurn(world, io, hooks); // the step is a turn, as a player's would be
+              if (world.resurrecting) return 'dead';
               break;
             }
           }

@@ -12,6 +12,7 @@ import { MapId } from '../src/data/resources.ts';
 import { World } from '../src/game/world.ts';
 import { serialize } from '../src/game/save.ts';
 import { emptyJournal } from '../src/game/journal.ts';
+import { Game } from '../src/game/game.ts';
 
 function townWorld(): { world: World; io: FakeIO } {
   const world = newWorld(99);
@@ -386,6 +387,15 @@ describe('menus', () => {
     expect(world.party.memberSlot(0)).toBe(4);
     expect(p.inParty).toBe(true);
     expect(world.x).toBe(42);
+  });
+
+  it('each journey begun finds Exodus expecting its first card again, as Game() sets it', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    world.lastCard = 0x22; // every card in: the game won, then a new party formed, or the menu and back
+    io.keys.push('Q'); // Q ends the game loop
+    await new Game(world, io).run();
+    expect(world.lastCard).toBe(0x1e);
   });
 
   it('Clear notes forgets the maps, the journal and the moongates, once asked; forming a party keeps them', async () => {

@@ -628,8 +628,10 @@ These apply whatever tile set and sound set are chosen.
 - A party wipe offers a choice: try again from the last save, or flee to
   Lord British as the Apple II did.
 - The game pauses, music included, while the window is not focused.
-- Cheats, in the Pause menu: full restore, raise every level, go home,
-  exit dungeon, gold, food, gems, keys and torches, and Add word, which
+- Cheats, in the Pause menu: full restore (hit points, and magic points
+  for those whose class has any), raise every level, go home, exit dungeon,
+  gold, food, gems, keys and torches, get marks, get cards, get exotics
+  (an exotic weapon and armour for each member), and Add word, which
   learns a word for Other early (on a controller, typed on the on-screen
   keyboard). Four toggles sit with them, for this session only: No fights
   (monsters never start a fight; the Attack command still does), No hurt
@@ -847,6 +849,22 @@ Every release, with the desktop and Android downloads, is on the
 [releases page](https://github.com/synthwave-pixel/ultima3/releases). The
 web version is updated with each release, so it runs the same game as the
 apps.
+
+### v1.0.95, December 19, 2026
+
+- The web version opens on a page of its own, with the download for your
+  computer or phone first, Play in your browser, and the game's looks. The
+  game itself starts from Play, and an installed copy goes straight to it.
+
+### v1.0.94, December 18, 2026
+
+- Exodus: a party formed after the game was won no longer dies at every
+  card inserted, even the right one; the castle expects its first card
+  again at each journey begun (thanks to lovelycam).
+- Cheats, in the Pause menu: Get marks, Get cards and Get exotics (an
+  exotic weapon and armour for each member), and Full restore fills magic
+  points too (thanks to lovelycam). Gems, keys and torches are one cheat,
+  10 of each, and Go home is last, so the list fits without scrolling.
 
 ### v1.0.93, December 11, 2026
 

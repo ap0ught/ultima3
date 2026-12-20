@@ -24,6 +24,7 @@ import { statLimit } from './interact.ts';
 import { updateBoxText, updateLabel, wrapWords, type UpdateHook, type UpdateNews, type UpdateOffer } from './updateOffer.ts';
 import { type Appearance, defaultLook, FIGURES, HAIR, HUE_NAMES, randomAppearance, SKIN_NAMES } from './appearance.ts';
 import { gearName } from './cards.ts';
+import { milestoneSave } from './save.ts';
 
 /** 1-based indices into the MoreMessages table. */
 const MM = {
@@ -808,11 +809,18 @@ export async function formParty(world: World, io: GameIO): Promise<void> {
   }
 
   const ships = shipsToKeep(world); // with ship help, the new party finds the old one's ships (pirates.ts)
+  // A replacement party is a new game: the previous party's checkpoints must
+  // not attach to it (as at startup and import), or captures are skipped and
+  // Pause -> Milestone saves can overwrite it with the old party.
+  world.milestoneSaves = {};
+  world.milestoneCaptured = new Set();
+  milestoneSave.clearAll();
   world.party.bytes.fill(0);
   world.party.size = chosen.length;
   chosen.forEach((slot, i) => {
     world.party.setMemberRosterNumber(i, slot + 1);
     world.roster.get(slot).inParty = true;
+    world.markLifeBegin(i); // a newly formed party member's life starts now (tombstones)
   });
   world.poolPurses();
   world.poolGear();

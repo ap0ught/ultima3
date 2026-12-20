@@ -42,6 +42,23 @@ export function gearName(world: World, isWeapon: boolean, index: number): string
   return world.resources.strings.WeaponsArmour[(isWeapon ? 0 : 16) + index];
 }
 
+/** One compact Pause-page line for a tombstone's inventory snapshot, or null when the save predates snapshots. */
+export function tombstoneInventoryLine(world: World, inv: import('./world.ts').TombstoneInventory | undefined): string | null {
+  if (!inv) return null;
+  const bag: string[] = [];
+  inv.bagWeapons.forEach((n, i) => {
+    if (n > 0 && i > 0) bag.push(`${gearName(world, true, i)}×${n}`);
+  });
+  inv.bagArmour.forEach((n, i) => {
+    if (n > 0 && i > 0) bag.push(`${gearName(world, false, i)}×${n}`);
+  });
+  const rations = Math.floor(inv.supplies.foodHundredths / 100);
+  return (
+    `${gearName(world, true, inv.equippedWeapon)} · ${gearName(world, false, inv.equippedArmour)}` +
+    `${bag.length ? ` — bag: ${bag.join(', ')}` : ''} — torches ${inv.supplies.torches}, food ${rations}`
+  );
+}
+
 /** "A Wizard cannot ready it", over the lines it takes. */
 function cannotUse(world: World, p: PlayerRecord, isWeapon: boolean): string[] {
   const careers = String.fromCharCode(...world.resources.misc.careerTable);

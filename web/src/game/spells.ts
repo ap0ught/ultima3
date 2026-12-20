@@ -70,6 +70,7 @@ export async function cast(world: World, io: GameIO, member?: number): Promise<b
       return false;
     }
   }
+  if (world.cheats.fullMp && !world.cheatFaithfulDecisions) world.member(member).mana = 99; // FULL MP: topped up before the spell lists are built (faithful: raw mana is the choice set)
   const books = spellBooks(world, member);
   let spell = NOT_A_MAGE;
   if (books.wizard && books.cleric) spell = await chooseEither(world, io, member);
@@ -369,10 +370,57 @@ async function chooseWizard(world: World, io: GameIO, member: number): Promise<n
   return number(key);
 }
 
+/**
+ * A caster's raw mana cap (turn.ts ageChars regen caps): wizard INT,
+ * cleric WIS, lark/druid/alchemist INT/2, paladin/illusionist WIS/2,
+ * ranger the lesser half. A cast costing more than this is impossible
+ * legitimately (without shrine-raised stats) — cheat-amplified under FULLMP.
+ */
+export function manaCap(world: World, member: number): number {
+  const p = world.member(member);
+  switch (p.classLetter) {
+    case 'W':
+      return p.intelligence;
+    case 'C':
+      return p.wisdom;
+    case 'L':
+    case 'D':
+    case 'A':
+      return p.intelligence >> 1;
+    case 'P':
+    case 'I':
+      return p.wisdom >> 1;
+    case 'R':
+      return Math.min(p.intelligence >> 1, p.wisdom >> 1);
+    default:
+      return 0;
+  }
+}
+
 /** The first half of `ProcessMagic()`: pay for the spell and announce it. False (with "MP too low") when the caster cannot. */
 function payForSpell(world: World, io: GameIO, member: number, spell: number): boolean {
   const p = world.member(member);
   const cost = spellCost(spell);
+  if (world.cheats.fullMp && world.cheatFaithfulDecisions) {
+    // Faithful decisions: judge against RAW mana (planners see raw via
+    // manaOf), but never deduct — the resource never empties while the
+    // choice set stays identical to legit play.
+    if (cost > p.mana) {
+      io.printMessage(Msg.MpTooLow);
+      return false;
+    }
+    if (cost > manaCap(world, member)) world.cheatAmplifiedCasts++;
+    io.updateStats();
+    io.print('\n');
+    if (spell < 32) io.print(world.resources.strings.Spells[spell]);
+    else io.print(['TERRAFORM', 'ARMAGEDDON', 'FLOTELLUM'][spell - 32]);
+    io.print('\n\n');
+    return true;
+  }
+  if (world.cheats.fullMp) {
+    p.mana = 99; // FULL MP: mana never drops below a cast's cost
+    if (cost > manaCap(world, member)) world.cheatAmplifiedCasts++;
+  }
   if (cost > p.mana) {
     io.printMessage(Msg.MpTooLow);
     return false;
@@ -424,7 +472,7 @@ export function healPlan(world: World): HealPlan | null {
     .sort((a, b) => world.member(b).mana - world.member(a).mana);
   const order = gap(target) > HEAL_TYPICAL ? [GREAT_HEAL, HEAL] : [HEAL, GREAT_HEAL];
   for (const spell of order) {
-    const caster = casters.find((m) => world.member(m).mana >= spellCost(spell));
+    const caster = casters.find((m) => world.manaOf(m) >= spellCost(spell));
     if (caster !== undefined) return { caster, spell, target };
   }
   return null;
@@ -449,12 +497,26 @@ export const SAFE_CHEST = 17; // Appar Unem: opens a chest without its trap
  * (this port): the living member with cleric spells and the most mana who
  * can pay for it. Null when nobody can, or the party is not on a chest.
  */
+/**
+ * Worst-case bomb-trap damage, exactly as bombTrap rolls it (actions.ts):
+ * (rng & 0x77) maxes at 119, plus (dungeon level + 1) * 8.
+ */
+export function maxBombTrapDamage(world: World): number {
+  return 119 + (world.dungeon.level + 1) * 8;
+}
+
+/** Every living member survives the worst bomb roll (hp − amount < 1 dies, so strictly greater survives). */
+export function partySurvivesBombTrap(world: World): boolean {
+  const max = maxBombTrapDamage(world);
+  return [0, 1, 2, 3].every((m) => !world.memberAlive(m) || world.member(m).hitPoints > max);
+}
+
 export function safeChestCaster(world: World): number | null {
   if (!chestHere(world)) return null;
   const careers = String.fromCharCode(...world.resources.misc.careerTable);
   const casters = [0, 1, 2, 3]
     .filter((m) => world.memberAlive(m) && CLERIC_CASTERS.includes(careers.indexOf(world.member(m).classLetter)))
-    .filter((m) => world.member(m).mana >= spellCost(SAFE_CHEST))
+    .filter((m) => world.manaOf(m) >= spellCost(SAFE_CHEST))
     .sort((a, b) => world.member(b).mana - world.member(a).mana);
   return casters.length ? casters[0] : null;
 }
@@ -486,7 +548,7 @@ export function lightPlan(world: World): LightPlan | null {
   const careers = String.fromCharCode(...world.resources.misc.careerTable);
   const living = [0, 1, 2, 3].filter((m) => world.memberAlive(m));
   const canCast = (m: number, spell: number) =>
-    hasBookFor(careers.indexOf(world.member(m).classLetter), spell) && world.member(m).mana >= spellCost(spell);
+    hasBookFor(careers.indexOf(world.member(m).classLetter), spell) && world.manaOf(m) >= spellCost(spell);
   for (const tier of [LIGHT_SPELLS.slice(0, 2), LIGHT_SPELLS.slice(2)]) {
     // Each member casts the tier's cheaper spell they have the book for.
     const able = living.map((m) => ({ m, spell: tier.find((spell) => canCast(m, spell)) })).filter((c) => c.spell !== undefined);
@@ -529,7 +591,8 @@ export function failed(io: GameIO): void {
  * original said "Failed" and kept the mana.
  */
 function refund(world: World, io: GameIO, caster: number, spell: number): void {
-  world.member(caster).mana += spellCost(spell);
+  // Faithful FULLMP never deducted, so a refund would inflate raw mana past the legit purse.
+  if (!(world.cheats.fullMp && world.cheatFaithfulDecisions)) world.member(caster).mana += spellCost(spell);
   io.updateStats();
   cancelled(world, io);
 }
@@ -616,7 +679,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
       if (chosen < 0) return refund(world, io, member, spell);
       await processMagic(world, io, member, chosen);
       // The cleric's spell backed out of at its own prompt (its mana given back): Fal Divi's comes back with it.
-      if (world.commandCancelled) {
+      if (world.commandCancelled && !(world.cheats.fullMp && world.cheatFaithfulDecisions)) {
         p.mana += spellCost(spell);
         io.updateStats();
       }
@@ -698,6 +761,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
         return failed(io);
       }
       target.status = 'G';
+      world.markLifeBegin(n - 1, 'Surmandum');
       return;
     }
     case 31: {
@@ -712,6 +776,7 @@ async function spellEffect(world: World, io: GameIO, member: number, spell: numb
       const target = world.member(n - 1);
       if (target.status !== 'A') return failed(io);
       target.status = 'G';
+      world.markLifeBegin(n - 1, 'Anju Sermani');
       p.bytes[21] -= 5;
       return;
     }
@@ -881,7 +946,7 @@ async function heal(world: World, io: GameIO, caster: number, spell: number, amo
 }
 
 async function healMember(world: World, io: GameIO, spell: number, amount: number, target: number): Promise<void> {
-  world.member(target).addHitPoints(amount);
+  world.healActual(world.member(target), amount);
   await io.flashMember(target);
   await flashriek(io, spell, target);
   io.updateStats();

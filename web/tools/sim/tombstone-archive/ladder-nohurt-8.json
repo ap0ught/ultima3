@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-16T19:48:26.554Z",
+  "head": {
+    "commit": "dirty",
+    "branch": "feat/autoplay-levels"
+  },
+  "run": {
+    "label": "ladder-nohurt-8",
+    "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    "rules": "modern",
+    "cheats": ["noHurt"],
+    "reserveMode": "off",
+    "party": "standard",
+    "complete": true,
+    "seedsCompleted": 20,
+    "truncated": true
+  },
+  "summary": {
+    "won": 0,
+    "dead": 0,
+    "failed": 20,
+    "stalled": 0,
+    "crash": 0,
+    "deaths": 0,
+    "avgAgeMoves": 0,
+    "byKiller": {},
+    "byCause": {},
+    "byPlace": {}
+  },
+  "danger": [
+    {
+      "areaKey": "map:420",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 248312,
+      "fights": 2225,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:402",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 62139,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:404",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 12652,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:400",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 116137,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:407",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 11327,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "dungeon:415:L0",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 739,
+      "fights": 110,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:421",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 93458,
+      "fights": 291,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:403",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 24143,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "dungeon:418:L0",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 173,
+      "fights": 24,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:406",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 2750,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:411",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 286,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "dungeon:418:L1",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 75,
+      "fights": 8,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:410",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 4410,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:405",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 699,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    }
+  ],
+  "tombstones": [],
+  "stalls": [],
+  "history": [
+    {
+      "head": "dirty",
+      "label": "ladder-nohurt-8",
+      "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+      "won": 0,
+      "deaths": 0,
+      "avgAgeMoves": 0,
+      "topKillers": [],
+      "topDanger": [
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:400",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    }
+  ]
+}

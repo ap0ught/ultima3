@@ -29,6 +29,18 @@ function flatWorld(): { world: World; io: FakeIO } {
   return { world, io: new FakeIO(world.resources) };
 }
 
+describe('combat termination', () => {
+  it('returns at once when the party is already all dead (poison/starvation wipe outside combat)', async () => {
+    const { world, io } = flatWorld();
+    for (let m = 0; m < 4; m++) {
+      world.member(m).status = 'D';
+      world.member(m).hitPoints = 0;
+    }
+    await combat(world, io, MapValue.Orc >> 1, 0);
+    expect(world.combat).toBeNull();
+  }, 10000);
+});
+
 describe('arenas', () => {
   it('picks the arena from the terrain and the monster type', () => {
     const { world } = flatWorld();

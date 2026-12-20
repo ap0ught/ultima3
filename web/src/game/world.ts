@@ -16,12 +16,13 @@ import type { PlayerRecord } from './player.ts';
 import { AutoMap, type MapMode } from './automap.ts';
 import { type GameResources, MapId, BASERES } from '../data/resources.ts';
 import { MonsterTable } from './monsterTable.ts';
-import { Party, Location, PARTY_RECORD_SIZE } from './party.ts';
-import { Roster, PLAYER_RECORD_SIZE, ROSTER_SIZE } from './player.ts';
+import { Party, Location, GOLD_MAX, PARTY_RECORD_SIZE } from './party.ts';
+import { Roster, PlayerOffset, PLAYER_RECORD_SIZE, ROSTER_SIZE } from './player.ts';
 import { Random } from './random.ts';
 import { MapValue } from './tiles.ts';
 import { type JournalState, emptyJournal } from './journal.ts';
 import type { Appearance } from './appearance.ts';
+import type { AutoSpeed, AutoJourneyDestination } from './autojourney.ts';
 import { speech } from './talk.ts';
 
 /** A loaded map plus the creatures living on it. */
@@ -35,6 +36,25 @@ export interface MapState {
   monsters: MonsterTable;
   /** NPC dialogue for towns and castles; empty for Sosaria. */
   talk: Uint8Array;
+}
+
+/**
+ * Session-only cheat toggles (cheats.ts, adapted from py-exodus's F10 menu):
+ * monsters never start fights, hit points never drop and poison never lands,
+ * mana never drops, and the pooled supplies are never spent. Deliberately
+ * not part of a save: not in `SavedSettings` (save.ts) and not among the
+ * fields a kept Quick fight commits (quickFights.ts), so a cheated run can
+ * never pass as a clean one.
+ */
+export interface CheatToggles {
+  noFight: boolean;
+  noHurt: boolean;
+  fullMp: boolean;
+  supplies: boolean;
+  /** Diagnostic: damageMonster always kills (Lord British still immune). */
+  oneHit: boolean;
+  /** Diagnostic: the gold setter ignores decreases (synced to Party.infiniteGold). */
+  infiniteGold: boolean;
 }
 
 /** The whirlpool that roams Sosaria. Saved with the surface map. */
@@ -96,6 +116,442 @@ const MAP_SLIPS: { id: number; x: number; y: number; wrong: number; right: numbe
 ];
 
 /** The state of a fight. See combat.ts. */
+/**
+ * One death, recorded at the hurt() choke point: who, why, how old (party
+ * moves lived this life), where. `slot` is the party slot (0..3); `cause` is
+ * the specific string the killing site passed to hurt().
+ */
+/** Per-slot lifetime combat statistics (session + saved; see World.memberStats). */
+export interface MemberStats {
+  damageTaken: number;
+  damageHealed: number;
+  damageDealt: number;
+  kills: number;
+}
+
+export interface Tombstone {
+  slot: number;
+  name: string;
+  classLetter: string;
+  race: string;
+  level: number;
+  maxHitPoints: number;
+  /** Mechanism ("Orc hit", "Chest trap (acid)", "Lava"). */
+  cause: string;
+  /** Who/what did it ("Daemon", "Bomb trap", "Poison") — distinct from cause. */
+  killer: string;
+  /** Headline deed (first by the ladder in personalMilestones). */
+  accomplishment: string;
+  /** Every personal milestone achieved this life, ladder-ordered. */
+  accomplishments: string[];
+  mapId: number;
+  place: string;
+  /** Stable area key: `map:<id>` or `dungeon:<id>:L<level>` (danger table join). */
+  areaKey: string;
+  x: number;
+  y: number;
+  dungeonLevel?: number;
+  inCombatMonsterShape: number | null;
+  movesAtDeath: number;
+  ageMoves: number;
+  lifeNumber: number;
+  /** Cheat toggles active at the moment of death ([] when clean; labels mirror cheats.ts activeCheats). */
+  cheatsActive: string[];
+  /** Times this slot had been brought back to life before this death. */
+  revivedCount: number;
+  /** How the current life started ('Surmandum', 'Healer: Recalling', ...), null for a first life. */
+  revivalMethod: string | null;
+  /** Lifetime combat totals for this slot at death (actual hp deltas, capped). */
+  damageTaken: number;
+  damageHealed: number;
+  damageDealt: number;
+  kills: number;
+  /** Inventory snapshot at death (optional: legacy saves have none). */
+  inventory?: TombstoneInventory;
+}
+
+/**
+ * What the party carried when a member died (owner diagnostics: "stalled
+ * lighting a torch but had no torches", "died of hunger but had food",
+ * "better weapon in bag unequipped"). Bag and supplies are party-pooled
+ * in this port, so every tombstone from one wipe shares those; the
+ * equipped weapon/armour and mana are the dead member's own — that
+ * difference is the point. betterInBag flags are computed at capture
+ * with the shops' upgrade comparison (canUse + weaponValue), duplicated
+ * small here with values mirrored from shops.ts/cards.ts SHOOTS.
+ */
+export interface TombstoneInventory {
+  equippedWeapon: number;
+  equippedArmour: number;
+  /** Pooled bag counts by weapon index 0..15 at death. */
+  bagWeapons: number[];
+  /** Pooled bag counts by armour index 0..7 at death. */
+  bagArmour: number[];
+  supplies: { gold: number; foodHundredths: number; keys: number; gems: number; powders: number; torches: number };
+  /** The dead member's mana at death. */
+  mana: number;
+  /** A strictly better usable weapon sat in the bag (shops isUpgrade logic). */
+  betterWeaponInBag: boolean;
+  betterArmourInBag: boolean;
+}
+
+/** Exotic weapons/armour in all: equipped, plus the pooled bag's. (Moved from autoplay.ts.) */
+export function exoticCount(world: World, isWeapon: boolean): number {
+  const base = isWeapon ? PlayerOffset.WeaponReadied : PlayerOffset.ArmourWorn;
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m));
+  const equipped = living.filter((m) => world.member(m).bytes[base] === (isWeapon ? 15 : 7)).length;
+  return equipped + world.party.gear(isWeapon, isWeapon ? 15 : 7);
+}
+
+/** One exotic weapon AND armour per living member, equipped or bagged (post-exotics liquidation gate). */
+export function hasAllExotics(world: World): boolean {
+  const living = [0, 1, 2, 3].filter((m) => world.party.memberSlot(m) >= 0 && world.memberAlive(m)).length;
+  return exoticCount(world, true) >= living && exoticCount(world, false) >= living && living > 0;
+}
+
+/** Snapshot the party inventory for a death/stall record (deep-copied counts). */
+export function captureInventory(world: World, slot: number): TombstoneInventory {
+  const p = world.member(slot);
+  const equippedWeapon = p.bytes[PlayerOffset.WeaponReadied];
+  const equippedArmour = p.bytes[PlayerOffset.ArmourWorn];
+  const bagWeapons = Array.from({ length: 16 }, (_, i) => world.party.gear(true, i));
+  const bagArmour = Array.from({ length: 8 }, (_, i) => world.party.gear(false, i));
+  // Mirrors shops.ts weaponValue (index*2 + shoots bonus; SHOOTS in cards.ts).
+  const weaponValue = (index: number): number => index * 2 + ([3, 5, 9, 13].includes(index) ? 1 : 0);
+  const betterWeaponInBag = bagWeapons.some((n, i) => n > 0 && world.canUse(p, true, i) && weaponValue(i) > weaponValue(equippedWeapon));
+  const betterArmourInBag = bagArmour.some((n, i) => n > 0 && world.canUse(p, false, i) && i > equippedArmour);
+  return {
+    equippedWeapon,
+    equippedArmour,
+    bagWeapons,
+    bagArmour,
+    supplies: {
+      gold: world.party.gold,
+      foodHundredths: world.party.foodHundredths,
+      keys: world.party.keys,
+      gems: world.party.gems,
+      powders: world.party.powders,
+      torches: world.party.torches,
+    },
+    mana: p.mana,
+    betterWeaponInBag,
+    betterArmourInBag,
+  };
+}
+
+/** Compact one-line inventory state for batch seed lines (stalls, failures, deaths). */
+export function inventorySummary(world: World): string {
+  const eq = [0, 1, 2, 3]
+    .filter((m) => world.party.memberSlot(m) >= 0)
+    .map((m) => {
+      const p = world.member(m);
+      return `${p.classLetter}${p.bytes[PlayerOffset.WeaponReadied]}/${p.bytes[PlayerOffset.ArmourWorn]}`;
+    })
+    .join(' ');
+  return (
+    `gold${world.party.gold} food${world.party.food} keys${world.party.keys} gems${world.party.gems} ` +
+    `powders${world.party.powders} torches${world.party.torches} eq[${eq}]`
+  );
+}
+
+export interface InventoryDiagnostics {
+  /** Deaths (with inventory) whose pooled torches were 0. */
+  zeroTorches: number;
+  /** Of those, deaths underground. */
+  zeroTorchesInDungeon: number;
+  /** Starvation-cause deaths with foodHundredths > 0 (logging-bug flag; expect 0). */
+  starvationWithFood: number;
+  /** Deaths carrying a strictly-better usable weapon in the bag. */
+  betterWeaponUnequipped: number;
+  /** Deaths carrying a strictly-better usable armour in the bag. */
+  betterArmourUnequipped: number;
+  /** Deaths with dagger readied and no spare dagger in the bag (throw dry). */
+  daggerDry: number;
+  /** Tombstones carrying an inventory snapshot. */
+  withInventory: number;
+}
+
+/**
+ * Death vs stall semantics (owner rule): a CHARACTER death is a tombstone
+ * (saved, Pause page, counts against the party). A STALL is a run-death
+ * for analysis only — the driver gave up on an attempt (journey/dungeon
+ * bound tripped, batch wait bound). Stalls live in the session-only
+ * stallLog, are never saved, and never count as a character death: in
+ * live play the human equivalent is a takeover (Pause menu, manual
+ * control), which is not a failure record at all. Batch reporting reads
+ * both logs side by side (deaths per 1000 moves beside stalls per 1000).
+ */
+/** Milestone checkpoint ids, shallowest first (capture order). */
+export type MilestoneId = 'kings' | 'exotics' | 'ambrosia' | 'marks' | 'serpent' | 'exodus';
+
+/** Resurrection-reserve policy: 'off' (no hold-back), 'auto' (dynamic 900/500 logic), or a flat gp amount. */
+export type ResurrectionReserveMode = 'off' | 'auto' | number;
+
+export interface StallRecord {
+  /** Which bound/locus tripped: journey:passes, journey:aside, journey:no-progress, journey:bump-gave-up, journey:maxSteps, dungeon:unreachable, dungeon:no-progress, batch:wait-bound, batch:moves-bound. */
+  reason: string;
+  /** Planner leg/goal label at the time (World.currentLegName), or the batch's nextAutoplayGoal for wait-bound aborts. */
+  goal: string | null;
+  areaKey: string;
+  place: string;
+  x: number;
+  y: number;
+  dungeonLevel?: number;
+  /** Dungeon cell name under the party when in a dungeon (e.g. 'Wind' — the Fires (12,11) regression watch). */
+  cell?: string;
+  movesAtStall: number;
+  inventory: TombstoneInventory;
+  cheatsActive: string[];
+}
+
+/** Record one driver give-up (dedup: callers record once per giving-up call). */
+export function recordStall(world: World, reason: string, goal?: string | null): StallRecord {
+  const slot = [0, 1, 2, 3].find((m) => world.memberAlive(m)) ?? 0;
+  const mapId = world.current.id;
+  const placeName = world.resources.mapNames.get(mapId) ?? `Map ${mapId}`;
+  const rec: StallRecord = {
+    reason,
+    goal: goal ?? world.currentLegName,
+    areaKey: world.currentAreaKey(),
+    place: world.party.location === Location.Dungeon ? `${placeName} L${world.dungeon.level}` : placeName,
+    x: world.x,
+    y: world.y,
+    dungeonLevel: world.party.location === Location.Dungeon ? world.dungeon.level : undefined,
+    cell:
+      world.party.location === Location.Dungeon
+        ? (Object.entries(DungeonCell).find(([, v]) => v === world.getXYDng(world.x, world.y))?.[0] ?? undefined)
+        : undefined,
+    movesAtStall: world.party.moves,
+    inventory: captureInventory(world, slot),
+    cheatsActive: world.activeCheatLabels(),
+  };
+  world.stallLog.push(rec);
+  return rec;
+}
+
+/** Counts over stall records (batch end-block; clean/cheat split via cheatsActive). */
+export function aggregateStalls(records: StallRecord[]): {
+  total: number;
+  clean: number;
+  cheat: number;
+  byReason: Map<string, number>;
+  byArea: Map<string, number>;
+} {
+  const byReason = new Map<string, number>();
+  const byArea = new Map<string, number>();
+  let clean = 0;
+  let cheat = 0;
+  for (const r of records) {
+    byReason.set(r.reason, (byReason.get(r.reason) ?? 0) + 1);
+    byArea.set(r.areaKey, (byArea.get(r.areaKey) ?? 0) + 1);
+    if (r.cheatsActive.length) cheat++;
+    else clean++;
+  }
+  return { total: records.length, clean, cheat, byReason, byArea };
+}
+
+/** Owner-diagnostic counts over tombstone inventories (computed at death; see TombstoneInventory). */
+export function aggregateInventoryDiagnostics(tombstones: Tombstone[]): InventoryDiagnostics {
+  const out: InventoryDiagnostics = {
+    zeroTorches: 0,
+    zeroTorchesInDungeon: 0,
+    starvationWithFood: 0,
+    betterWeaponUnequipped: 0,
+    betterArmourUnequipped: 0,
+    daggerDry: 0,
+    withInventory: 0,
+  };
+  for (const t of tombstones) {
+    const inv = t.inventory;
+    if (!inv) continue;
+    out.withInventory++;
+    if (inv.supplies.torches === 0) {
+      out.zeroTorches++;
+      if (t.areaKey.startsWith('dungeon:')) out.zeroTorchesInDungeon++;
+    }
+    if (/starv/i.test(t.cause) && inv.supplies.foodHundredths > 0) out.starvationWithFood++;
+    if (inv.betterWeaponInBag) out.betterWeaponUnequipped++;
+    if (inv.betterArmourInBag) out.betterArmourUnequipped++;
+    if (inv.equippedWeapon === 1 && inv.bagWeapons[1] === 0) out.daggerDry++;
+  }
+  return out;
+}
+
+/**
+ * A member's personal milestones at death, ladder-ordered (headline = first):
+ * Destroyed Exodus > Crossed the Serpent > all Four Marks > a Mark (deepest
+ * first: Snake > Fire > Force > Kings) > all four Cards > a Card (deepest:
+ * Death > Moons > Sol > Love) > Exotic weapon equipped > Exotic armour worn
+ * > level 25 > level N. Cards/marks read the member's own marks byte;
+ * exotics count only personally readied/worn (the pooled bag does not).
+ */
+export function personalMilestones(world: World, p: PlayerRecord): string[] {
+  const list: string[] = [];
+  if (world.party.exodusDestroyed) list.push('Destroyed Exodus');
+  if (world.journal.serpentParted) list.push('Crossed the Great Earth Serpent');
+  const marks = p.bytes[PlayerOffset.Marks];
+  const markDefs = [
+    { bit: 0x40, label: 'Snake' },
+    { bit: 0x20, label: 'Fire' },
+    { bit: 0x10, label: 'Force' },
+    { bit: 0x80, label: 'Kings' },
+  ];
+  const heldMarks = markDefs.filter((m) => (marks & m.bit) !== 0);
+  if (heldMarks.length === 4) list.push('Bore all Four Marks');
+  for (const m of heldMarks) list.push(`Bore the Mark of ${m.label}`);
+  const cardDefs = [
+    { bit: 0x08, label: 'Death' },
+    { bit: 0x04, label: 'Moons' },
+    { bit: 0x02, label: 'Sol' },
+    { bit: 0x01, label: 'Love' },
+  ];
+  const heldCards = cardDefs.filter((c) => (marks & c.bit) !== 0);
+  if (heldCards.length === 4) list.push('Held all four Cards');
+  for (const c of heldCards) list.push(`Held the ${c.label} Card`);
+  if (p.bytes[PlayerOffset.WeaponReadied] === 15) list.push('Equipped the Exotic Weapon');
+  if (p.bytes[PlayerOffset.ArmourWorn] === 7) list.push('Wore the Exotic Armour');
+  if (p.level >= 25) list.push('Reached level 25');
+  else if (p.level >= 2) list.push(`Reached level ${p.level}`);
+  return list;
+}
+
+export type LevelBand = '1-4' | '5-9' | '10-19' | '20+';
+
+export function levelBand(level: number): LevelBand {
+  return level >= 20 ? '20+' : level >= 10 ? '10-19' : level >= 5 ? '5-9' : '1-4';
+}
+
+export interface AreaDangerRow {
+  areaKey: string;
+  /** CLEAN deaths (no cheat active at death) — the headline rate numerator. */
+  deaths: number;
+  /** Cheat-assisted deaths in this area, excluded from the rates above. */
+  cheatDeaths: number;
+  moves: number;
+  fights: number;
+  deathsPer1000Moves: number;
+  deathsPer100Fights: number;
+  avgAgeMoves: number;
+  /** Clean deaths < 5: rates are noise; raw counts still shown beside them. */
+  smallN: boolean;
+  /** CLEAN stalls (driver give-ups, no cheat active) — run-deaths beside character deaths. */
+  stalls: number;
+  cheatStalls: number;
+  stallsPer1000Moves: number;
+  bands: Partial<Record<LevelBand, { deaths: number; avgAgeMoves: number }>>;
+}
+
+/**
+ * Per-area danger from accumulated exposure stats + tombstones (batch
+ * reporting; pure). Rates are raw CLEAN deaths/exposure — no smoothing;
+ * cheat-assisted deaths are counted separately (`cheatDeaths`) and never
+ * pollute the headline rates (denominator moves/fights are all moves,
+ * cheat or not — per-turn cheat exposure is not separable, noted here).
+ * smallN flags areas with <5 clean deaths. Sorted by deaths-per-1000-moves.
+ */
+export function aggregateAreaDanger(
+  groups: {
+    seed: number;
+    tombstones: Tombstone[];
+    stalls?: StallRecord[];
+    areaStats: Record<string, { moves: number; fights: number; deaths: number }>;
+  }[],
+): AreaDangerRow[] {
+  const rows = new Map<
+    string,
+    {
+      moves: number;
+      fights: number;
+      cleanDeaths: number;
+      cheatDeaths: number;
+      cleanStalls: number;
+      cheatStalls: number;
+      ages: number[];
+      bands: Map<LevelBand, number[]>;
+    }
+  >();
+  const rowFor = (key: string) => {
+    let r = rows.get(key);
+    if (!r)
+      rows.set(
+        key,
+        (r = { moves: 0, fights: 0, cleanDeaths: 0, cheatDeaths: 0, cleanStalls: 0, cheatStalls: 0, ages: [], bands: new Map() }),
+      );
+    return r;
+  };
+  for (const g of groups) {
+    for (const [key, s] of Object.entries(g.areaStats)) {
+      const r = rowFor(key);
+      r.moves += s.moves;
+      r.fights += s.fights;
+      // Stats deaths are all-deaths; the clean/cheat split comes from tombstones below.
+    }
+    for (const t of g.tombstones) {
+      const r = rowFor(t.areaKey);
+      if (t.cheatsActive && t.cheatsActive.length) {
+        r.cheatDeaths++;
+        continue;
+      }
+      r.cleanDeaths++;
+      r.ages.push(t.ageMoves);
+      const band = levelBand(t.level);
+      r.bands.set(band, [...(r.bands.get(band) ?? []), t.ageMoves]);
+    }
+    for (const s of g.stalls ?? []) {
+      const r = rowFor(s.areaKey);
+      if (s.cheatsActive.length) r.cheatStalls++;
+      else r.cleanStalls++;
+    }
+  }
+  const out: AreaDangerRow[] = [...rows.entries()].map(([areaKey, r]) => ({
+    areaKey,
+    deaths: r.cleanDeaths,
+    cheatDeaths: r.cheatDeaths,
+    moves: r.moves,
+    fights: r.fights,
+    deathsPer1000Moves: r.moves > 0 ? (r.cleanDeaths * 1000) / r.moves : 0,
+    deathsPer100Fights: r.fights > 0 ? (r.cleanDeaths * 100) / r.fights : 0,
+    stalls: r.cleanStalls,
+    cheatStalls: r.cheatStalls,
+    stallsPer1000Moves: r.moves > 0 ? (r.cleanStalls * 1000) / r.moves : 0,
+    avgAgeMoves: r.ages.length ? Math.round(r.ages.reduce((a, b) => a + b, 0) / r.ages.length) : 0,
+    smallN: r.cleanDeaths < 5,
+    bands: Object.fromEntries(
+      [...r.bands.entries()].map(([b, ages]) => [
+        b,
+        { deaths: ages.length, avgAgeMoves: Math.round(ages.reduce((a, x) => a + x, 0) / ages.length) },
+      ]),
+    ),
+  }));
+  out.sort((a, b) => b.deathsPer1000Moves - a.deathsPer1000Moves || b.deaths - a.deaths);
+  return out;
+}
+
+/** Aggregate counts over tombstones (batch reporting; pure). */
+export function aggregateTombstones(all: (Tombstone & { seed: number })[]): {
+  total: number;
+  avgAgeMoves: number;
+  byCause: Map<string, number[]>;
+  byKiller: Map<string, number[]>;
+  byPlace: Map<string, number>;
+} {
+  const byCause = new Map<string, number[]>();
+  const byKiller = new Map<string, number[]>();
+  const byPlace = new Map<string, number>();
+  for (const t of all) {
+    byCause.set(t.cause, [...(byCause.get(t.cause) ?? []), t.seed]);
+    byKiller.set(t.killer, [...(byKiller.get(t.killer) ?? []), t.seed]);
+    byPlace.set(t.place, (byPlace.get(t.place) ?? 0) + 1);
+  }
+  return {
+    total: all.length,
+    avgAgeMoves: all.length ? Math.round(all.reduce((s, t) => s + t.ageMoves, 0) / all.length) : 0,
+    byCause,
+    byKiller,
+    byPlace,
+  };
+}
+
 export interface CombatState {
   /** 11x11 arena shapes (same numbering as the viewport). */
   tiles: Uint8Array;
@@ -107,6 +563,8 @@ export interface CombatState {
   monsterVariant: number;
   /** Where the party was before combat (`Party[3]`), restored on victory. */
   previousLocation: number;
+  /** How the fight ended (set before `combat()` returns); undefined while it is still running. */
+  outcome?: 'victory' | 'stalemate' | 'wiped' | 'resurrecting';
   /** Member whose turn it is, 0..3. */
   activeMember: number;
   /**
@@ -134,6 +592,9 @@ export interface CombatState {
   missFlash?: boolean;
   /** Whether this fight's tip has been given (snap.ts combatTip: one a fight). */
   tipGiven?: boolean;
+  /** Auto-combat round counter (1-based once fighting starts) and its readable trace lines. */
+  round: number;
+  trace: string[];
 }
 
 /**
@@ -234,6 +695,54 @@ export class World {
    * View map marks each with the moon that opens it. Saved with the game.
    */
   gatesKnown: number[] = [];
+  /** Per-character death log, this port (Pause → Tombstones; saved with the game). */
+  deathLog: Tombstone[] = [];
+  /** Session-only stall incidents (driver give-ups; NOT saved — see StallRecord). */
+  stallLog: StallRecord[] = [];
+  /** Captured milestone saves this session (id -> SaveData); persisted to localStorage slots by main (save.ts milestoneSave). */
+  milestoneSaves: Partial<Record<MilestoneId, import('./save.ts').SaveData>> = {};
+  /** Milestones already captured this session (idempotence; restore clears later ones — see autoplay clearMilestonesAfter). */
+  milestoneCaptured: Set<MilestoneId> = new Set();
+  /** Live-game hook: persist a freshly captured milestone (main wires localStorage). */
+  onMilestoneCaptured: ((id: MilestoneId, data: import('./save.ts').SaveData) => void) | null = null;
+  /** Resurrection-reserve policy (session/planner variable, NOT a saved setting): 'off' default — see resurrectionReserve in autoplay.ts. */
+  resurrectionReserveMode: ResurrectionReserveMode = 'off';
+  /** Party moves at the start of each party slot's current life (age = moves − this). */
+  lifeStartMoves: number[] = [0, 0, 0, 0];
+  /** Deaths per party slot so far (drives Tombstone.lifeNumber). */
+  deathCounts: number[] = [0, 0, 0, 0];
+  /** Lifetime per-slot combat statistics (actual hp deltas; saved optionally). */
+  memberStats: MemberStats[] = [
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+    { damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 },
+  ];
+  /** Revivals per party slot so far (drives Tombstone.revivedCount; saved). */
+  revivedCounts: number[] = [0, 0, 0, 0];
+  /** How each slot's current life started (saved; see markLifeBegin). */
+  lastRevivalMethod: (string | null)[] = [null, null, null, null];
+  /**
+   * Exposure denominators per area (session-only, deliberately NOT saved):
+   * moves/fights/deaths per areaKey, for the batch danger table. Trial
+   * (quick-fight) copies deep-copy this record; an accepted fight commits
+   * it (quickFights.ts KEPT) so trial moves and fights count in real stats.
+   */
+  areaStats: Record<string, { moves: number; fights: number; deaths: number }> = {};
+  /** Journey efficiency counters (session diagnostics; batch reads them). */
+  journeyStats = { steps: 0, planned: 0, passes: 0, asides: 0, noProgress: 0 };
+  /** Per-journey overhead samples under the current planner leg name. */
+  legOverheads: { name: string; planned: number; actual: number }[] = [];
+  /** Planner leg currently travelling (runAutoplay sets it; null outside legs). */
+  currentLegName: string | null = null;
+  /** Total combat rounds fought (CombatState.round summed at combat end). */
+  fightRoundsTotal = 0;
+  /** Gold spends that took plannerGold below the resurrection reserve. */
+  reserveViolations = 0;
+  /** Anyone died yet this run (noteMemberDeath sets it; planner reserve contingency). */
+  diedThisRunEver = false;
+  /** Where the riderless horse set stands (map id + square), when dismounted; null while boarded/never bought. Session-only diagnostic state. */
+  horseAt: { map: number; x: number; y: number } | null = null;
   /** Whether this game has pointed to Tips (Game.run, on a new game's first turn); a game from an older save has. */
   tipsNudged = true;
 
@@ -502,6 +1011,7 @@ export class World {
       p.gold = 0;
       p.bytes[32] = p.bytes[33] = p.bytes[34] = 0;
     }
+    this.party.resetGoldCounters(); // pooled starting gold is not earned gold
   }
 
   /** The reverse of `poolPurses()`: split the pool evenly among the members (each holds at most 9999). */
@@ -654,12 +1164,258 @@ export class World {
    * did this per member.)
    */
   eatFromPool(): boolean {
+    if (this.cheats.supplies) return false; // the SUPPLIES cheat: the pool never runs out
     if (this.party.foodHundredths < 10) {
       this.party.foodHundredths = 0;
       return true;
     }
     this.party.foodHundredths -= 10;
     return false;
+  }
+
+  /**
+   * Spend one pooled supply (a gem, key, powder or torch). Returns false
+   * when the party has none. With the SUPPLIES cheat on nothing is spent
+   * and the spend always succeeds; selling still subtracts, as it should.
+   */
+  spendSupply(kind: 'gems' | 'keys' | 'powders' | 'torches'): boolean {
+    if (this.cheats.supplies) return true;
+    if (this.party[kind] < 1) return false;
+    this.party[kind]--;
+    return true;
+  }
+
+  /**
+   * Take hit points from a member: the one choke point for damage, so the
+   * NOHURT cheat and Save at a death (below) see every wound whatever its
+   * source (a blow, a trap, lava, poison, starving). Returns true when the
+   * member died, as `PlayerRecord.subtractHitPoints` does.
+   */
+  hurt(p: PlayerRecord, amount: number, cause = 'health loss', killer = cause): boolean {
+    if (amount <= 0 || this.cheats.noHurt || p.status === 'D') return false; // a corpse takes no second death blow
+    const wasCorpse = p.status === 'A'; // ashes: a further blow re-kills nothing (no second tombstone)
+    const hpBefore = p.hitPoints;
+    const died = p.subtractHitPoints(amount);
+    const slot = this.slotOfRecord(p);
+    if (slot >= 0) this.memberStats[slot].damageTaken += hpBefore - p.hitPoints; // actual loss (overkill capped by remaining hp)
+    if (died && !wasCorpse) this.noteMemberDeath(p, cause, killer);
+    return died;
+  }
+
+  /** Party slot (0..3) for a member record view, by shared buffer identity; -1 when not in the party. */
+  slotOfRecord(p: PlayerRecord): number {
+    return [0, 1, 2, 3].find((m) => this.member(m).bytes === p.bytes) ?? -1;
+  }
+
+  /**
+   * Heal by `amount`, counting only the ACTUAL hp gained (overheal at the
+   * cap counts 0). The one helper every healing site goes through so
+   * lifetime damageHealed needs no per-site counters.
+   */
+  healActual(p: PlayerRecord, amount: number): number {
+    const before = p.hitPoints;
+    p.addHitPoints(amount);
+    const gained = p.hitPoints - before;
+    const slot = this.slotOfRecord(p);
+    if (gained > 0 && slot >= 0) this.memberStats[slot].damageHealed += gained;
+    return gained;
+  }
+
+  /**
+   * A life begins for this slot: reset its age clock. With a revival method
+   * (Surmandum, healer, wipe return, cheat restore) the revival count goes
+   * up and the method is recorded for the next tombstone; without one
+   * (new game / form party) the slot's revival history resets.
+   */
+  markLifeBegin(slot: number, method?: string): void {
+    if (slot < 0 || slot >= 4) return;
+    this.lifeStartMoves[slot] = this.party.moves;
+    if (method) {
+      this.revivedCounts[slot] = (this.revivedCounts[slot] ?? 0) + 1;
+      this.lastRevivalMethod[slot] = method;
+    } else {
+      this.revivedCounts[slot] = 0;
+      this.lastRevivalMethod[slot] = null;
+    }
+  }
+
+  /** Cheat toggle labels active right now (mirrors cheats.ts activeCheats; kept inline to avoid an import cycle). */
+  activeCheatLabels(): string[] {
+    const labels: [string, boolean][] = [
+      ['No fights', this.cheats.noFight],
+      ['No hurt', this.cheats.noHurt],
+      ['Full magic', this.cheats.fullMp],
+      ['Supplies', this.cheats.supplies],
+      ['One-hit kills', this.cheats.oneHit],
+      ['Infinite gold', this.cheats.infiniteGold],
+    ];
+    return labels.filter(([, on]) => on).map(([label]) => label);
+  }
+
+  /**
+   * Faithful-decisions mode (diagnostic ladder runs): planners judge
+   * affordability against RAW record mana (regen-capped) while FULLMP still
+   * makes payment inexhaustible in payForSpell — choice set identical to
+   * legit play, resource never empties. Session-only, default off.
+   */
+  cheatFaithfulDecisions = false;
+  /** Casts paid under FULLMP whose cost exceeded the caster's raw mana cap. */
+  cheatAmplifiedCasts = 0;
+
+  /** A member's effective mana: 99 under FULLMP (unless faithful), else the record's. */
+  manaOf(m: number): number {
+    return this.cheats.fullMp && !this.cheatFaithfulDecisions ? 99 : this.member(m).mana;
+  }
+
+  /** Gold planners should judge affordability by: the shadow purse in faithful infinite-gold mode, else the real purse. */
+  plannerGold(): number {
+    return this.cheatFaithfulDecisions && this.cheats.infiniteGold && this.party.shadowGold !== null
+      ? this.party.shadowGold
+      : this.party.gold;
+  }
+
+  /** Single sync point for the infinite-gold pin (cheat toggle + batch diagnostics). */
+  setInfiniteGold(on: boolean): void {
+    if (on === this.cheats.infiniteGold) return;
+    this.cheats.infiniteGold = on;
+    this.party.infiniteGold = on;
+    if (on) {
+      const before = this.party.gold;
+      this.party.gold = GOLD_MAX;
+      if (this.cheatFaithfulDecisions) this.party.shadowGold = before; // shadow only tracks in faithful mode
+    } else {
+      this.party.shadowGold = null; // real gold stays wherever the pin left it (at max)
+    }
+  }
+
+  /** Poison a healthy member, unless NOHURT is on. Returns true when it took. */
+  poison(p: PlayerRecord): boolean {
+    if (this.cheats.noHurt || p.status !== 'G') return false;
+    p.status = 'P';
+    return true;
+  }
+
+  /**
+   * A member has just died. With Save at a death on (a per-game setting,
+   * default off), the page saves the game with the death in it -- unless
+   * the death was a wipe, which keeps "Try again from last save" (death.ts)
+   * its unspoiled door save. A save taken this way restores on Sosaria
+   * (save.ts serialize/restore), as every save here does.
+   */
+  private noteMemberDeath(p: PlayerRecord, cause: string, killer: string): void {
+    this.diedThisRunEver = true;
+    const slot = this.slotOfRecord(p);
+    if (slot >= 0) {
+      this.deathCounts[slot] = (this.deathCounts[slot] ?? 0) + 1;
+      const mapId = this.current.id;
+      const placeName = this.resources.mapNames.get(mapId) ?? `Map ${mapId}`;
+      const accomplishments = personalMilestones(this, p);
+      const areaKey = this.currentAreaKey();
+      this.areaStat(areaKey).deaths++;
+      this.deathLog.push({
+        slot,
+        name: p.name,
+        classLetter: p.classLetter,
+        race: p.race,
+        level: p.level,
+        maxHitPoints: p.maxHitPoints,
+        cause,
+        killer,
+        accomplishment: accomplishments[0] ?? 'No great deeds',
+        accomplishments,
+        mapId,
+        // A fight in the dungeon has changed party.location to Combat: the
+        // level still comes from the combat's previous location (as areaKey).
+        place: this.inDungeonContext() ? `${placeName} L${this.dungeon.level}` : placeName,
+        areaKey,
+        x: this.x,
+        y: this.y,
+        dungeonLevel: this.inDungeonContext() ? this.dungeon.level : undefined,
+        inCombatMonsterShape: this.combat ? this.combat.monsterShape : null,
+        movesAtDeath: this.party.moves,
+        ageMoves: Math.max(0, this.party.moves - (this.lifeStartMoves[slot] ?? 0)),
+        lifeNumber: this.deathCounts[slot],
+        cheatsActive: this.activeCheatLabels(),
+        revivedCount: this.revivedCounts[slot] ?? 0,
+        revivalMethod: this.lastRevivalMethod[slot] ?? null,
+        damageTaken: this.memberStats[slot]?.damageTaken ?? 0,
+        damageHealed: this.memberStats[slot]?.damageHealed ?? 0,
+        damageDealt: this.memberStats[slot]?.damageDealt ?? 0,
+        kills: this.memberStats[slot]?.kills ?? 0,
+        inventory: captureInventory(this, slot),
+      });
+    }
+    if (!this.saveAtDeath) return;
+    if (![0, 1, 2, 3].some((m) => this.memberAlive(m))) return;
+    // A multi-member effect (bomb trap, lava step) is still damaging the rest:
+    // saving now would overwrite the door save with a half-dead party. The
+    // effect's end decides once, with the survivors it left.
+    if (this.damageEffectDepth > 0) {
+      this.deathSaveDeferred = true;
+      return;
+    }
+    this.onMemberDeath?.();
+  }
+
+  /** Nested damage effects in progress (see noteMemberDeath). */
+  private damageEffectDepth = 0;
+  private deathSaveDeferred = false;
+
+  /**
+   * Mark the start of one damage effect that can kill several members in a
+   * row (a bomb trap, a lava step, a turn's starvation/poison). Death-triggered
+   * saving waits for the end of the outermost effect instead of firing on the
+   * first corpse while the others are still to be hit.
+   */
+  beginDamageEffect(): void {
+    this.damageEffectDepth++;
+  }
+
+  /** End a damage effect, saving once if it left survivors and a death to save. */
+  endDamageEffect(): void {
+    if (this.damageEffectDepth === 0) return;
+    if (--this.damageEffectDepth > 0) return;
+    if (!this.deathSaveDeferred) return;
+    this.deathSaveDeferred = false;
+    if (this.saveAtDeath && [0, 1, 2, 3].some((m) => this.memberAlive(m))) this.onMemberDeath?.();
+  }
+
+  /**
+   * In a dungeon, whether exploring or fighting there: combat switches
+   * `party.location` to Combat but keeps the pre-fight location.
+   */
+  inDungeonContext(): boolean {
+    return this.party.location === Location.Dungeon || (this.combat !== null && this.combat.previousLocation === Location.Dungeon);
+  }
+
+  /**
+   * Stable area key for exposure stats and tombstones: `map:<id>` on the
+   * surface/towns/castles/Ambrosia (combat uses the pre-fight location's
+   * map), `dungeon:<id>:L<level>` underground.
+   */
+  currentAreaKey(): string {
+    if (this.party.location === Location.Dungeon) return `dungeon:${this.current.id}:L${this.dungeon.level}`;
+    if (this.combat) {
+      const prev = this.combat.previousLocation;
+      if (prev === Location.Dungeon) return `dungeon:${this.current.id}:L${this.dungeon.level}`;
+      if (prev === Location.Sosaria) return 'map:420';
+      if (prev === Location.Ambrosia) return 'map:421';
+    }
+    return `map:${this.current.id}`;
+  }
+
+  private areaStat(key: string): { moves: number; fights: number; deaths: number } {
+    return (this.areaStats[key] ??= { moves: 0, fights: 0, deaths: 0 });
+  }
+
+  /** One move spent in the current area (endTurn; combat rounds count too). */
+  noteAreaMove(): void {
+    this.areaStat(this.currentAreaKey()).moves++;
+  }
+
+  /** A fight started in the current (pre-fight) area. */
+  noteAreaFight(): void {
+    this.areaStat(this.currentAreaKey()).fights++;
   }
 
   /** Mirrors `CheckAlive(member)`. */
@@ -681,6 +1437,15 @@ export class World {
     this.party.rulesPending = true; // "Choose Thine Adventure!" at the first Journey onward
     this.journal = emptyJournal();
     this.gatesKnown = [];
+    this.deathLog = [];
+    this.stallLog = [];
+    this.milestoneSaves = {};
+    this.milestoneCaptured = new Set();
+    this.lifeStartMoves = [0, 1, 2, 3].map(() => this.party.moves);
+    this.deathCounts = [0, 0, 0, 0];
+    this.revivedCounts = [0, 0, 0, 0];
+    this.lastRevivalMethod = [null, null, null, null];
+    this.memberStats = [0, 1, 2, 3].map(() => ({ damageTaken: 0, damageHealed: 0, damageDealt: 0, kills: 0 }));
     this.tipsNudged = false;
     this.party.location = Location.Sosaria;
     this.party.shape = 0x7e;
@@ -781,6 +1546,40 @@ export class World {
   autoCombat = false;
 
   /**
+   * Auto-journey on or off (autojourney.ts): the Level-2 autoplay driver.
+   * A session flag, deliberately not in SavedSettings: resuming or importing
+   * a save never starts it unasked (compare autoCombat, which is the game's
+   * own setting). Turn it on mid-game and it takes over at the next turn
+   * boundary from wherever the party stands; turn it off and manual play
+   * resumes at the next boundary, the party left where it stopped.
+   */
+  autoJourney = false;
+
+  /**
+   * Where auto-journey is headed: a place (journeyToPlace), the town routine
+   * here, or the full milestone planner (runAutoplay). Session state like
+   * the flag: never saved, cleared when the journey ends or is stopped.
+   */
+  autoJourneyDestination: AutoJourneyDestination | null = null;
+
+  /**
+   * Auto-journey pacing (autojourney.ts AUTO_PACE_MS), cycled from the Pause
+   * menu. Session state like autoJourney: never saved, always 'normal' on load.
+   */
+  autoSpeed: AutoSpeed = 'normal';
+
+  /**
+   * Whether a journey is actually running right now (Game.runAutoJourney),
+   * as opposed to merely armed from the Pause picker. Manual takeover only
+   * fires while running: menu keypresses that arm or navigate the picker
+   * must not disarm the journey they just started.
+   */
+  autoJourneyRunning = false;
+
+  /** Called when the game itself turns auto-journey off, so the page can show it. */
+  onAutoJourneyChange: (() => void) | null = null;
+
+  /**
    * Poison kills (off by default): as on the Apple II, poison takes a hit
    * point every ageing tick until it kills. Off, it stops at one hit point,
    * so a long walk home poisoned is a nuisance, not a death.
@@ -842,6 +1641,25 @@ export class World {
    * kept where the party came out of it whole.
    */
   quickFights = false;
+
+  /**
+   * Save at a death (Gameplay; after py-exodus): off unless chosen. On, a
+   * member's death saves the game as it then stands, so the death cannot be
+   * undone by reloading the door save -- but a wipe never saves, keeping
+   * "Try again from last save" (death.ts). Saved with the game
+   * (SavedSettings), like the other rules.
+   */
+  saveAtDeath = false;
+
+  /**
+   * The session cheat toggles (cheats.ts): never saved, never committed by a
+   * Quick fight or a trial (quickFights.ts KEPT), so a cheated run cannot
+   * pass as a clean one (after py-exodus's F10 contract).
+   */
+  cheats: CheatToggles = { noFight: false, noHurt: false, fullMp: false, supplies: false, oneHit: false, infiniteGold: false };
+
+  /** Called when a member dies and Save at a death is on, so the page can save (main.ts). */
+  onMemberDeath: (() => void) | null = null;
 
   /** Called when the game itself turns auto-combat off, so the page can show it. */
   onAutoCombatChange: (() => void) | null = null;

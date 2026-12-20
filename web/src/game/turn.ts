@@ -92,6 +92,12 @@ export async function handleMoonStep(world: World, io: GameIO): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /** Mirrors `DoWind()`: every 32 turns pick a new wind direction. */
+// The trap this function fell into: defined (and exported) is not wired —
+// endTurn never called it, so the wind stayed permanently calm (direction
+// 0, timer never rerolled) and sailing into it was never exercised. It is
+// called from endTurn now; autoplay-fuzz's wind leg guards the wiring
+// (one endTurn must leave timer 32 and a non-zero direction). Grep for
+// callers before trusting any other exported helper as live.
 export function doWind(world: World, io: GameIO): void {
   if (world.party.location === Location.Dungeon) return;
   world.windTimer--;
@@ -133,32 +139,37 @@ export async function ageChars(world: World, io: GameIO): Promise<void> {
   let starving = false;
   /** The members poison stung this tick: one line and one flash of their boxes for them all, nothing waited on. */
   const stung: number[] = [];
-  for (let m = 3; m >= 0; m--) {
-    if (world.party.memberSlot(m) < 0) continue;
-    const p = world.member(m);
-    const c = p.classLetter;
+  world.beginDamageEffect(); // starvation/poison can kill several members in one tick: one save at the end
+  try {
+    for (let m = 3; m >= 0; m--) {
+      if (world.party.memberSlot(m) < 0) continue;
+      const p = world.member(m);
+      const c = p.classLetter;
 
-    // Mana regenerates toward a class-dependent cap.
-    if (c === wizard && p.mana < p.intelligence) p.mana++;
-    if (c === cleric && p.mana < p.wisdom) p.mana++;
-    if ((c === lark || c === druid || c === alchemist) && p.mana < p.intelligence >> 1) p.mana++;
-    if ((c === paladin || c === illusionist || c === druid) && p.mana < p.wisdom >> 1) p.mana++;
-    if (c === ranger && p.mana < p.intelligence >> 1 && p.mana < p.wisdom >> 1) p.mana++;
+      // Mana regenerates toward a class-dependent cap.
+      if (c === wizard && p.mana < p.intelligence) p.mana++;
+      if (c === cleric && p.mana < p.wisdom) p.mana++;
+      if ((c === lark || c === druid || c === alchemist) && p.mana < p.intelligence >> 1) p.mana++;
+      if ((c === paladin || c === illusionist || c === druid) && p.mana < p.wisdom >> 1) p.mana++;
+      if (c === ranger && p.mana < p.intelligence >> 1 && p.mana < p.wisdom >> 1) p.mana++;
 
-    if (!p.alive) continue;
+      if (!p.alive) continue;
 
-    if (world.eatFromPool()) {
-      // Food is the party's (this port): one warning a tick, below, and damage by the Starvation setting.
-      starving = true;
-      const floor = world.starvation === 'classic' ? 0 : world.starvation === 'mild' ? Math.ceil(p.maxHitPoints / 2) : p.hitPoints;
-      const loss = Math.min(5, Math.max(0, p.hitPoints - floor));
-      if (loss > 0 && p.subtractHitPoints(loss)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      if (world.eatFromPool()) {
+        // Food is the party's (this port): one warning a tick, below, and damage by the Starvation setting.
+        starving = true;
+        const floor = world.starvation === 'classic' ? 0 : world.starvation === 'mild' ? Math.ceil(p.maxHitPoints / 2) : p.hitPoints;
+        const loss = Math.min(5, Math.max(0, p.hitPoints - floor));
+        if (loss > 0 && world.hurt(p, loss, 'Starvation')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+      }
+      if (p.status === 'P' && (world.poisonKills || p.hitPoints > 1)) {
+        if (world.hurt(p, 1, 'Poison')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+        if (!world.cheats.noHurt) stung.push(m);
+      }
+      if (world.ageTimer[1] === 0) world.healActual(p, 1);
     }
-    if (p.status === 'P' && (world.poisonKills || p.hitPoints > 1)) {
-      if (p.subtractHitPoints(1)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-      stung.push(m);
-    }
-    if (world.ageTimer[1] === 0) p.addHitPoints(1);
+  } finally {
+    world.endDamageEffect();
   }
   // The original flashed each poisoned member's box in turn and printed POISON! for each, the game waiting on every
   // flash: with three poisoned, three lines and a stall every turn, enough to break a held diagonal (issue #40).
@@ -244,7 +255,7 @@ export async function whirlpoolTick(world: World, io: GameIO, hooks: TurnHooks):
 export interface TurnHooks extends MonsterHooks {
   /** The party has been swallowed by the whirlpool. (`GoWhirlPool`) */
   goWhirlpool(): Promise<void>;
-  /** Dungeon turn processing; not yet ported. */
+  /** Dungeon turns are processed inside runDungeon() (dungeon.ts); this hook is a deliberate no-op kept so endTurn's dungeon branch stays explicit. */
   dungeonTurn(): Promise<void>;
   /** Save the game at a door (this port's autosave). Return true if saved. */
   save?(): boolean;
@@ -274,14 +285,40 @@ export function exitToSurface(world: World, io: GameIO, hooks?: TurnHooks): void
 }
 
 /**
+ * Under the test runner a long autoplay leg is one tight continuation chain:
+ * the worker never returns to its event loop, so vitest's worker RPC
+ * (onTaskUpdate) times out after its fixed 60 s even though every test
+ * passes (vitest-dev/vitest#11082, fixed only after vitest 3). Yield a
+ * macrotask every 256 turns so the runner can answer. A MessageChannel
+ * (not setTimeout) because tests may run under fake timers. Outside the
+ * test runner this is a no-op.
+ */
+let turnsSinceYield = 0;
+async function yieldToRunner(): Promise<void> {
+  if (import.meta.env?.MODE !== 'test') return;
+  if ((++turnsSinceYield & 255) !== 255) return;
+  await new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+/**
  * Mirrors `Routine6E35()`, the routine that runs after every command:
  * count the move, advance the moons, leave a town if on its edge, age the
  * party, handle moongates and the whirlpool, Exodus' castle traps, and
  * finally let the monsters act.
  */
 export async function endTurn(world: World, io: GameIO, hooks: TurnHooks): Promise<void> {
+  await yieldToRunner();
   world.party.incrementMoves();
+  world.noteAreaMove(); // exposure denominator for the danger table (per current area)
   moonGateUpdate(world, io);
+  doWind(world, io); // every 32 turns a new wind (Routine6E35); it was defined but never called
 
   if (world.party.location === Location.Dungeon) {
     await hooks.dungeonTurn();
@@ -306,7 +343,7 @@ export async function endTurn(world: World, io: GameIO, hooks: TurnHooks): Promi
       const under = world.getXYVal(world.x - VIEW_CENTRE + vx, world.y - VIEW_CENTRE + vy) >> 1;
       if (vx === VIEW_CENTRE && vy === VIEW_CENTRE) {
         await hooks.showBall(vx, vy, under);
-        await hooks.bombTrap();
+        await hooks.bombTrap({ killer: 'Exodus castle fireball', cause: 'fireball' });
       } else if (under === Shape.Floor) {
         await hooks.showBall(vx, vy, under);
         io.sound(Sound.Hit);

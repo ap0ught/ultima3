@@ -9,6 +9,23 @@ describe('keyboard queue', () => {
     return { keyboard, at: (ms: number) => (t = ms) };
   };
 
+  it('consumes speed keys before queueing or takeover', async () => {
+    const { keyboard, at } = setup();
+    at(0);
+    let inputs = 0;
+    keyboard.onInput = () => inputs++;
+    keyboard.onSpeedKey = (key) => key === '[' || key === ']';
+    keyboard.push(']');
+    expect(inputs).toBe(0); // no takeover for a consumed speed key
+    keyboard.push('a');
+    expect(inputs).toBe(1); // ordinary keys still fire onInput
+    expect(await keyboard.nextKey()).toBe('a'); // the bracket was never queued
+    keyboard.onSpeedKey = () => false;
+    at(10);
+    keyboard.push('[');
+    expect(await keyboard.nextKey()).toBe('['); // unhandled brackets queue normally
+  });
+
   it('keeps fast type-ahead in order', async () => {
     const { keyboard, at } = setup();
     at(0);

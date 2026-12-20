@@ -99,6 +99,12 @@ export class Keyboard {
   onResume: ((pausedMs: number) => void) | null = null;
   /** Called on every key from any source, the gamepad included (audio is unlocked from here). */
   onInput: (() => void) | null = null;
+  /**
+   * Consulted before `onInput` and queueing: returning true consumes the key
+   * (main.ts uses it for live auto-journey speed keys [ ], which must neither
+   * take over the journey nor dispatch as commands afterwards).
+   */
+  onSpeedKey: ((key: string) => boolean) | null = null;
   /** Whether a held key's auto-repeat is dropped (a key standing in for a controller button, which never repeats). */
   dropRepeat: ((key: string) => boolean) | null = null;
   /**
@@ -307,6 +313,10 @@ export class Keyboard {
   push(key: string, source?: InputSource): void {
     if (source) this.lastSource = source;
     this.lastInputAt = this.now();
+    if (this.onSpeedKey?.(key)) {
+      this.onKey?.(); // wake the screen, but no takeover, no queue, no waiter
+      return;
+    }
     this.onInput?.();
     this.onKey?.();
     if (this.waiter) {

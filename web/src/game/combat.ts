@@ -27,7 +27,8 @@ import { BASERES } from '../data/resources.ts';
 import { limitShips } from './pirates.ts';
 import { checkAllDead } from './death.ts';
 import { VIEW_SIZE } from './viewport.ts';
-import { autoCombatKeys } from './autocombat.ts';
+import { autoCombatKeys, fieldResurrectAfterCombat } from './autocombat.ts';
+import { AUTO_PACE_MS } from './autojourney.ts';
 import { wrapWords } from './updateOffer.ts';
 import { combatTip, noteSnapTarget, SNAP_KEY, SNAP_KEYS, snapTarget, stepSnapTarget } from './snap.ts';
 
@@ -140,6 +141,8 @@ export function loadArena(world: World, id: number): CombatState {
     markedFor: 0,
     markedFrozenAt: 0,
     idleMs: 0,
+    round: 0,
+    trace: [],
   };
 }
 
@@ -260,7 +263,10 @@ export function damageMonster(world: World, io: GameIO, which: number, damage: n
   const c = world.combat!;
   if (c.monsterShape === 0x26) return;
   const m = c.monsters[which];
+  if (world.cheats.oneHit) damage = Math.max(damage, m.hp); // diagnostic: any hit kills (LB already returned)
+  if (member >= 0 && member < 4) world.memberStats[member].damageDealt += Math.min(damage, m.hp); // actual hp removed
   if (m.hp - damage < 1) {
+    if (member >= 0 && member < 4) world.memberStats[member].kills++;
     const exp = world.resources.misc.experience[(c.monsterShape >> 1) & 0x0f];
     io.printMessage(Msg.Killed);
     io.print(`${exp}\n`);
@@ -302,6 +308,8 @@ function memberCanStand(tile: number): boolean {
  * (quickFights.ts), played out at once.
  */
 export async function attackMonster(world: World, io: GameIO, index: number, quick = false): Promise<void> {
+  // NOFIGHT (cheats.ts): a fight the monster or the party's step started never happens; the Attack command's still does.
+  // Still remove the monster (and leave its chest/frigate) so it doesn't become a permanent blocker in narrow terrain.
   const m = world.monsters;
   const x = m.x(index);
   const y = m.y(index);
@@ -316,6 +324,7 @@ export async function attackMonster(world: World, io: GameIO, index: number, qui
     limitShips(world);
   }
   io.redrawMap();
+  if (quick && world.cheats.noFight) return;
   if (quick && (await quickFight(world, io, shape, variant, { x, y }))) return;
   await combat(world, io, shape, variant);
 }
@@ -324,7 +333,9 @@ export async function attackMonster(world: World, io: GameIO, index: number, qui
  * Mirrors `Combat()`: set up the arena, then alternate member and monster
  * turns until one side is gone.
  */
-export async function combat(world: World, io: GameIO, monsterShape: number, variant: number): Promise<void> {
+export type CombatOutcome = 'victory' | 'stalemate' | 'wiped' | 'resurrecting';
+
+export async function combat(world: World, io: GameIO, monsterShape: number, variant: number): Promise<CombatOutcome> {
   const previousMusic = world.music;
   world.spellFlags.repond = false;
   world.spellFlags.pontori = false;
@@ -348,6 +359,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   c.previousLocation = world.party.location;
   world.combat = c;
   world.party.location = Location.Combat;
+  world.noteAreaFight(); // exposure: one fight in the pre-fight area
   io.showWind();
 
   // Place the living members; dead ones sit out.
@@ -380,16 +392,56 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   io.flushKeys();
   io.music(Music.Combat);
 
+  // Stalemate bound: some arenas spawn the sides unable to reach each other
+  // (greedy monster steps wedge on walls; a passing party never closes), and
+  // rounds then print forever — measured OOM in the grind test when an RNG
+  // shift drew such a fight. 300 rounds with no monster HP lost (heals and
+  // misses don't count) ends it inconclusively: the surface monster was
+  // already cleared by attackMonster, the party keeps its square.
+  let stalemateRounds = 0;
+  let lastMonsterHp = Number.POSITIVE_INFINITY;
   try {
     for (;;) {
+      const monsterHpNow = c.monsters.reduce((sum, m) => sum + m.hp, 0);
+      if (monsterHpNow < lastMonsterHp) {
+        lastMonsterHp = monsterHpNow;
+        stalemateRounds = 0;
+      } else if (++stalemateRounds > 300) {
+        c.outcome = 'stalemate';
+        io.print('\nStalemate: the fight breaks off.\n');
+        leaveArena(world, io, c, previousMusic);
+        await fieldResurrectAfterCombat(world, io);
+        return 'stalemate';
+      }
+      // A party wiped outside combat (poison/starvation in endTurn) has no
+      // death event left to trigger checkAllDead: without this bound the
+      // round loop spins forever against corpses (batch seed 6).
+      if (![0, 1, 2, 3].some((m) => world.memberAlive(m))) {
+        c.outcome = 'wiped';
+        leaveArena(world, io, c, previousMusic);
+        return 'wiped';
+      }
       // A new round: everyone ages, then each member acts.
+      c.round++;
+      world.noteAreaMove(); // combat turns count toward the combat's area
       await ageChars(world, io);
       io.updateStats();
       for (let member = 0; member < world.party.size; member++) {
         c.activeMember = member;
-        if (world.resurrecting) return;
+        if (world.resurrecting) {
+          c.outcome = 'resurrecting';
+          return 'resurrecting';
+        }
         placeRevived(world, io);
         io.highlightMember(member, true);
+        if (world.autoCombat && world.memberAlive(member)) {
+          // Readable auto-combat log: round + actor header before the turn's
+          // own outcome prints (hits/spells already narrate themselves).
+          const who = world.member(member);
+          const line = `R${c.round} ${who.name.trim() || `Member ${member + 1}`} (${who.classLetter}):`;
+          c.trace.push(line);
+          io.print(`\n${line}\n`);
+        }
         if (world.memberAlive(member)) await memberTurn(world, io, member);
         // Inside Exodus' castle, time cannot be negated.
         if (world.inExodusCastle()) world.timeNegate = 0;
@@ -398,14 +450,27 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         io.highlightMember(member, false);
         io.updateStats();
         if (c.monsters.every((m) => m.hp === 0)) {
+          c.outcome = 'victory';
           await victory(world, io, previousMusic);
-          return;
+          await fieldResurrectAfterCombat(world, io);
+          return 'victory';
         }
       }
+
+      // Watch-mode pacing: pause between rounds at the journey speed (instant
+      // = no pause; manual combat unchanged; batch/trial IOs are no-ops here).
+      // Never after the final round: reaching here means the fight continues
+      // (victory/all-dead/resurrecting all returned above or in monster turns).
+      const roundPause = async () => {
+        if (!world.autoCombat || world.autoSpeed === 'instant') return;
+        if (!c.monsters.some((m) => m.hp > 0) || ![0, 1, 2, 3].some((m) => world.memberAlive(m))) return;
+        await io.pause(AUTO_PACE_MS[world.autoSpeed]);
+      };
 
       // Time stopped: monsters lose their turn.
       if (world.timeNegate > 0) {
         world.timeNegate--;
+        await roundPause();
         continue;
       }
       for (let i = 0; i < 8; i++) {
@@ -413,8 +478,10 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
         if (c.monsters[i].hp === 0) continue;
         await monsterTurn(world, io, i);
       }
+      await roundPause();
     }
   } finally {
+    world.fightRoundsTotal += c.round;
     io.queueKeys([]);
     if (world.combat === c) {
       world.combat = null;
@@ -423,17 +490,23 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   }
 }
 
+/** Put the map view and its music back after the arena ends, won or not. */
+function leaveArena(world: World, io: GameIO, c: CombatState, previousMusic: number): void {
+  world.party.location = c.previousLocation;
+  if (world.combat === c) world.combat = null;
+  c.markedMember = -1;
+  io.music(previousMusic);
+  io.showWind();
+  io.redrawMap();
+}
+
 /** Mirrors `Victory()`. */
 async function victory(world: World, io: GameIO, previousMusic: number): Promise<void> {
   const c = world.combat!;
   world.timeNegate = 0;
   io.printMessage(Msg.Victory);
   io.sound(Sound.CombatVictory);
-  world.party.location = c.previousLocation;
-  world.combat = null;
-  io.music(previousMusic);
-  io.showWind();
-  io.redrawMap();
+  leaveArena(world, io, c, previousMusic);
 }
 
 // ---------------------------------------------------------------------------
@@ -514,6 +587,11 @@ async function scriptTurn(world: World, io: GameIO, member: number): Promise<voi
 
 async function memberTurn(world: World, io: GameIO, member: number): Promise<void> {
   const c = world.combat!;
+  // Cancelled casts re-ask (a player backing out); bound the re-asks per
+  // turn so a scripted cast that keeps cancelling (all spells unaffordable
+  // or pointless in this state, measured: 31k iterations printing menus in
+  // the Snake-dungeon probe) passes instead of spinning the turn forever.
+  let castCancels = 0;
   for (;;) {
     world.commandCancelled = false;
     io.printMessage(Msg.PlayerTurnPrefix);
@@ -567,12 +645,14 @@ async function memberTurn(world: World, io: GameIO, member: number): Promise<voi
         io.printMessage(Msg.CastSpell);
         if (await cast(world, io, member)) return;
         io.print(' ');
+        if (++castCancels > 3) return; // cancelled repeatedly: pass the turn
         continue; // cancelled: ask again
       case QUICK_CAST_KEY:
         io.printMessage(Msg.CastSpell);
         if (!(await quickCast(world, io, member))) {
           io.printMessage(Msg.NotUsable);
           io.sound(Sound.Error2);
+          if (++castCancels > 3) return;
           continue;
         }
         if (world.takeCancelled()) continue; // backed out at the spell's direction, the mana given back
@@ -583,6 +663,7 @@ async function memberTurn(world: World, io: GameIO, member: number): Promise<voi
         if (!(await repelCast(world, io, member))) {
           io.printMessage(Msg.NotUsable);
           io.sound(Sound.Error2);
+          if (++castCancels > 3) return;
           continue;
         }
         return;
@@ -921,6 +1002,16 @@ async function monsterAttack(world: World, io: GameIO, i: number, target: number
  * The most one blow of this fight's monsters can take from a member, a fight in a town or castle's extra included
  * (damageMember's roll): for auto-combat, to tell a wound worth healing.
  */
+/**
+ * The most one blow of `member`'s readied weapon can do (attack()'s roll:
+ * 0..strength|1, plus half strength, three a weapon step, plus four): for
+ * auto-combat, to tell a kill the lagging member may be left (autocombat.ts).
+ */
+export function playerDamageMax(world: World, member: number): number {
+  const p = world.member(member);
+  return (p.strength | 1) + (p.strength >> 1) + p.bytes[48] * 3 + 4;
+}
+
 export function heaviestBlow(world: World, target: number): number {
   const c = world.combat!;
   return monsterRoll(world, target) + 1 + (c.previousLocation & 3) * 16;
@@ -939,9 +1030,11 @@ async function damageMember(world: World, io: GameIO, target: number, ballShape:
   const p = world.member(target);
   const me = c.members[target];
   const damage = world.rng.range(0, monsterRoll(world, target)) + 1;
-  let died = p.subtractHitPoints(damage);
+  const killer = monsterName(world, c.monsterShape, c.monsterVariant, false);
+  const cause = `${killer} ${ballShape === Shape.MagicBall ? 'spell' : 'hit'}`;
+  let died = world.hurt(p, damage, cause, killer);
   // Fights in towns and castles hurt more (a quirk of the original: location & 3, times 16).
-  died = p.subtractHitPoints((c.previousLocation & 3) * 16) || died;
+  died = world.hurt(p, (c.previousLocation & 3) * 16, cause, killer) || died;
   if (died) io.sound(deathSound(p.sex));
   await io.flashMember(target);
   await showHit(world, io, me.x, me.y, ballShape);
@@ -977,8 +1070,7 @@ function pilfer(world: World, io: GameIO, member: number): void {
 async function poison(world: World, io: GameIO, member: number): Promise<void> {
   const p = world.member(member);
   if ((world.rng.range(0, 255) & 0x03) !== 0) return;
-  if (p.status !== 'G') return;
-  p.status = 'P';
+  if (!world.poison(p)) return;
   io.printMessage(Msg.Plr);
   io.print(String(member + 1));
   io.printMessage(Msg.Poisoned);

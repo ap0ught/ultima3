@@ -48,7 +48,7 @@ export function commandAvailability(world: World, scope: CommandScope): Map<stri
     const c = world.combat;
     const me = c ? c.activeMember : 0;
     set('C', canCast(world, me), true);
-    set('N', world.party.powders > 0, true);
+    set('N', world.cheats.supplies || world.party.powders > 0, true);
     return out;
   }
 
@@ -58,9 +58,9 @@ export function commandAvailability(world: World, scope: CommandScope): Map<stri
     set('K', open && (cell & DungeonCell.LadderUp) !== 0);
     set('D', open && (cell & DungeonCell.LadderDown) !== 0);
     set('G', open && (cell & DungeonCell.Chest) !== 0);
-    set('I', world.party.torches > 0, true);
-    set('P', world.party.gems > 0, true);
-    set('N', world.party.powders > 0, true);
+    set('I', world.cheats.supplies || world.party.torches > 0, true);
+    set('P', world.cheats.supplies || world.party.gems > 0, true);
+    set('N', world.cheats.supplies || world.party.powders > 0, true);
     set('C', canCast(world), true);
     set('M', world.party.size > 1);
     return out;
@@ -121,13 +121,13 @@ export function commandAvailability(world: World, scope: CommandScope): Map<stri
   set('F', shape === PartyShape.Frigate);
   set('G', here >= MapValue.Chest && here <= MapValue.Chest + 3);
   set('U', door);
-  if (door) set('U', world.party.keys > 0, true);
+  if (door) set('U', world.cheats.supplies || world.party.keys > 0, true);
   set('S', counter);
   set(VIEW_MAP_KEY, true); // the map of what the party has seen, wherever it is (worldMap.ts)
   set('M', world.party.size > 1);
   set('C', canCast(world), true);
-  set('N', world.party.powders > 0, true);
-  set('P', world.party.gems > 0, true);
+  set('N', world.cheats.supplies || world.party.powders > 0, true);
+  set('P', world.cheats.supplies || world.party.gems > 0, true);
   return out;
 }
 
@@ -214,7 +214,7 @@ function combatMenu(world: World, shown: MenuOption[]): MenuOption[] {
     const quick: MenuOption = {
       key: QUICK_CAST_KEY,
       label: `Cast (${spellName(spell)})`,
-      disabled: spellCost(spell) > world.member(me).mana,
+      disabled: spellCost(spell) > world.manaOf(me),
     };
     options = [quick, ...options];
   }
@@ -289,7 +289,7 @@ function dungeonSuggestions(world: World): string[] {
     if (cell & DungeonCell.LadderDown) out.push('D');
     if (cell & DungeonCell.Chest) out.push('G');
   }
-  if (world.dungeon.torch === 0 && world.party.torches > 0) out.push('I');
+  if (world.dungeon.torch === 0 && (world.cheats.supplies || world.party.torches > 0)) out.push('I');
   return out;
 }
 

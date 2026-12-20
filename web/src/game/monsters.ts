@@ -15,7 +15,9 @@ import { pirateDue, sendPirate } from './pirates.ts';
 import { Behaviour } from './monsterTable.ts';
 import { MapValue, Shape } from './tiles.ts';
 import { VIEW_CENTRE, VIEW_SIZE } from './viewport.ts';
+import { monsterName } from './combat.ts';
 import { type GameIO, Sound } from './io.ts';
+import { Location } from './party.ts';
 
 /**
  * Monster tiles (map value / 4) that can spawn on the surface, indexed by the
@@ -29,8 +31,8 @@ export const SPAWN_TERRAIN = [4, 4, 4, 4, 4, 4, 0, 4, 4, 0, 0, 4, 4];
 export interface MonsterHooks {
   /** A monster has reached the party: start combat. (`AttackCode`) */
   attack(monsterIndex: number): Promise<void>;
-  /** A fireball hit the party. (`BombTrap`) */
-  bombTrap(): Promise<void>;
+  /** A fireball hit the party. (`BombTrap`) Optional source attribution for tombstones. */
+  bombTrap(source?: { killer: string; cause: string }): Promise<void>;
   /** Draw a fireball at viewport cell (vx, vy) for one frame. Used by shooting monsters. */
   showBall(vx: number, vy: number, background: number): Promise<void>;
 }
@@ -138,7 +140,7 @@ export function spawnMonster(world: World): void {
  * otherwise stays put. Shooters fire after moving (or after failing to).
  * Mirrors the `move7AAA` block of `MoveMonsters()`.
  */
-async function stepMonster(world: World, i: number, step: MonsterStep, hooks: MonsterHooks, io: GameIO): Promise<void> {
+async function stepMonster(world: World, i: number, step: MonsterStep, hooks: MonsterHooks, io: GameIO): Promise<boolean> {
   const m = world.monsters;
   const type = m.type(i);
   const blocked = (x: number, y: number) => !monsterCanEnter(world.getXYVal(x, y), type) || m.at(x, y) >= 0;
@@ -152,12 +154,12 @@ async function stepMonster(world: World, i: number, step: MonsterStep, hooks: Mo
       xs = world.constrain(m.x(i) + step.dx);
       ys = m.y(i);
       if (blocked(xs, ys)) {
-        if (isShooter(type)) await shoot(world, i, hooks, io);
-        return;
+        if (isShooter(type)) return shoot(world, i, hooks, io);
+        return false;
       }
     }
   }
-  if (xs === world.x && ys === world.y) return;
+  if (xs === world.x && ys === world.y) return false;
 
   // Restore the terrain, move, remember the new terrain, place the monster.
   world.putXYVal(m.tileUnder(i), m.x(i), m.y(i));
@@ -165,7 +167,8 @@ async function stepMonster(world: World, i: number, step: MonsterStep, hooks: Mo
   m.setTileUnder(i, world.getXYVal(xs, ys));
   world.putXYVal(m.displayValue(i), xs, ys);
 
-  if (isShooter(type)) await shoot(world, i, hooks, io);
+  if (isShooter(type)) return shoot(world, i, hooks, io);
+  return false;
 }
 
 /** Pirates and dragons fire at the party. */
@@ -178,27 +181,42 @@ function isShooter(type: number): boolean {
  * viewport fires a ball three squares toward the party. Walls, forcefields
  * and void stop it; reaching the party triggers `bombTrap`.
  */
-async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): Promise<void> {
-  if (world.rng.range(0, 255) > 127) return;
+export async function shoot(world: World, i: number, hooks: MonsterHooks, io: GameIO): Promise<boolean> {
+  if (world.rng.range(0, 255) > 127) return false;
   const step = getMonsterDirection(world, i);
   let vx = VIEW_CENTRE - step.distX;
   let vy = VIEW_CENTRE - step.distY;
-  if (vx < 0 || vx >= VIEW_SIZE || vy < 0 || vy >= VIEW_SIZE) return;
+  if (vx < 0 || vx >= VIEW_SIZE || vy < 0 || vy >= VIEW_SIZE) return false;
 
   io.redrawMap();
   io.sound(Sound.Shoot);
   for (let range = 3; range > 0; range--) {
     vx += step.dx;
     vy += step.dy;
-    if (vx < 0 || vx >= VIEW_SIZE || vy < 0 || vy >= VIEW_SIZE) return;
+    if (vx < 0 || vx >= VIEW_SIZE || vy < 0 || vy >= VIEW_SIZE) return false;
     const under = world.getXYVal(world.x - VIEW_CENTRE + vx, world.y - VIEW_CENTRE + vy) >> 1;
-    if (under === Shape.Mountains || under === Shape.Wall || under === Shape.Void) return;
+    if (under === Shape.Mountains || under === Shape.Wall || under === Shape.Void) return false;
     await hooks.showBall(vx, vy, under);
     if (vx === VIEW_CENTRE && vy === VIEW_CENTRE) {
-      await hooks.bombTrap();
-      return;
+      // Overworld ranged hit: a Pirate fireball on Sosaria is an encounter, not a
+      // raw bomb-trap. Converting to combat gives a strong party a tactical response
+      // (and avoids the armour-ignoring full-party AoE) while keeping the pirate a
+      // real threat. Scoped to Sosaria (the dominant death cluster, map:420) to
+      // avoid changing Ambrosia/town fireball semantics. Dragon fireball keeps the
+      // original bomb-trap behaviour.
+      const type = world.monsters.type(i);
+      if (type === MapValue.Pirate && world.party.location === Location.Sosaria) {
+        await hooks.attack(i);
+        return true;
+      }
+      await hooks.bombTrap({
+        killer: monsterName(world, type >> 1, world.monsters.variant(i), false),
+        cause: 'fireball',
+      });
+      return false;
     }
   }
+  return false;
 }
 
 /**
@@ -225,16 +243,16 @@ export async function moveMonsters(world: World, io: GameIO, hooks: MonsterHooks
       const ys = world.constrain(m.y(i) + heading(world.rng.range(0, 255)));
       if (ys === 0) continue;
       const step: MonsterStep = { xs, ys, dx: xs - m.x(i), dy: ys - m.y(i), distX: 0, distY: 0 };
-      await stepMonster(world, i, step, hooks, io);
+      if (await stepMonster(world, i, step, hooks, io)) return;
       continue;
     }
 
     // Follow and Attack both head toward the party.
     const step = getMonsterDirection(world, i);
-    if (behaviour === Behaviour.Attack && step.xs === world.x && step.ys === world.y) {
+    if (!world.cheats.noFight && behaviour === Behaviour.Attack && step.xs === world.x && step.ys === world.y) {
       await hooks.attack(i);
       return; // combat ends the monsters' turn
     }
-    await stepMonster(world, i, step, hooks, io);
+    if (await stepMonster(world, i, step, hooks, io)) return;
   }
 }

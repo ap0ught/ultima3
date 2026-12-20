@@ -1,0 +1,4078 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-17T22:22:56.834Z",
+  "head": {
+    "commit": "dirty",
+    "branch": "feat/autoplay-levels"
+  },
+  "run": {
+    "label": "clean",
+    "seeds": [
+      2
+    ],
+    "rules": "modern",
+    "cheats": [],
+    "reserveMode": "off",
+    "party": "standard",
+    "complete": true,
+    "seedsCompleted": 1
+  },
+  "summary": {
+    "won": 0,
+    "dead": 1,
+    "failed": 0,
+    "stalled": 0,
+    "crash": 0,
+    "deaths": 0,
+    "avgAgeMoves": 0,
+    "byKiller": {},
+    "byCause": {},
+    "byPlace": {}
+  },
+  "danger": [
+    {
+      "areaKey": "map:420",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 6087,
+      "fights": 74,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:404",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 2264,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:402",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 1161,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:400",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 3336,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:407",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 365,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    },
+    {
+      "areaKey": "map:403",
+      "deaths": 0,
+      "deathsPer1000Moves": 0,
+      "deathsPer100Fights": 0,
+      "moves": 694,
+      "fights": 0,
+      "avgAgeMoves": 0,
+      "levelBands": {}
+    }
+  ],
+  "tombstones": [],
+  "stalls": [
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 31,
+      "y": 28,
+      "movesAtStall": 3632,
+      "inventory": {
+        "equippedWeapon": 1,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 99,
+          "foodHundredths": 45520,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 34,
+      "y": 32,
+      "movesAtStall": 11016,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 27180,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 34,
+      "y": 32,
+      "movesAtStall": 12076,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 44,
+          "foodHundredths": 27440,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 35,
+      "y": 24,
+      "movesAtStall": 12304,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 138,
+          "foodHundredths": 25120,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 35,
+      "y": 27,
+      "movesAtStall": 12516,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 181,
+          "foodHundredths": 22960,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 35,
+      "y": 25,
+      "movesAtStall": 12652,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 248,
+          "foodHundredths": 21520,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 30,
+      "y": 15,
+      "movesAtStall": 12716,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 307,
+          "foodHundredths": 20840,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:maxSteps",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 34,
+      "y": 29,
+      "movesAtStall": 13908,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 374,
+          "foodHundredths": 8720,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 22,
+      "y": 18,
+      "movesAtStall": 14376,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 530,
+          "foodHundredths": 3960,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 31,
+      "y": 6,
+      "movesAtStall": 17500,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 94,
+          "foodHundredths": 32520,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 30,
+      "y": 25,
+      "movesAtStall": 17744,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 127,
+          "foodHundredths": 29960,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 32,
+      "y": 50,
+      "movesAtStall": 18788,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 38300,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 33,
+      "y": 39,
+      "movesAtStall": 18836,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 38180,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 35,
+      "y": 29,
+      "movesAtStall": 18884,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 38060,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 45,
+      "y": 30,
+      "movesAtStall": 19724,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 35580,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 33,
+      "y": 3,
+      "movesAtStall": 20432,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 28380,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": true,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 19,
+      "y": 44,
+      "movesAtStall": 20652,
+      "inventory": {
+        "equippedWeapon": 4,
+        "equippedArmour": 2,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4
+        ],
+        "supplies": {
+          "gold": 0,
+          "foodHundredths": 26180,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": true,
+        "betterArmourInBag": true
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "exotics",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 23348,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1530,
+          "foodHundredths": 30300,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 32,
+      "y": 27,
+      "movesAtStall": 23768,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1530,
+          "foodHundredths": 29260,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 24516,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1530,
+          "foodHundredths": 27380,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 12,
+      "movesAtStall": 26052,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1654,
+          "foodHundredths": 19340,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 6,
+      "movesAtStall": 26188,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1705,
+          "foodHundredths": 17940,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 34,
+      "y": 32,
+      "movesAtStall": 27476,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1436,
+          "foodHundredths": 38720,
+          "keys": 5,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 29124,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1434,
+          "foodHundredths": 37260,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 46,
+      "y": 29,
+      "movesAtStall": 30364,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1468,
+          "foodHundredths": 33020,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 44,
+      "y": 18,
+      "movesAtStall": 30576,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1505,
+          "foodHundredths": 30860,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 45,
+      "y": 11,
+      "movesAtStall": 30704,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1505,
+          "foodHundredths": 29580,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 44,
+      "y": 18,
+      "movesAtStall": 30832,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1505,
+          "foodHundredths": 28300,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 32240,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1188,
+          "foodHundredths": 37240,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 39,
+      "y": 14,
+      "movesAtStall": 35176,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1537,
+          "foodHundredths": 15800,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 12,
+      "movesAtStall": 35304,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1537,
+          "foodHundredths": 14520,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 40,
+      "y": 15,
+      "movesAtStall": 35432,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1537,
+          "foodHundredths": 13240,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 12,
+      "movesAtStall": 35560,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1537,
+          "foodHundredths": 11960,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 40,
+      "y": 15,
+      "movesAtStall": 35608,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1537,
+          "foodHundredths": 11480,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 39,
+      "y": 38,
+      "movesAtStall": 35792,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1587,
+          "foodHundredths": 9600,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:403",
+      "place": "Moon",
+      "x": 51,
+      "y": 41,
+      "movesAtStall": 36476,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1324,
+          "foodHundredths": 4360,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:403",
+      "place": "Moon",
+      "x": 54,
+      "y": 42,
+      "movesAtStall": 36524,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1324,
+          "foodHundredths": 4240,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 39048,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 816,
+          "foodHundredths": 32680,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 41456,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 638,
+          "foodHundredths": 36580,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 38,
+      "y": 25,
+      "movesAtStall": 43064,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 839,
+          "foodHundredths": 28980,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 12,
+      "movesAtStall": 43760,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 986,
+          "foodHundredths": 21980,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 42,
+      "y": 7,
+      "movesAtStall": 44048,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 986,
+          "foodHundredths": 19100,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 42,
+      "y": 26,
+      "movesAtStall": 44208,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1076,
+          "foodHundredths": 17420,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 42,
+      "y": 14,
+      "movesAtStall": 44336,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1076,
+          "foodHundredths": 16140,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 41,
+      "y": 5,
+      "movesAtStall": 44464,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1076,
+          "foodHundredths": 14860,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 33,
+      "y": 15,
+      "movesAtStall": 46068,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 938,
+          "foodHundredths": 39320,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 36,
+      "y": 16,
+      "movesAtStall": 46196,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 938,
+          "foodHundredths": 38040,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 30,
+      "y": 13,
+      "movesAtStall": 46352,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 36360,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 31,
+      "y": 10,
+      "movesAtStall": 46480,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 35080,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 32,
+      "y": 13,
+      "movesAtStall": 47008,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 29800,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 33,
+      "y": 10,
+      "movesAtStall": 47136,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 28520,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 35,
+      "y": 12,
+      "movesAtStall": 47264,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 27240,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 36,
+      "y": 9,
+      "movesAtStall": 47392,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 995,
+          "foodHundredths": 25960,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 12,
+      "y": 17,
+      "movesAtStall": 47584,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1038,
+          "foodHundredths": 23960,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:403",
+      "place": "Moon",
+      "x": 51,
+      "y": 41,
+      "movesAtStall": 48228,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1111,
+          "foodHundredths": 19640,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:403",
+      "place": "Moon",
+      "x": 54,
+      "y": 42,
+      "movesAtStall": 48276,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1111,
+          "foodHundredths": 19520,
+          "keys": 4,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:400",
+      "place": "Lord British Castle",
+      "x": 51,
+      "y": 21,
+      "movesAtStall": 50696,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 891,
+          "foodHundredths": 33960,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 45,
+      "y": 30,
+      "movesAtStall": 51824,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 891,
+          "foodHundredths": 30760,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 51,
+      "y": 31,
+      "movesAtStall": 52140,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 891,
+          "foodHundredths": 27600,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 43,
+      "y": 18,
+      "movesAtStall": 52516,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 954,
+          "foodHundredths": 23400,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 43,
+      "y": 34,
+      "movesAtStall": 52676,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1027,
+          "foodHundredths": 21720,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    },
+    {
+      "reason": "journey:aside",
+      "goal": "ambrosia",
+      "areaKey": "map:420",
+      "place": "Sosaria",
+      "x": 43,
+      "y": 22,
+      "movesAtStall": 52804,
+      "inventory": {
+        "equippedWeapon": 15,
+        "equippedArmour": 7,
+        "bagWeapons": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bagArmour": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "supplies": {
+          "gold": 1027,
+          "foodHundredths": 20440,
+          "keys": 3,
+          "gems": 0,
+          "powders": 0,
+          "torches": 14
+        },
+        "mana": 0,
+        "betterWeaponInBag": false,
+        "betterArmourInBag": false
+      },
+      "cheatsActive": [],
+      "seed": 2,
+      "head": "dirty"
+    }
+  ],
+  "history": [
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 44,
+      "avgAgeMoves": 9636,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 15
+        },
+        {
+          "killer": "Thief",
+          "count": 7
+        },
+        {
+          "killer": "Daemon",
+          "count": 4
+        },
+        {
+          "killer": "Guard",
+          "count": 4
+        },
+        {
+          "killer": "Cutpurse",
+          "count": 4
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L1",
+          "deathsPer1000Moves": 105.26315789473684
+        },
+        {
+          "areaKey": "dungeon:415:L0",
+          "deathsPer1000Moves": 55.55555555555556
+        },
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 41.23711340206186
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.5418021171959656
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0.19889612649793645
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 43,
+      "avgAgeMoves": 8863,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 16
+        },
+        {
+          "killer": "Thief",
+          "count": 7
+        },
+        {
+          "killer": "Daemon",
+          "count": 4
+        },
+        {
+          "killer": "Guard",
+          "count": 4
+        },
+        {
+          "killer": "Cutpurse",
+          "count": 4
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L1",
+          "deathsPer1000Moves": 105.26315789473684
+        },
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 41.23711340206186
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.5514255371293195
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0.1788828764366531
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 19,
+      "avgAgeMoves": 15593,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 12
+        },
+        {
+          "killer": "Skeleton",
+          "count": 4
+        },
+        {
+          "killer": "Thief",
+          "count": 3
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L1",
+          "deathsPer1000Moves": 80
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.24336426763579727
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 15,
+      "avgAgeMoves": 9142,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 8
+        },
+        {
+          "killer": "Skeleton",
+          "count": 4
+        },
+        {
+          "killer": "Thief",
+          "count": 3
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L1",
+          "deathsPer1000Moves": 80
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.1881596277860454
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 13,
+      "avgAgeMoves": 25151,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 9
+        },
+        {
+          "killer": "Brigand",
+          "count": 2
+        },
+        {
+          "killer": "Fighter",
+          "count": 1
+        },
+        {
+          "killer": "Orc",
+          "count": 1
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 8.849557522123893
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.23798663308410845
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:403",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 13,
+      "avgAgeMoves": 25151,
+      "topKillers": [
+        {
+          "killer": "Pirate",
+          "count": 9
+        },
+        {
+          "killer": "Brigand",
+          "count": 2
+        },
+        {
+          "killer": "Fighter",
+          "count": 1
+        },
+        {
+          "killer": "Orc",
+          "count": 1
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 8.849557522123893
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.23798663308410845
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:403",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 3,
+      "avgAgeMoves": 4820,
+      "topKillers": [
+        {
+          "killer": "Brigand",
+          "count": 2
+        },
+        {
+          "killer": "Orc",
+          "count": 1
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "dungeon:418:L0",
+          "deathsPer1000Moves": 8.849557522123893
+        },
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.03092432816897053
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:403",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "won": 0,
+      "deaths": 3,
+      "avgAgeMoves": 8133,
+      "topKillers": [
+        {
+          "killer": "Brigand",
+          "count": 2
+        },
+        {
+          "killer": "Thief",
+          "count": 1
+        }
+      ],
+      "topDanger": [
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0.039525170946364346
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:400",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    },
+    {
+      "head": "dirty",
+      "label": "clean",
+      "seeds": [
+        2
+      ],
+      "won": 0,
+      "deaths": 0,
+      "avgAgeMoves": 0,
+      "topKillers": [],
+      "topDanger": [
+        {
+          "areaKey": "map:420",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:404",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:402",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:400",
+          "deathsPer1000Moves": 0
+        },
+        {
+          "areaKey": "map:407",
+          "deathsPer1000Moves": 0
+        }
+      ]
+    }
+  ]
+}

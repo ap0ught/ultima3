@@ -52,6 +52,32 @@ export const GOLD_MAX = 99999;
 export const FOOD_MAX = 99999;
 
 export class Party {
+  /**
+   * INFINITE GOLD diagnostic pin (session-only JS field, never saved):
+   * while true the gold setter ignores decreases. Synced from
+   * World.cheats.infiniteGold by the cheat toggle (cheats.ts).
+   */
+  infiniteGold = false;
+  /**
+   * Faithful-decisions shadow purse: while set (diagnostic faithful mode),
+   * spends/earnings apply here (capped) even though the real purse is pinned
+   * at GOLD_MAX; planners read it via World.plannerGold(). Null = inactive.
+   */
+  shadowGold: number | null = null;
+  /** Purchases the shadow purse could not afford (cheat-amplified spends). */
+  amplifiedPurchases = 0;
+  /** Optional delta listener (planner gold-farm reserve violations; null on trial copies). */
+  onGoldDelta: ((delta: number) => void) | null = null;
+  /** Lifetime gold totals (setter deltas; pinned decreases don't fabricate spend). */
+  goldEarned = 0;
+  goldSpent = 0;
+
+  /** Zero the lifetime gold counters (poolPurses/new-game boundaries). */
+  resetGoldCounters(): void {
+    this.goldEarned = 0;
+    this.goldSpent = 0;
+  }
+
   constructor(public readonly bytes: Uint8Array) {
     if (bytes.length !== PARTY_RECORD_SIZE) throw new Error(`party record must be ${PARTY_RECORD_SIZE} bytes`);
   }
@@ -147,10 +173,28 @@ export class Party {
     return this.bytes[20] + this.bytes[21] * 256 + this.bytes[22] * 65536;
   }
   set gold(v: number) {
-    v = Math.max(0, Math.min(GOLD_MAX, Math.floor(v)));
-    this.bytes[20] = v & 0xff;
-    this.bytes[21] = (v >> 8) & 0xff;
-    this.bytes[22] = (v >> 16) & 0xff;
+    const intended = Math.floor(v);
+    const prevReal = this.gold;
+    const delta = intended - prevReal; // vs the (possibly pinned) real purse: read-modify-write spends land here
+    if (this.shadowGold !== null) {
+      if (delta < 0 && -delta > this.shadowGold) this.amplifiedPurchases++;
+      this.shadowGold = Math.max(0, Math.min(GOLD_MAX, this.shadowGold + delta));
+      if (delta > 0) this.goldEarned += delta;
+      else if (delta < 0) this.goldSpent += -delta;
+    }
+    let out = Math.max(0, Math.min(GOLD_MAX, intended));
+    if (this.infiniteGold && out < this.gold) out = this.gold; // pinned: decreases ignored while on
+    let reported = delta; // shadow tracks the intended movement; real mode the post-pin actual
+    if (this.shadowGold === null) {
+      const actual = out - prevReal; // post-pin actual movement (pinned spends freeze at 0)
+      if (actual > 0) this.goldEarned += actual;
+      else if (actual < 0) this.goldSpent += -actual;
+      reported = actual;
+    }
+    this.bytes[20] = out & 0xff;
+    this.bytes[21] = (out >> 8) & 0xff;
+    this.bytes[22] = (out >> 16) & 0xff;
+    this.onGoldDelta?.(reported);
   }
 
   /** The party's food in hundredths of a ration (members eat a tenth of a ration per turn). */

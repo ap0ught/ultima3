@@ -34,7 +34,6 @@ export const Key = {
   RB: '\x07',
 } as const;
 
-/** One choice in a menu or a letter prompt. */
 /**
  * Where a controller-mode menu window should go when the screen has text
  * laid out for it (the title screens): its top row and the title to show.
@@ -55,6 +54,7 @@ export interface AdjustRow {
   values: string[];
 }
 
+/** One choice in a menu or a letter prompt. */
 export interface MenuOption {
   /** The key the keyboard user presses (a letter, digit or Y/N). */
   key: string;

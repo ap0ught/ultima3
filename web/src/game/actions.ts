@@ -102,6 +102,9 @@ export function addGold(world: World, gold: number, overflow: boolean): boolean 
 }
 
 /** Mirrors `AddItem()`: item counts are capped at 99. */
+// No caller in src/, tests/ or tools/ as of this pass: defined is not
+// wired (see doWind in turn.ts). Item counts are raised elsewhere
+// (party.setGear and kin); wire this only with a caller, or delete it.
 export function addItem(p: PlayerRecord, offset: number, amount: number): void {
   p.bytes[offset] = Math.min(99, p.bytes[offset] + amount);
 }
@@ -116,15 +119,25 @@ export function stealDisarmFails(world: World, p: PlayerRecord): boolean {
 }
 
 /** Mirrors `BombTrap()`: every living member takes damage. */
-export async function bombTrap(world: World, io: GameIO): Promise<void> {
-  for (let m = 0; m < world.party.size; m++) {
-    if (!world.memberAlive(m)) continue;
-    const p = world.member(m);
-    await io.flashMember(m);
-    io.sound(Sound.Hit);
-    let died = p.subtractHitPoints(world.rng.range(0, 255) & 0x77);
-    died = p.subtractHitPoints((world.dungeon.level + 1) * 8) || died;
-    if (died) io.sound(deathSound(p.sex));
+export async function bombTrap(
+  world: World,
+  io: GameIO,
+  cause = world.inExodusCastle() ? 'Exodus fireball' : 'Bomb trap',
+  killer = cause,
+): Promise<void> {
+  world.beginDamageEffect(); // one save at the end, never a half-dead party's over the door save
+  try {
+    for (let m = 0; m < world.party.size; m++) {
+      if (!world.memberAlive(m)) continue;
+      const p = world.member(m);
+      await io.flashMember(m);
+      io.sound(Sound.Hit);
+      let died = world.hurt(p, world.rng.range(0, 255) & 0x77, cause, killer);
+      died = world.hurt(p, (world.dungeon.level + 1) * 8, cause, killer) || died;
+      if (died) io.sound(deathSound(p.sex));
+    }
+  } finally {
+    world.endDamageEffect();
   }
   io.updateStats();
 }
@@ -191,7 +204,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           else {
             await io.flashMember(member);
             io.sound(Sound.Hit);
-            if (p.subtractHitPoints(world.rng.range(0, 255) & 0x37)) io.sound(deathSound(p.sex));
+            if (world.hurt(p, world.rng.range(0, 255) & 0x37, 'Chest trap (acid)', 'Acid trap')) io.sound(deathSound(p.sex));
           }
           break;
         case 1:
@@ -200,14 +213,14 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
           else {
             await io.flashMember(member);
             io.sound(Sound.Hit);
-            p.status = 'P';
+            world.poison(p);
           }
           break;
         case 2:
           io.printMessage(Msg.BombTrap);
           if (!stealDisarmFails(world, p)) evaded();
           else {
-            await bombTrap(world, io);
+            await bombTrap(world, io, 'Chest trap (bomb)', 'Bomb trap');
             return;
           }
           break;
@@ -219,7 +232,7 @@ export async function getChest(world: World, io: GameIO, member: number, how: 'c
               if (!world.memberAlive(m)) continue;
               await io.flashMember(m);
               io.sound(Sound.Hit);
-              world.member(m).status = 'P';
+              world.poison(world.member(m));
             }
           }
           break;
@@ -271,8 +284,7 @@ export async function igniteTorch(world: World, io: GameIO): Promise<void> {
   io.printMessage(Msg.IgniteTorch);
   if (world.party.location !== Location.Dungeon) return notHere(io);
   // Torches are the party's (this port): no "whose torch" prompt.
-  if (world.party.torches < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.torches--;
+  if (!world.spendSupply('torches')) return io.printMessage(Msg.NoneLeft);
   io.sound(Sound.TorchIgnite);
   world.dungeon.torch = 255;
 }
@@ -287,9 +299,23 @@ export async function modifyOrder(world: World, io: GameIO): Promise<void> {
   const b = await io.chooseMember();
   if (b === 0) return cancelled(world, io);
   if (b < 1 || b > 4 || a === b) return io.printMessage(Msg.Aborted);
-  const ra = world.party.memberRosterNumber(a - 1);
-  world.party.setMemberRosterNumber(a - 1, world.party.memberRosterNumber(b - 1));
-  world.party.setMemberRosterNumber(b - 1, ra);
+  const ia = a - 1;
+  const ib = b - 1;
+  const ra = world.party.memberRosterNumber(ia);
+  world.party.setMemberRosterNumber(ia, world.party.memberRosterNumber(ib));
+  world.party.setMemberRosterNumber(ib, ra);
+  // Lifetime counters are indexed by marching slot, so move them with the
+  // characters whose history they record.
+  const swap = <T>(arr: T[]): void => {
+    const tmp = arr[ia];
+    arr[ia] = arr[ib];
+    arr[ib] = tmp;
+  };
+  swap(world.memberStats);
+  swap(world.lifeStartMoves);
+  swap(world.deathCounts);
+  swap(world.revivedCounts);
+  swap(world.lastRevivalMethod);
   io.updateStats(true);
   io.printMessage(Msg.Exchanged);
 }
@@ -297,16 +323,14 @@ export async function modifyOrder(world: World, io: GameIO): Promise<void> {
 /** Mirrors `NegateTime()`: a powder from the party's supply stops time for ten turns. */
 export async function negateTime(world: World, io: GameIO): Promise<void> {
   io.print('Negate time!\n'); // the original's message went on to ask whose powder
-  if (world.party.powders < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.powders--;
+  if (!world.spendSupply('powders')) return io.printMessage(Msg.NoneLeft);
   world.timeNegate = 10;
 }
 
 /** Mirrors `PeerGem()`, with a gem from the party's supply. */
 export async function peerGem(world: World, io: GameIO): Promise<void> {
   io.print('Peer at gem!\n'); // the original's message went on to ask whose gem
-  if (world.party.gems < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.gems--;
+  if (!world.spendSupply('gems')) return io.printMessage(Msg.NoneLeft);
   if (world.party.location === Location.Dungeon) await io.showMiniDungeon();
   else await io.showMiniMap();
 }
@@ -448,11 +472,18 @@ export async function stats(world: World, io: GameIO, member?: number): Promise<
     `\nH.P...${pad(p.hitPoints, 4)}`,
     `\nH.M...${pad(p.maxHitPoints, 4)}`,
     `\nEXP...${pad(p.bytes[30] * 100 + p.bytes[31], 4)}`,
+    // Lifetime combat statistics for this member (actual hp deltas).
+    `\nTAKEN.${pad(world.memberStats[member]?.damageTaken ?? 0, 5)}`,
+    `\nHEALD.${pad(world.memberStats[member]?.damageHealed ?? 0, 5)}`,
+    `\nDEALT.${pad(world.memberStats[member]?.damageDealt ?? 0, 5)}`,
+    `\nKILLS.${pad(world.memberStats[member]?.kills ?? 0, 5)}`,
     // The party's supplies (this port pools them): the same on every page.
     `\nGEMS..${pad(world.party.gems, 2)}`,
     `\nKEYS..${pad(world.party.keys, 2)}`,
     `\nPOWD..${pad(world.party.powders, 2)}`,
     `\nTRCH..${pad(world.party.torches, 2)}`,
+    `\nGEARN.${pad(world.party.goldEarned, 5)}`,
+    `\nGSPNT.${pad(world.party.goldSpent, 5)}`,
   ];
   for (const line of lines) {
     io.print(line);

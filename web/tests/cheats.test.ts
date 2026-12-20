@@ -1,11 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { newWorld, FakeIO } from './helpers.ts';
-import { CHEATS } from '../src/game/cheats.ts';
+import { newWorld, FakeIO, savedCopy } from './helpers.ts';
+import { CHEATS, activeCheats, assertNoCheats } from '../src/game/cheats.ts';
+import { quickHeal, processMagic, manaCap, cast } from '../src/game/spells.ts';
+import { Key } from '../src/game/io.ts';
+import { grocerAmount } from '../src/game/autojourney.ts';
 import { Location } from '../src/game/party.ts';
 import { MapId } from '../src/data/resources.ts';
 import { knownWords } from '../src/game/journal.ts';
 import { PartyShape } from '../src/game/commands.ts';
 import { MapValue } from '../src/game/tiles.ts';
+import { attackMonster, damageMonster, loadArena } from '../src/game/combat.ts';
+import { trialWorld } from '../src/game/quickFights.ts';
+import { serialize, restore } from '../src/game/save.ts';
+import { GOLD_MAX } from '../src/game/party.ts';
+import { moveMonsters } from '../src/game/monsters.ts';
+import { igniteTorch, negateTime, peerGem } from '../src/game/actions.ts';
+import { unlockToward } from '../src/game/interact.ts';
 
 const cheat = (key: string) => CHEATS.find((c) => c.key === key)!;
 
@@ -139,5 +149,345 @@ describe('cheats', () => {
       expect([world.x, world.y]).toEqual([42, 20]);
       expect(world.party.shape).toBe(PartyShape.OnFoot);
     }
+  });
+
+  it('toggles NOFIGHT, NOHURT, FULL MP and SUPPLIES for the session only', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+
+    await cheat('N').apply(world, io);
+    expect(world.cheats.noFight).toBe(true);
+    expect(await cheat('N').apply(world, io)).toBe('No fights off.');
+    expect(world.cheats.noFight).toBe(false);
+
+    const p = world.member(0);
+    p.status = 'P';
+    const hp = p.hitPoints;
+    await cheat('U').apply(world, io);
+    expect(world.cheats.noHurt).toBe(true);
+    expect(p.status).toBe('G'); // turning NOHURT on cures poison
+    expect(world.hurt(p, 50)).toBe(false);
+    expect(p.hitPoints).toBe(hp);
+    expect(world.poison(p)).toBe(false);
+    expect(p.status).toBe('G');
+
+    p.mana = 3;
+    await cheat('P').apply(world, io);
+    expect(world.cheats.fullMp).toBe(true);
+    expect(p.mana).toBe(99);
+
+    world.party.torches = 0;
+    world.party.keys = 0;
+    world.party.foodHundredths = 50;
+    await cheat('S').apply(world, io);
+    expect(world.cheats.supplies).toBe(true);
+    expect(world.spendSupply('torches')).toBe(true);
+    expect(world.party.torches).toBe(0);
+    expect(world.spendSupply('keys')).toBe(true);
+    expect(world.eatFromPool()).toBe(false);
+    expect(world.party.foodHundredths).toBe(50);
+
+    // The audit reads the flags directly (not label text), and refuses a cheated clean run:
+    expect(activeCheats(world)).toEqual(['No hurt', 'Full magic', 'Supplies']);
+    expect(() => assertNoCheats(world)).toThrow(/cheats are on \(No hurt, Full magic, Supplies\)/);
+
+    // FULLMP actually enables the quick-heal shortcut path (planners gate on effective mana):
+    const wizard = world.member(0);
+    wizard.bytes[23] = 'W'.charCodeAt(0);
+    wizard.mana = 0;
+    world.member(1).hitPoints = 50;
+    io.keys = ['2'];
+    expect(await quickHeal(world, io)).toBe(true);
+    expect(world.member(1).hitPoints).toBeGreaterThan(50);
+
+    // Session only: nothing about the toggles is in the saved settings.
+    const settings = savedCopy(world).settings ?? {};
+    expect(settings).not.toHaveProperty('cheats');
+    expect(settings).not.toHaveProperty('noFight');
+  });
+});
+
+/** A strong party at (10,10) on grass with one orc beside it, ready for a scripted fight. */
+function fightScene(seed = 5) {
+  const world = newWorld(seed);
+  world.current.tiles.fill(MapValue.Grass);
+  world.monsters.bytes.fill(0);
+  world.x = 10;
+  world.y = 10;
+  world.autoCombat = true;
+  for (let m = 0; m < 4; m++) {
+    const p = world.member(m);
+    p.bytes[28] = 0x01;
+    p.bytes[29] = 0x90; // 400 hp at most
+    p.hitPoints = 400;
+    p.bytes[48] = 6; // swords
+    p.bytes[40] = 4;
+    p.status = 'G';
+  }
+  const mon = world.monsters;
+  mon.setType(0, MapValue.Orc);
+  mon.setPosition(0, 11, 10);
+  mon.setHp(0, 0xc0);
+  const io = new FakeIO(world.resources);
+  return { world, io };
+}
+
+describe('NOFIGHT at its fight-starting sites', () => {
+  it('a quick (bump/step-started) fight never happens under NOFIGHT, and the monster clears off the map', async () => {
+    const { world, io } = fightScene();
+    world.cheats.noFight = true;
+    await attackMonster(world, io, 0, true);
+    expect(world.monsters.type(0)).toBe(0); // cleared so it cannot block the route, not fought
+    expect(world.combat).toBeNull();
+    expect(io.output).not.toContain('VICTORY');
+  });
+
+  it('the same quick fight happens with NOFIGHT off', async () => {
+    const { world, io } = fightScene();
+    await attackMonster(world, io, 0, true);
+    expect(io.output).toContain('VICTORY');
+    expect(world.monsters.type(0)).toBe(0); // cleared from the map by the fight
+    expect(world.combat).toBeNull();
+  });
+
+  it("the Attack command's fight still happens under NOFIGHT (quick=false)", async () => {
+    const { world, io } = fightScene();
+    world.cheats.noFight = true;
+    await attackMonster(world, io, 0, false);
+    expect(io.output).toContain('VICTORY');
+    expect(world.monsters.type(0)).toBe(0);
+  });
+
+  it('a monster stepping onto the party starts no fight under NOFIGHT, and does with it off', async () => {
+    for (const noFight of [true, false]) {
+      const { world, io } = fightScene();
+      world.cheats.noFight = noFight;
+      const attacks: number[] = [];
+      await moveMonsters(world, io, {
+        attack: async (i) => {
+          attacks.push(i);
+        },
+        bombTrap: async () => {},
+        showBall: async () => {},
+      });
+      expect(attacks).toEqual(noFight ? [] : [0]);
+    }
+  });
+});
+
+describe('SUPPLIES at its spend sites', () => {
+  it('igniting a torch spends one, or none under SUPPLIES — even from empty', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    world.party.location = Location.Dungeon;
+    const cells: [boolean, number, number, boolean][] = [
+      // [supplies, torches before, torches after, lit]
+      [false, 2, 1, true],
+      [true, 2, 2, true],
+      [true, 0, 0, true],
+      [false, 0, 0, false],
+    ];
+    for (const [supplies, before, after, lit] of cells) {
+      world.cheats.supplies = supplies;
+      world.party.torches = before;
+      world.dungeon.torch = 0;
+      io.output = '';
+      await igniteTorch(world, io);
+      expect(world.party.torches).toBe(after);
+      expect(world.dungeon.torch === 255).toBe(lit);
+      if (!lit) expect(io.output).toContain('None left');
+    }
+  });
+
+  it('negating time spends a powder, or none under SUPPLIES — even from empty', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    const cells: [boolean, number, number][] = [
+      [false, 1, 0],
+      [true, 1, 1],
+      [true, 0, 0],
+      [false, 0, 0],
+    ];
+    for (const [supplies, before, after] of cells) {
+      world.cheats.supplies = supplies;
+      world.party.powders = before;
+      world.timeNegate = 0;
+      await negateTime(world, io);
+      expect(world.party.powders).toBe(after);
+      // The spell works from an empty pool only under SUPPLIES.
+      expect(world.timeNegate).toBe(supplies || before > 0 ? 10 : 0);
+    }
+  });
+
+  it('peering at a gem spends one, or none under SUPPLIES — even from empty', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    let shown = 0;
+    io.showMiniMap = async () => {
+      shown++;
+    };
+    const cells: [boolean, number, number][] = [
+      [false, 1, 0],
+      [true, 1, 1],
+      [true, 0, 0],
+      [false, 0, 0],
+    ];
+    for (const [supplies, before, after] of cells) {
+      world.cheats.supplies = supplies;
+      world.party.gems = before;
+      const shownBefore = shown;
+      await peerGem(world, io);
+      expect(world.party.gems).toBe(after);
+      expect(shown).toBe(shownBefore + (supplies || before > 0 ? 1 : 0));
+    }
+  });
+
+  it('unlocking a door spends a key, or none under SUPPLIES — even from empty', async () => {
+    const cells: [boolean, number, number, boolean][] = [
+      // [supplies, keys before, keys after, opened]
+      [false, 1, 0, true],
+      [true, 1, 1, true],
+      [true, 0, 0, true],
+      [false, 0, 0, false],
+    ];
+    for (const [supplies, before, after, opened] of cells) {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      world.x = 10;
+      world.y = 10;
+      world.putXYVal(MapValue.Grass, 10, 10);
+      world.putXYVal(MapValue.LetterI, 11, 10); // a door east of the party
+      world.cheats.supplies = supplies;
+      world.party.keys = before;
+      await unlockToward(world, io, 1, 0);
+      expect(world.party.keys).toBe(after);
+      expect(world.getXYVal(11, 10) === MapValue.LetterI).toBe(!opened);
+    }
+  });
+});
+
+describe('diagnostic toggles: one-hit kills + infinite gold', () => {
+  it('one-hit kills any hit on a full-HP monster, but Lord British stays immune', () => {
+    const world = newWorld(3);
+    const io = new FakeIO(world.resources);
+    world.combat = loadArena(world, 412);
+    world.combat.monsterShape = MapValue.Orc >> 1;
+    world.combat.monsters[0].hp = 200;
+    world.cheats.oneHit = true;
+    damageMonster(world, io, 0, 1, 0);
+    expect(world.combat.monsters[0].hp).toBe(0);
+    world.combat.monsterShape = 0x26; // Lord British
+    world.combat.monsters[0].hp = 200;
+    damageMonster(world, io, 0, 1, 0);
+    expect(world.combat.monsters[0].hp).toBe(200);
+  });
+
+  it('infinite gold pins the purse at max while on, and frees it when off', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    world.party.gold = 0;
+    await cheat('D').apply(world, io);
+    expect(world.cheats.infiniteGold).toBe(true);
+    expect(world.party.infiniteGold).toBe(true);
+    expect(world.party.gold).toBe(GOLD_MAX);
+    world.party.gold -= 500; // a purchase: pinned
+    expect(world.party.gold).toBe(GOLD_MAX);
+    expect(activeCheats(world)).toContain('Infinite gold');
+    await cheat('D').apply(world, io);
+    expect(world.cheats.infiniteGold).toBe(false);
+    expect(world.party.infiniteGold).toBe(false);
+    expect(world.party.gold).toBe(GOLD_MAX); // left at max...
+    world.party.gold -= 500;
+    expect(world.party.gold).toBe(GOLD_MAX - 500); // ...but decreases work again
+  });
+
+  it('infinite gold is session-only: not persisted, but trial copies keep it', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    await cheat('D').apply(world, io);
+    expect(trialWorld(world).party.infiniteGold).toBe(true);
+    const world2 = newWorld(9);
+    expect(restore(world2, serialize(world))).toBe(true);
+    expect(world2.cheats.infiniteGold).toBe(false);
+    expect(world2.party.infiniteGold).toBe(false);
+  });
+
+  it('one-hit toggle flips and is reported by activeCheats/assertNoCheats', async () => {
+    const world = newWorld();
+    const io = new FakeIO(world.resources);
+    await cheat('O').apply(world, io);
+    expect(world.cheats.oneHit).toBe(true);
+    expect(activeCheats(world)).toContain('One-hit kills');
+    expect(() => assertNoCheats(world)).toThrow(/One-hit kills/);
+  });
+
+  describe('faithful decisions mode (ladder diagnostics)', () => {
+    it('manaOf judges raw mana under faithful FULLMP; payment never deducts', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.mana = 25;
+      world.member(0).hitPoints = 50; // someone to heal
+      world.cheats.fullMp = true;
+      expect(world.manaOf(2)).toBe(99); // classic FULLMP: planners see 99
+      world.cheatFaithfulDecisions = true;
+      expect(world.manaOf(2)).toBe(25); // faithful: raw regen-capped mana
+      await processMagic(world, io, 2, 18); // Sanctu, cost 10
+      expect(cleric.mana).toBe(25); // never deducted
+      expect(world.member(0).hitPoints).toBeGreaterThan(50); // the heal landed
+      expect(world.cheatAmplifiedCasts).toBe(0); // cost 10 <= cap 25 (default WIS)
+    });
+
+    it('cast() does not top up or refund raw mana in faithful mode', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.mana = 25;
+      world.cheats.fullMp = true;
+      world.cheatFaithfulDecisions = true;
+      io.keys.push('C', Key.Escape); // Heal (cost 10), then nobody: the cast cancels
+      expect(await cast(world, io, 2)).toBe(false);
+      expect(cleric.mana).toBe(25); // no top-up to 99, no refund above raw
+      expect(world.manaOf(2)).toBe(25);
+    });
+    it('counts casts costing more than the raw mana cap as cheat-amplified', async () => {
+      const world = newWorld();
+      const io = new FakeIO(world.resources);
+      const cleric = world.member(2);
+      cleric.bytes[23] = 'C'.charCodeAt(0);
+      cleric.bytes[21] = 25; // WIS 25 -> cap 25
+      cleric.mana = 99;
+      world.member(0).hitPoints = 10;
+      expect(manaCap(world, 2)).toBe(25);
+      world.cheats.fullMp = true; // non-faithful: top-up to 99, Sanctu Mani (50) cast
+      await processMagic(world, io, 2, 26);
+      expect(world.cheatAmplifiedCasts).toBe(1);
+      expect(world.member(0).hitPoints).toBeGreaterThan(10);
+    });
+
+    it('shadow purse: plannerGold tracks spends/earnings while real gold pins at max', () => {
+      const world = newWorld();
+      world.party.gold = 600;
+      world.cheatFaithfulDecisions = true;
+      world.setInfiniteGold(true);
+      expect(world.party.gold).toBe(GOLD_MAX);
+      expect(world.plannerGold()).toBe(600); // shadow seeded from the real purse
+      world.party.gold -= 500;
+      expect(world.party.gold).toBe(GOLD_MAX); // real pinned
+      expect(world.plannerGold()).toBe(100);
+      expect(world.party.amplifiedPurchases).toBe(0);
+      world.party.gold -= 200; // more than the shadow holds: cheat-amplified purchase
+      expect(world.plannerGold()).toBe(0);
+      expect(world.party.amplifiedPurchases).toBe(1);
+      world.party.gold += 50;
+      expect(world.plannerGold()).toBe(50);
+      // Decision reads go through the shadow: grocer caps at planner gold, not the pin.
+      world.party.food = 0;
+      expect(grocerAmount(world, 400)).toBe(50);
+      world.setInfiniteGold(false);
+      expect(world.plannerGold()).toBe(world.party.gold); // back to the real purse (still max)
+    });
   });
 });

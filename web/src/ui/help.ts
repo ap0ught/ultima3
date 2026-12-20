@@ -74,7 +74,7 @@ function partyStatus(tileSet: string): string[] {
 
 const KEYBOARD_PAGES: HelpPage[] = [
   {
-    title: 'Keys 1/5',
+    title: 'Keys 1/6',
     lines: [
       'Arrows: walk; move',
       '  in combat',
@@ -85,6 +85,8 @@ const KEYBOARD_PAGES: HelpPage[] = [
       '!: heal the party',
       '@: safe chest',
       '$: light the way',
+      '[ ]: journey speed',
+      '  during a journey',
       '',
       'A "Who?" prompt',
       'takes 1-4, or',
@@ -94,7 +96,7 @@ const KEYBOARD_PAGES: HelpPage[] = [
     ],
   },
   {
-    title: 'Keys 2/5',
+    title: 'Keys 2/6',
     lines: [
       'A: attack',
       'B: board horse/ship',
@@ -112,7 +114,7 @@ const KEYBOARD_PAGES: HelpPage[] = [
     ],
   },
   {
-    title: 'Keys 3/5',
+    title: 'Keys 3/6',
     lines: [
       'Q: quit and save',
       '  (surface only)',
@@ -129,7 +131,7 @@ const KEYBOARD_PAGES: HelpPage[] = [
     ],
   },
   {
-    title: 'Keys 4/5',
+    title: 'Keys 4/6',
     lines: [
       'COMBAT',
       'Arrows: move; into',
@@ -159,7 +161,7 @@ function controllerPages(layout: KeyboardLayout): HelpPage[] {
   const k = (code: string) => keyLabel(layout, code);
   return [
     {
-      title: 'Controller 1/2',
+      title: 'Controller 1/3',
       lines: [
         'D-pad: move, menus',
         'A: menu, and choose',
@@ -189,9 +191,41 @@ function controllerPages(layout: KeyboardLayout): HelpPage[] {
  * The help pages for an input mode, with the last one written for the tile
  * set in use: how it shows a member's state, and how the game is saved.
  */
+/**
+ * The lore page, written for this port (not the 1983 books' text, which is
+ * not ours to copy): the peril, the quest in one breath, and where the
+ * journal's incremental hints live. Present in both input modes.
+ */
+function lorePage(position: number, total: number): HelpPage {
+  return {
+    title: `Lore ${position}/${total}`,
+    lines: [
+      'Sosaria was at peace',
+      'until Exodus grew',
+      'in strength and',
+      'malice in the dark.',
+      '',
+      'Lord British bids',
+      'thy party gather the',
+      'Marks and the Cards,',
+      'win exotic arms, and',
+      'face Exodus at home.',
+      '',
+      'The journal keeps',
+      'all thou hast heard.',
+      'H in a journal entry',
+      'gives a hint.',
+    ],
+  };
+}
+
 export function helpPages(mode: 'keyboard' | 'controller', tileSet: string, layout: KeyboardLayout = 'qwerty'): HelpPage[] {
   const pages = mode === 'controller' ? controllerPages(layout) : KEYBOARD_PAGES;
   const saving = mode === 'controller' ? ['Quit (Pause) saves;', 'resumes next visit.'] : ['Q saves and resumes', 'next visit.'];
-  const n = pages.length + 1;
-  return [...pages, { title: `Status ${n}/${n}`, lines: [...partyStatus(tileSet), '', ...saving, `Build ${BUILD}`] }];
+  const n = pages.length + 2;
+  return [
+    ...pages,
+    lorePage(pages.length + 1, n),
+    { title: `Status ${n}/${n}`, lines: [...partyStatus(tileSet), '', ...saving, `Build ${BUILD}`] },
+  ];
 }

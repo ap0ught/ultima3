@@ -43,7 +43,10 @@ import { TILE_SETS, helpPages, isModern, PAGE_ROWS, PAGE_WIDTH, tileSetLabel } f
 import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } from '../game/journal.ts';
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
-import { inPlayWay, updateLabel, type UpdateHook } from '../game/updateOffer.ts';
+import { journeyPlaces, autoJourneySelection, nextAutoSpeed, autoSpeedLabel } from '../game/autojourney.ts';
+import { MILESTONE_ORDER, MILESTONE_NAMES, milestoneByKey, restoreMilestoneSave } from '../game/autoplay.ts';
+import { localSave, milestoneSave } from '../game/save.ts';
+import { inPlayWay, updateLabel, wrapWords, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
 import { ROSTER_SIZE } from '../game/player.ts';
 import { borderToneAt } from './borderTone.ts';
@@ -84,7 +87,7 @@ import {
   type AdjustRow,
   type SpellFlash,
 } from '../game/io.ts';
-import { cardWrap, gearName } from '../game/cards.ts';
+import { cardWrap, gearName, tombstoneInventoryLine } from '../game/cards.ts';
 import {
   controllerKeyFor,
   COMMAND_MENUS,
@@ -1228,6 +1231,8 @@ export class Screen implements GameIO {
     const quit: MenuOption[] = canQuit ? [{ key: 'Q', label: 'Quit and save' }] : [];
     // The cheats, in play only: at the title there is no party for them to work on.
     const cheats: MenuOption[] = title === 'Paused' ? [{ key: 'C', label: 'Cheats' }] : [];
+    // Milestone restore switches to Sosaria; combat and dungeon loops would resume stale state after it.
+    const canRestore = title === 'Paused' && !w.combat && w.party.location !== Location.Dungeon;
     let cursor = 0;
     for (;;) {
       // A newer version, in play: its line says the way to it (updateOffer.ts inPlayWay), or opens a release's page.
@@ -1236,6 +1241,10 @@ export class Screen implements GameIO {
       const options: MenuOption[] = [
         ...resume,
         { key: 'A', label: `Auto combat: ${onOff(w.autoCombat)}` },
+        ...(title === 'Paused' ? [{ key: 'J', label: `Auto journey: ${onOff(w.autoJourney)}` }] : []),
+        ...(title === 'Paused' ? [{ key: 'S', label: `Auto speed: ${autoSpeedLabel(w.autoSpeed)}` }] : []),
+        ...(title === 'Paused' ? [{ key: 'D', label: 'Tombstones' }] : []),
+        ...(canRestore ? [{ key: 'M', label: 'Milestone saves' }] : []),
         { key: 'V', label: 'Visuals' },
         { key: 'P', label: 'Gameplay' },
         { key: 'U', label: 'Audio' },
@@ -1260,6 +1269,42 @@ export class Screen implements GameIO {
         case 'A':
           w.autoCombat = !w.autoCombat;
           w.onAutoCombatChange?.();
+          break;
+        case 'J':
+          await this.chooseAutoJourney();
+          break;
+        case 'S':
+          w.autoSpeed = nextAutoSpeed(w.autoSpeed); // flips in place, like Auto combat; Pause-only for now (see autojourney.ts)
+          break;
+        case 'D': {
+          const careers = String.fromCharCode(...w.resources.misc.careerTable);
+          const className = (l: string) => w.resources.strings.Classes[Math.max(0, careers.indexOf(l))] ?? l;
+          const lines = w.deathLog.length
+            ? w.deathLog.flatMap((t) => [
+                `${t.name}, ${className(t.classLetter)} lv${t.level} — age ${t.ageMoves.toLocaleString('en-US')} moves (life ${t.lifeNumber}${t.revivedCount > 0 ? `, revived ${t.revivedCount}x via ${t.revivalMethod}` : ''})`,
+                `Died of ${t.cause} in ${t.place} at ${t.x},${t.y}`,
+                `Slain by: ${t.killer}`,
+                `Prize deed: ${t.accomplishment}`,
+                ...(t.damageTaken + t.damageHealed + t.damageDealt > 0
+                  ? [
+                      `Taken ${t.damageTaken.toLocaleString('en-US')} · Healed ${t.damageHealed.toLocaleString('en-US')} · Dealt ${t.damageDealt.toLocaleString('en-US')} dmg`,
+                    ]
+                  : []),
+                ...(() => {
+                  const invLine = tombstoneInventoryLine(w, t.inventory);
+                  return invLine ? [invLine] : [];
+                })(),
+                ...(t.cheatsActive.length ? [`cheats: ${t.cheatsActive.join(', ')}`] : []),
+              ])
+            : ['No tombstones yet.'];
+          await this.showText(
+            'Tombstones',
+            lines.flatMap((l) => wrapWords(l, 16)),
+          );
+          break;
+        }
+        case 'M':
+          if (await this.milestoneSavesMenu()) return null; // restored: leave the menu, back to the game
           break;
         case 'P':
           await this.gameplayMenu();
@@ -1412,6 +1457,7 @@ export class Screen implements GameIO {
         { key: 'X', label: `Balanced XP: ${onOff(w.balancedXp)}` },
         { key: 'H', label: `Ship help: ${onOff(w.shipHelp)}` },
         { key: 'Q', label: `Quick fights: ${onOff(w.quickFights)}` },
+        { key: 'D', label: `Save at a death: ${onOff(w.saveAtDeath)}` },
         { key: 'G', label: `Snap targets: ${onOff(w.snapTargets)}` },
         { key: 'R', label: `Timer: ${named(w.timer)}` },
         { key: 'M', label: `Max input: ${INPUT_PACE_LABELS[this.maxInput]}` },
@@ -1440,6 +1486,9 @@ export class Screen implements GameIO {
             break;
           case 'Q':
             w.quickFights = !w.quickFights;
+            break;
+          case 'D':
+            w.saveAtDeath = !w.saveAtDeath;
             break;
           case 'G':
             w.snapTargets = !w.snapTargets;
@@ -2011,10 +2060,87 @@ export class Screen implements GameIO {
     ctx.stroke();
   }
 
+  /**
+   * The Auto journey destination picker, from the Pause menu: Off, the town routine here (in a town
+   * or castle), or a named place to travel to (and run the routine there). Choosing sets the session
+   * flag the Game loop acts on; any manual keypress from then on takes over again (main.ts).
+   * Exception (additive note): the live [/] speed keys do not take over while
+   * a journey runs outside combat — adjustAutoSpeed consumes them first.
+   */
+  private async chooseAutoJourney(): Promise<void> {
+    const w = this.world;
+    const inTown = w.inTownOrCastle;
+    const places = journeyPlaces(w);
+    const options: MenuOption[] = [
+      { key: '0', label: 'Off' },
+      { key: '1', label: 'Full autoplay' },
+      ...(inTown ? [{ key: '2', label: 'Town routine here' }] : []),
+      ...places.map((p) => ({ key: `p${p.id}`, label: p.name })),
+    ];
+    const picked = await this.runMenu('Auto journey', options, 1, { row: 8, title: 'Auto journey' });
+    const sel = autoJourneySelection(picked, inTown, places);
+    if (!sel) return;
+    if (sel.kind === 'off') {
+      w.autoJourney = false;
+      w.autoJourneyDestination = null;
+    } else if (sel.kind === 'autoplay') {
+      w.autoJourneyDestination = { kind: 'autoplay' };
+      w.autoJourney = true;
+    } else if (sel.kind === 'town') {
+      w.autoJourneyDestination = { kind: 'town' };
+      w.autoJourney = true;
+    } else {
+      w.autoJourneyDestination = { kind: 'place', name: sel.name };
+      w.autoJourney = true;
+    }
+    w.onAutoJourneyChange?.();
+  }
+
+  /**
+   * Milestone saves, from the Pause menu: captured checkpoints in order;
+   * choosing one confirms the overwrite, restores it (later milestones
+   * cleared, session + storage), writes the live save, and hands manual
+   * control back. True when restored (caller leaves the menu).
+   */
+  private async milestoneSavesMenu(): Promise<boolean> {
+    const w = this.world;
+    if (w.combat || w.party.location === Location.Dungeon) return false;
+    const captured = MILESTONE_ORDER.filter((id) => w.milestoneCaptured.has(id) || w.milestoneSaves[id]);
+    if (!captured.length) {
+      await this.showText('Milestone saves', ['No milestone saves yet.']);
+      return false;
+    }
+    const options: MenuOption[] = captured.map((id, i) => ({ key: String(i + 1), label: MILESTONE_NAMES[id] }));
+    const picked = await this.runMenu('Milestone saves', options, 1, { row: 8, title: 'Milestone saves' });
+    if (picked < 0) return false;
+    const id = milestoneByKey(captured, options[picked].key);
+    if (!id) return false;
+    const sure = await this.chooseOption(
+      [
+        { key: 'Y', label: `Restore ${MILESTONE_NAMES[id]} (overwrite)` },
+        { key: 'N', label: 'Cancel' },
+      ],
+      'key',
+    );
+    if (sure !== 'Y') return false;
+    const later = MILESTONE_ORDER.slice(MILESTONE_ORDER.indexOf(id) + 1);
+    if (!restoreMilestoneSave(w, id)) return false;
+    for (const l of later) milestoneSave.clear(l);
+    localSave.write(w);
+    w.autoJourney = false;
+    w.autoJourneyDestination = null;
+    w.onAutoJourneyChange?.();
+    this.print(`\nRestored milestone: ${MILESTONE_NAMES[id]}\n`);
+    return true;
+  }
+
   /** The cheat menu, from the Pause menu. Returns a confirmation line for the message area, or '' when nothing was done. */
   private async cheatMenu(): Promise<string> {
     const cheats = CHEATS.filter((c) => c.available(this.world));
-    const options: MenuOption[] = [...cheats.map((c) => ({ key: c.key, label: c.label })), { key: 'B', label: 'Back' }];
+    const options: MenuOption[] = [
+      ...cheats.map((c) => ({ key: c.key, label: typeof c.label === 'function' ? c.label(this.world) : c.label })),
+      { key: 'B', label: 'Back' },
+    ];
     // Placed on the whole screen, so the longest ("Go home (Lord British)") is not cut to the map's width.
     const picked = await this.runMenu('Cheats', options, 1, { row: 8, title: 'Cheats' });
     if (picked < 0 || picked >= cheats.length) return '';
@@ -2846,8 +2972,6 @@ export class Screen implements GameIO {
       cell + ((i % size) - ring) * tile + Math.round((by.x - camera.x) * tile),
       cell + (Math.floor(i / size) - ring) * tile + Math.round((by.y - camera.y) * tile),
     ];
-    // Whether a square drawn at (dx, dy) shows at all: any of it inside the map's window. One only partly in (the ring
-    // sliding in on the side the party walks toward) must be drawn, or what was there before stays.
     // Whether a square drawn at (dx, dy) shows at all: any of it inside the map's window. One only partly in (the ring
     // sliding in or out at an edge) must be drawn, or what was there before stays.
     const shown = ([dx, dy]: [number, number]) => dx + tile > cell && dy + tile > cell && dx < 23 * cell && dy < 23 * cell;

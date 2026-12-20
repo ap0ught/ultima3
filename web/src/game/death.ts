@@ -10,7 +10,7 @@
  */
 
 import { World } from './world.ts';
-import { Location } from './party.ts';
+import { Location, GOLD_MAX } from './party.ts';
 import { shipsToKeep } from './pirates.ts';
 import { type GameIO, Sound, Music } from './io.ts';
 
@@ -60,7 +60,15 @@ export async function checkAllDead(world: World, io: GameIO): Promise<void> {
   await io.pause(1500);
 
   // The party starts over with 150 gold and at least 100 food per member (pooled).
-  world.party.gold = 150 * world.party.size;
+  const shadowWasActive = world.party.shadowGold !== null;
+  const goldEarnedBefore = world.party.goldEarned;
+  const goldSpentBefore = world.party.goldSpent;
+  const allowance = Math.min(GOLD_MAX, 150 * world.party.size);
+  if (shadowWasActive) world.party.shadowGold = null; // setter delta from the pinned purse is meaningless here; reseed below
+  world.party.gold = allowance;
+  if (shadowWasActive) world.party.shadowGold = allowance; // pinned purse stays at max; shadow is the post-wipe allowance
+  world.party.goldEarned = goldEarnedBefore; // the wipe reset itself is neither earned nor spent
+  world.party.goldSpent = goldSpentBefore;
   world.party.food = Math.max(world.party.food, 100 * world.party.size);
   for (let m = 0; m < 4; m++) {
     if (world.party.memberSlot(m) < 0) continue;
@@ -70,6 +78,7 @@ export async function checkAllDead(world: World, io: GameIO): Promise<void> {
     p.bytes[40] = 1; // cloth armour worn
     p.bytes[48] = 1; // dagger in hand
     p.status = 'G';
+    world.markLifeBegin(m, 'Lord British (wipe return)');
     p.hitPoints = 100;
   }
   world.party.clearGear(); // the bag is lost too

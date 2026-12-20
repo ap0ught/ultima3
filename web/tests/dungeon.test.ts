@@ -117,6 +117,20 @@ describe('the dungeon loop', () => {
     expect(io.output).toContain('Klimb');
   });
 
+  it('counts every completed turn toward the level’s exposure stats, combat or not', async () => {
+    const { world, io } = dungeonWorld();
+    world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);
+    world.putXYDng(DungeonCell.LadderUp, 1, 1);
+    const key = `dungeon:${world.current.id}:L${world.dungeon.level}`;
+    io.keys = [Key.Left, Key.Right, 'K']; // two turns in place, then climb out
+    await runDungeon(world, io);
+    expect(world.dungeon.exit).toBe(true);
+    const stats = world.areaStats[key];
+    expect(stats).toBeDefined();
+    expect(stats.fights).toBe(0); // no combat: the moves are the plain turns
+    expect(stats.moves).toBe(2);
+  });
+
   it('lights a torch and drinks from a fountain', async () => {
     const { world, io } = dungeonWorld();
     world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);
@@ -254,5 +268,57 @@ describe('the light shortcut in the dungeon loop', () => {
     await runDungeon(world, io);
     expect(world.dungeon.torch).toBeGreaterThan(200);
     expect(io.output).toContain('Long light');
+  });
+});
+
+describe('gremlins and random encounters under the cheats', () => {
+  it('gremlins steal 100 food from the pool, unless SUPPLIES is on', async () => {
+    for (const supplies of [false, true]) {
+      const { world, io } = dungeonWorld();
+      world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);
+      world.putXYDng(DungeonCell.LadderUp, 1, 1);
+      world.putXYDng(DungeonCell.Gremlins, 2, 1);
+      world.party.foodHundredths = 15_000;
+      world.cheats.supplies = supplies;
+      io.keys = [Key.Up, Key.Down, 'K']; // onto the gremlins, back, and up the ladder
+      await runDungeon(world, io);
+      expect(io.output).toContain('Gremlins!');
+      expect(world.party.foodHundredths).toBe(supplies ? 15_000 : 5_000);
+      expect(world.getXYDng(2, 1)).toBe(0); // the cell is cleared as they flee
+    }
+  });
+
+  it('a random dungeon encounter is never even rolled under NOFIGHT, and is rolled with it off', async () => {
+    for (const noFight of [true, false]) {
+      const { world, io } = dungeonWorld();
+      world.dungeon.tiles.fill(DungeonCell.Wall, 0, 256);
+      world.putXYDng(DungeonCell.LadderUp, 1, 1);
+      world.putXYDng(DungeonCell.Open, 2, 1);
+      // The encounter roll always comes up (its top end: the encounter fires on >= 128, likelier deeper),
+      // unless NOFIGHT short-circuits it. With it off, abort at the very next roll (choosing the encounter's
+      // type, inside the fight setup) rather than fighting the encounter out here — combat itself is covered
+      // by the combat/fightFuzz suites; this pins the gate.
+      let encounterRolls = 0;
+      const roll = world.rng.range.bind(world.rng);
+      world.rng.range = (low: number, high: number) => {
+        if (high === 0x82 + world.dungeon.level) {
+          encounterRolls++;
+          return high;
+        }
+        if (!noFight && encounterRolls > 0) throw new Error('encounter-started');
+        return roll(low, high);
+      };
+      world.cheats.noFight = noFight;
+      io.keys = [Key.Up, Key.Down, 'K'];
+      if (noFight) {
+        await runDungeon(world, io);
+        expect(encounterRolls).toBe(0); // the gate short-circuited before any roll
+        expect(world.getXYDng(2, 1)).toBe(DungeonCell.Open); // no encounter planted
+        expect(world.dungeon.exit).toBe(true);
+      } else {
+        await expect(runDungeon(world, io)).rejects.toThrow('encounter-started');
+        expect(encounterRolls).toBe(1); // rolled, came up, and the fight setup began
+      }
+    }
   });
 });

@@ -2,8 +2,8 @@
 
 ![EXODUS: Ultima III, 1983 to 2026, beside the demon from Denis Loubet's box painting](promo/banner.jpg)
 
-*A modernized port of the original game. Both historic and modern play,
-for the browser, Windows, macOS, Linux, Android and the Steam Deck.*
+_A modernized port of the original game. Both historic and modern play,
+for the browser, Windows, macOS, Linux, Android and the Steam Deck._
 
 **Play it:** <https://synthwave-pixel.github.io/ultima3/>
 
@@ -49,7 +49,7 @@ gamepad or a touch screen, and is far more accessible on a desktop than
 typing letters. Menus put the common actions at the top, and a few
 shortcuts (cast the right heal, open a chest safely, light a dungeon) make
 combat and exploration more fun - it's still grindy, but now the grind is
-*fun*. Everything is designed to look like it could have been in the
+_fun_. Everything is designed to look like it could have been in the
 original, while still bringing a more modern UX design to the table.
 
 A map fills in as the party explores, and a quest
@@ -104,6 +104,7 @@ bottom of this page.
   The same link works on any Linux desktop with Flatpak, and the
   terminal line at the bottom of this page installs per user with no
   password at all.
+
 - **Windows and macOS**: the installers on the
   [Releases page](https://github.com/synthwave-pixel/ultima3/releases/latest),
   a Windows installer or portable `.exe` and an Apple Silicon `.dmg`
@@ -203,7 +204,7 @@ options).
   Should Game Mode be where it first needs to ask, it can't, and says to
   start the game once in Desktop Mode; turned down, it says to allow it
   with `flatpak permission-set flatpak updates com.synthwavepixel.ultima3
-  yes` in Konsole, or to update from Discover, which keeps updating it
+yes` in Konsole, or to update from Discover, which keeps updating it
   with every other Flatpak as well. Quitting while an update comes down
   waits for it ("Finishing the update"), a minute at most. Add the game
   to Steam from the Non-Steam Game list, and in
@@ -376,7 +377,13 @@ These apply whatever tile set and sound set are chosen.
 - The weapon and armour shops skip "list (Y/N)?" and go straight to Buy
   or Sell, since the Buy menu lists the wares with their prices (in
   keyboard mode too), and ask "Buy ... for ...gp? (Y/N)" before taking
-  the gold.
+  the gold. First in each list is a button (`!` on a keyboard): Auto
+  upgrade in Buy, which equips any better gear the party already owns
+  and then buys the best affordable upgrades this shop stocks — empty
+  hands first, a summary confirmed before gold moves — and Auto sell
+  spares in Sell, which sells what the bag holds over what any living
+  member would upgrade to (an Exotic holder keeps a spare bow). Both
+  are py-exodus's autoplay equipment logic, pulled out of its bot.
 - Shortcuts cast at once, with no prompts, choosing the caster with the
   most mana: "Cast (Heal)" or "Cast (Great heal)" leads the menu when
   someone is hurt; "Cast (Safe chest)" sits under Get chest on a chest;
@@ -439,19 +446,19 @@ These apply whatever tile set and sound set are chosen.
   with the journal and the moongates, to begin a new one.
 - A dungeon auto-map, the graph paper of old: cells seen by torchlight are
   recorded. L changes the dungeon's view between First person, 1st person
-  + map (a 5x5 piece of the level beside the view) and Top down (the level
-  in place of the first-person view, which turns the dungeon into a
-  top-down crawl). Both maps keep the party in the middle and move the
-  level round it, after the Ultima V port's. The levels wrap, as they
-  always did, and most were laid out inside one wall that bounds them on
-  both sides through the wrap: the maps draw that wall beside the party at
-  whichever edge it stands, never on the far side, and run a passage on
-  across an edge it crosses; a level that loops right round goes on past
-  its edges. View map shows the whole level, still, as a page with the
-  rest of the map; up and down on the d-pad (or the arrows) turn to the
-  levels above and below that the party has been on, if only for a
-  moment, and Y (Space) comes back to the party's. From Sosaria's page,
-  A on a dungeon the party has been in opens its levels the same way.
+  - map (a 5x5 piece of the level beside the view) and Top down (the level
+    in place of the first-person view, which turns the dungeon into a
+    top-down crawl). Both maps keep the party in the middle and move the
+    level round it, after the Ultima V port's. The levels wrap, as they
+    always did, and most were laid out inside one wall that bounds them on
+    both sides through the wrap: the maps draw that wall beside the party at
+    whichever edge it stands, never on the far side, and run a passage on
+    across an edge it crosses; a level that loops right round goes on past
+    its edges. View map shows the whole level, still, as a page with the
+    rest of the map; up and down on the d-pad (or the arrows) turn to the
+    levels above and below that the party has been on, if only for a
+    moment, and Y (Space) comes back to the party's. From Sosaria's page,
+    A on a dungeon the party has been in opens its levels the same way.
 
 #### Party and inventory
 
@@ -508,7 +515,7 @@ These apply whatever tile set and sound set are chosen.
   raises a level, while it is off.
 - A game keeps its own settings with its save: the rules chosen, poison,
   starvation, the timer, Balanced XP, Ship help, Quick fights, Snap
-  targets and auto combat. Resuming or importing the game takes them up, so a Classic game
+  targets, Save at a death and auto combat. Resuming or importing the game takes them up, so a Classic game
   stays Classic on another device; "Try again from last save" keeps any
   changed since. Input, Max input, Battery saver, Keyboard, audio and the look stay
   as each device has them.
@@ -531,7 +538,52 @@ These apply whatever tile set and sound set are chosen.
   path round comrades and walls to the nearest square they can strike
   from, and a cleric heals only someone in real danger (a few of the
   monsters' heaviest blows from death), with Sanctu Mani for a big wound,
-  rather than spending a strong party's fights on Sanctu.
+  rather than spending a strong party's fights on Sanctu. Adapted from
+  py-exodus (MIT; see the LICENSE): a breadth-first step to the nearest
+  square that lines a monster up, preferring one no monster can strike
+  from; Fulgar instead of Mittar aboard ship; a stand-off aboard ship
+  against swimming creatures, keeping off their striking squares; and
+  spare-bow switching, readying a plain bow when no monster can be
+  reached and the Exotic again when one can. With Balanced XP off (the
+  Classic preset), kills and the one-shot Repel spells may be left to a
+  lagging member, and a training caster opens a fight with an area spell.
+  Auto-combat fights pace themselves at the journey speed ([ ] keys work
+  there too) with a readable round log (`R3 Tatiana (T):` before each
+  member's turn, the turn's own hits and spells following), and a member
+  the fight killed is raised on the battlefield by a living cleric right
+  after it — Surmandum, then Anju Sermani from ashes, once each — before
+  anyone walks on. Full autoplay can also keep a resurrection reserve in
+  the purse (off by default; when on, 500gp — 900gp with ashes it cannot
+  field-raise — farming gold to top it up before a leg when a death left
+  it short).
+- Auto journey, off by default (Pause): the picker offers Off, "Full
+  autoplay", "Town routine here" (in a town) and every place to travel
+  to, and the party walks/sails there by itself (fighting with auto
+  combat if that is on), detouring to open chests it steps on (or a
+  bumped monster leaves) while everyone is at 60%+ health, then runs
+  the town routine there: sell spares, heal, buy supplies and food,
+  auto-upgrade equipment, and take Lord British's level-ups. It starts
+  from wherever manual play has left the party; any key but the live
+  [ ] speed keys takes over again at the next turn boundary, and it is
+  never saved with the game: resuming a save always starts
+  manual. Its speed is cycled in the Pause menu (Auto speed: Slow,
+  Normal, Fast or Instant) and likewise starts at Normal on load; during
+  a journey [ and ] change the speed live, and each milestone leg names
+  itself in the message area as it begins. "Full autoplay" goes further: it works
+  through the milestones — the Marks in their dungeons, the exotics dug
+  up, the whirlpool to Ambrosia for the Cards and shrines, the remaining
+  Marks, EVOCARE past the serpent, and the Cards inserted in Exodus'
+  castle — re-preparing in town between legs (its travel legs stop to
+  re-prepare below half health, its grind hunts below 70%), and stopping
+  cleanly whenever it is turned off. As each milestone completes it
+  saves a checkpoint ("Milestone saved: ..."); Pause → Milestone saves
+  (M) restores one, clearing any later checkpoints. (Its long-haul
+  reliability is still being tuned: expect it to need rescuing
+  occasionally, and say so.)
+- Save at a death, off by default (Gameplay): with it on, a member's
+  death saves the game as it then stands — on Sosaria, as every save here
+  restores — so the death cannot be undone by reloading the door save. A
+  party wipe never saves, so "Try again from last save" keeps its save.
 
 #### Sound
 
@@ -568,7 +620,7 @@ These apply whatever tile set and sound set are chosen.
   with the book name, cost and effect on the spell's card.
 - Other and Yell are one command, and EVOCARE works from either.
 - Repeated turns fold together: "North (x5)" instead of five lines.
-- Fountains and the *redacted* speak when the party steps onto them, not
+- Fountains and the _redacted_ speak when the party steps onto them, not
   on every turn spent standing there.
 - Direction and "who" prompts sit on the map's border so the map and the
   combat marker stay in view. The active member in combat has a fading
@@ -579,8 +631,13 @@ These apply whatever tile set and sound set are chosen.
 - Cheats, in the Pause menu: full restore, raise every level, go home,
   exit dungeon, gold, food, gems, keys and torches, and Add word, which
   learns a word for Other early (on a controller, typed on the on-screen
-  keyboard). None of it existed in the original; it is there for testing
-  and for anyone who wants it.
+  keyboard). Four toggles sit with them, for this session only: No fights
+  (monsters never start a fight; the Attack command still does), No hurt
+  (hit points never drop and poison never lands; turning it on cures
+  poison), Full magic (mana never drops), and Supplies (gems, keys,
+  powders, torches and food are never spent). None of it existed in the
+  original; it is there for testing and for anyone who wants it, and the
+  toggles are never saved with the game.
 
 #### Bug fixes
 
@@ -726,7 +783,7 @@ those builds and a modern developer sensibility.
   seam.
 - The frame, caps and cursor are recolored from LairWare's teal to a
   darker copper that recedes behind the map. Moon phases are flat pixel
-  moons. The fountain, mark rod, shrine and *redacted*
+  moons. The fountain, mark rod, shrine and _redacted_
   scenes and the title logo are drawn in the theme's own style.
 - The first-person dungeon is flat bricks in the VGA palette, painted at
   run time and cut by the theme's own mask sheet, so the corridors match
@@ -750,7 +807,7 @@ those builds and a modern developer sensibility.
   LairWare's font had an i like a semicolon and an n and m like small
   capitals. It is set from the font's outlines at the screen's own size,
   as the Ultima V port sets it, each letter filling most of its cell; the
-  diamonds of ****VICTORY!**** stay. Remastered, PC VGA and PC Ultima V
+  diamonds of \***\*VICTORY!\*\*** stay. Remastered, PC VGA and PC Ultima V
   share it; Lairware and Macintosh B&W keep LairWare's font.
 
 #### The sound

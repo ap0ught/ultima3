@@ -71,10 +71,43 @@ export function hasShip(world: World): boolean {
 
 /** A ship or a pirate within `reach` of the party. */
 function shipNear(world: World, reach: number): boolean {
-  if (shipsOnSosaria(world).some((s) => seaDistance(s.x, s.y, world.x, world.y) <= reach)) return true;
   const m = world.surface.monsters;
   for (let i = 0; i < MONSTER_SLOTS; i++) {
     if (m.type(i) === MapValue.Pirate && seaDistance(m.x(i), m.y(i), world.x, world.y) <= reach) return true;
+  }
+  // An unmanned frigate only counts when the foot party can actually walk to
+  // it and board: an offshore frigate on water is unreachable and must not
+  // suppress ship help (or a coastal party with a ship across open water
+  // would never be sent a pirate).
+  const nearby = shipsOnSosaria(world).filter((s) => seaDistance(s.x, s.y, world.x, world.y) <= reach);
+  if (!nearby.length) return false;
+  const walkable = (x: number, y: number): boolean => {
+    let v = world.surface.tiles[wrap(y) * SIZE + wrap(x)];
+    const slot = m.at(wrap(x), wrap(y));
+    if (slot >= 0 && m.type(slot) >= MapValue.Serpent) v = m.tileUnder(slot);
+    return v < MapValue.Whirlpool && v !== MapValue.Water && v !== MapValue.Mountains;
+  };
+  const cardinal: readonly (readonly [number, number])[] = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ];
+  const dirs = world.diagonalMoves ? STEPS : cardinal;
+  const targets = new Set(nearby.map((s) => wrap(s.y) * SIZE + wrap(s.x)));
+  const seen = new Set<number>([wrap(world.y) * SIZE + wrap(world.x)]);
+  const q: [number, number][] = [[wrap(world.x), wrap(world.y)]];
+  while (q.length) {
+    const [x, y] = q.shift()!;
+    for (const [dx, dy] of dirs) {
+      const nx = wrap(x + dx);
+      const ny = wrap(y + dy);
+      const k = ny * SIZE + nx;
+      if (seen.has(k) || !walkable(nx, ny)) continue;
+      if (targets.has(k)) return true;
+      seen.add(k);
+      q.push([nx, ny]);
+    }
   }
   return false;
 }
@@ -84,7 +117,12 @@ export function pirateDue(world: World): boolean {
   if (world.pirateWait > 0) world.pirateWait--;
   if (!world.shipHelp || world.pirateWait > 0 || !onCoast(world)) return false;
   // A party new to Sosaria meets no pirates, as ever: until someone's maximum passes 150, only the weakest come.
-  if (world.members().every((p) => p.maxHitPoints <= 150)) return false;
+  // noFight blocks combat XP so the 150-maxHP gate can never be met; don't deadlock ship routing in that cheat mode.
+  // 5-cheat diagnostic runs (oneHit etc., no noFight) can also strand an early
+  // party: XP/level-up can lag so no member passes 150 HP, yet exotics needs a
+  // ship and pirates are the only source. Waive the beginner gate in auto-
+  // journey mode too, since ship help exists to unblock shipless play.
+  if (!world.cheats.noFight && !world.autoJourney && world.members().every((p) => p.maxHitPoints <= 150)) return false;
   return !shipNear(world, PIRATE_REACH);
 }
 

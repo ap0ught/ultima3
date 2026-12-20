@@ -10,6 +10,10 @@ import { resourcesFromBundle, type Bundle, type GameResources } from '../src/dat
 import { serialize, type SaveData } from '../src/game/save.ts';
 import { World } from '../src/game/world.ts';
 import { Key, type AdjustRow, type GameIO, type MenuOption, type CommandScope } from '../src/game/io.ts';
+import { attackMonster, showBall } from '../src/game/combat.ts';
+import { bombTrap } from '../src/game/actions.ts';
+import { Shape } from '../src/game/tiles.ts';
+import type { TurnHooks } from '../src/game/turn.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +31,23 @@ export function loadTestResources(): GameResources {
     cached = resourcesFromBundle(JSON.parse(json) as Bundle);
   }
   return cached;
+}
+
+/**
+ * Game-faithful TurnHooks for driver tests and sims (attackMonster, bombTrap,
+ * showBall, no-op whirlpool/dungeon turns, save always true); pass overrides
+ * the parts a scene stubs differently.
+ */
+export function makeHooks(world: World, io: FakeIO, overrides: Partial<TurnHooks> = {}): TurnHooks {
+  return {
+    attack: (i) => attackMonster(world, io, i, true),
+    bombTrap: (source) => bombTrap(world, io, source?.cause, source?.killer),
+    showBall: (vx, vy) => showBall(world, io, world.constrain(world.x - 5 + vx), world.constrain(world.y - 5 + vy), Shape.FireBall),
+    goWhirlpool: async () => {},
+    dungeonTurn: async () => {},
+    save: () => true,
+    ...overrides,
+  };
 }
 
 /** A fresh world on Sosaria with the default party, using a fixed RNG seed. */
@@ -82,9 +103,9 @@ export class FakeIO implements GameIO {
   async waitCommand(_scope: CommandScope): Promise<string | null> {
     return this.waitKeyOrTimeout();
   }
-  /** A digit answers; Escape cancels (0), as the Screen's prompt does. */
   /** The member the last "Who?" would have started on (`chooseMember`'s `preferred`). */
   preferredMember: number | undefined;
+  /** A digit answers; Escape cancels (0), as the Screen's prompt does. */
   async chooseMember(_only?: number[], preferred?: number): Promise<number> {
     this.preferredMember = preferred;
     const key = (await this.waitKey()).toUpperCase();

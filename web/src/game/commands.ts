@@ -118,40 +118,50 @@ export function validTrans(world: World, dir: Compass): boolean {
  */
 export async function validDir(world: World, io: GameIO, value: number): Promise<boolean> {
   if (world.party.shape === PartyShape.Frigate) {
-    return value === MapValue.Water || value === MapValue.Whirlpool;
+    // Unmanned frigate tiles (0x2c) are passable water for ships (nav routes through them;
+    // exit() allows disembarking on them). Without this, navPath proposes them but move()
+    // rejects them as invalid terrain => deterministic no-step/noProgress loop.
+    return value === MapValue.Water || value === MapValue.Whirlpool || value === MapValue.Frigate;
   }
 
   let goodPlace = false;
-  if (value === MapValue.ForceField) {
-    await io.flashTiles();
-    io.sound(Sound.ForceField);
-    for (let m = 0; m < 4; m++) {
-      if (world.party.memberSlot(m) < 0) continue;
-      const p = world.member(m);
-      if (!(p.marks & 0x10)) {
-        // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
-        if (p.subtractHitPoints(99)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-        await io.flashMember(m);
-        io.sound(Sound.Hit);
-        await io.flashTiles();
-        goodPlace = false;
-        break;
+  world.beginDamageEffect(); // forcefield/lava can kill several members: one save at the end
+  try {
+    if (value === MapValue.ForceField) {
+      await io.flashTiles();
+      io.sound(Sound.ForceField);
+      for (let m = 0; m < 4; m++) {
+        if (world.party.memberSlot(m) < 0) continue;
+        const p = world.member(m);
+        // A corpse is carried, not exposed: only the living take the forcefield (as lava does).
+        if (!p.alive) continue;
+        if (!(p.marks & 0x10)) {
+          // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
+          if (world.hurt(p, 99, 'Forcefield')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+          await io.flashMember(m);
+          io.sound(Sound.Hit);
+          await io.flashTiles();
+          goodPlace = false;
+          break;
+        }
+        goodPlace = true;
       }
+    }
+    if (value === MapValue.Lava) {
       goodPlace = true;
-    }
-  }
-  if (value === MapValue.Lava) {
-    goodPlace = true;
-    io.sound(Sound.Attack);
-    for (let m = 0; m < 4; m++) {
-      if (world.party.memberSlot(m) < 0) continue;
-      const p = world.member(m);
-      if (!(p.marks & 0x20) && p.alive) {
-        if (p.subtractHitPoints(50)) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
-        await io.flashMember(m);
-        io.sound(Sound.Hit);
+      io.sound(Sound.Attack);
+      for (let m = 0; m < 4; m++) {
+        if (world.party.memberSlot(m) < 0) continue;
+        const p = world.member(m);
+        if (!(p.marks & 0x20) && p.alive) {
+          if (world.hurt(p, 50, 'Lava')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);
+          await io.flashMember(m);
+          io.sound(Sound.Hit);
+        }
       }
     }
+  } finally {
+    world.endDamageEffect();
   }
   if (value === MapValue.MoonGate || value === MapValue.Shrine) value = MapValue.Grass;
   if (value < MapValue.Whirlpool && value !== MapValue.Water && value !== MapValue.Mountains) {
@@ -215,7 +225,7 @@ export type Bump =
  */
 export function chestBehindCounter(world: World, xs: number, ys: number, dx: number, dy: number): { x: number; y: number } | null {
   const tile = world.getXYVal(xs, ys);
-  if (tile < MapValue.Wall2 || tile >= MapValue.SnakeBottom) return null;
+  if (tile < MapValue.Wall || tile >= MapValue.SnakeBottom) return null;
   const [x, y] = [world.constrain(xs + 2 * dx), world.constrain(ys + 2 * dy)];
   return world.getXYVal(x, y) === MapValue.Chest ? { x, y } : null;
 }
@@ -223,7 +233,13 @@ export function chestBehindCounter(world: World, xs: number, ys: number, dx: num
 /** Is this map value a counter (a wall or letter tile) with a merchant behind it? (`Transact`) */
 export function counterWithMerchant(world: World, xs: number, ys: number, dx: number, dy: number): boolean {
   const tile = world.getXYVal(xs, ys);
-  if (tile < MapValue.Wall2 || tile >= MapValue.SnakeBottom) return false;
+  // Counters come as Wall (0x8c, e.g. LCB's healer counter) and Wall2/letter
+  // tiles alike; the Merchant tile beyond is what makes it a counter.
+  // The floor is Wall, not Wall2: with Wall2 the plain-Wall healer counter
+  // never matched, so transactToward (and every town routine through it)
+  // silently never healed in a real town — synthetic Wall2 counters in
+  // tests passed regardless, which is why this stayed hidden.
+  if (tile < MapValue.Wall || tile >= MapValue.SnakeBottom) return false;
   return world.getXYVal(xs + dx, ys + dy) === MapValue.Merchant;
 }
 
@@ -343,6 +359,7 @@ export function board(world: World, io: GameIO): void {
   if (here === MapValue.Horse) {
     world.putXYVal(MapValue.Grass, world.x, world.y);
     world.party.shape = PartyShape.Horse;
+    world.horseAt = null; // boarded: no riderless set standing anywhere
     io.printMessage(Msg.MountHorse);
     io.sound(Sound.MountHorse);
   } else if (here === MapValue.Frigate) {
@@ -366,15 +383,17 @@ export function exit(world: World, io: GameIO): void {
     return;
   }
   const here = world.getXYVal(world.x, world.y);
-  if (here > MapValue.Grass) {
+  if (here > MapValue.Grass && !(world.party.shape === PartyShape.Frigate && here === MapValue.Frigate)) {
     // Only water (for a ship) or grass (for a horse) can hold the mount.
     io.printMessage(Msg.Exit);
     io.print('\n');
     notHere(io);
     return;
   }
-  world.putXYVal(world.party.shape * 2, world.x, world.y);
-  io.printMessage(world.party.shape === PartyShape.Horse ? Msg.Dismount : Msg.ExitCraft);
+  const wasShape = world.party.shape;
+  world.putXYVal(wasShape * 2, world.x, world.y);
+  if (wasShape === PartyShape.Horse) world.horseAt = { map: world.current.id, x: world.x, y: world.y };
+  io.printMessage(wasShape === PartyShape.Horse ? Msg.Dismount : Msg.ExitCraft);
   world.party.shape = PartyShape.OnFoot;
 }
 

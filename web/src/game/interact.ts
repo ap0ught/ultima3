@@ -208,7 +208,7 @@ async function lordBritishSpeaks(world: World, io: GameIO, p: PlayerRecord): Pro
   const gained = newMax - p.maxHitPoints;
   p.bytes[28] = Math.floor(newMax / 256);
   p.bytes[29] = newMax % 256;
-  p.addHitPoints(gained); // this port: the new hit points are also given, not just room for them
+  world.healActual(p, gained); // this port: the new hit points are also given, not just room for them
   io.printMessage(Msg.ThouArtGreater);
   await io.flashTiles();
   io.sound(Sound.LBLevelRise);
@@ -323,8 +323,7 @@ export async function unlockToward(world: World, io: GameIO, dx: number, dy: num
   if (dir.dx === 0 && dir.dy !== 0) return notHere(io);
   if (world.getXYVal(dir.xs, dir.ys) !== MapValue.LetterI) return notHere(io);
   // Keys are the party's (this port): no "whose key" prompt.
-  if (world.party.keys < 1) return io.printMessage(Msg.NoneLeft);
-  world.party.keys--;
+  if (!world.spendSupply('keys')) return io.printMessage(Msg.NoneLeft);
   io.sound(Sound.Creak);
   // The doorway becomes whatever is to its left (or grass if that is not terrain).
   const mon = world.monsters.at(dir.xs - 1, dir.ys);
@@ -489,9 +488,8 @@ async function insertCard(world: World, io: GameIO, member: number): Promise<voi
     await io.flashMember(member);
     io.sound(Sound.Hit);
     await io.pause(250);
-    p.hitPoints = 1;
-    p.subtractHitPoints(255);
-    io.sound(deathSound(p.sex));
+    const died = world.hurt(p, p.hitPoints, 'Wrong card', 'Wrong card in the Exodus machine');
+    if (died) io.sound(deathSound(p.sex));
     io.updateStats();
     return;
   }

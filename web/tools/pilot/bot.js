@@ -20,11 +20,9 @@
     Y: 'v',
     pause: 'Escape',
   };
-  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  /** Map values (src/game/tiles.ts), for the paths. */
-  const MV = { Water: 0, Mountains: 16, Whirlpool: 48, MoonGate: 136, Shrine: 248, Lava: 132, ForceField: 128, LetterI: 184 };
   const Loc = { Sosaria: 0, Dungeon: 1, Town: 2, Castle: 3, Combat: 0x80, Ambrosia: 0xff };
-  const FRIGATE = 0x16;
+  /** Nav directions (game/navigate.ts) as controller keys. */
+  const DIRKEY = { north: 'up', south: 'down', east: 'right', west: 'left' };
 
   const log = [];
   const say = (line) => {
@@ -33,6 +31,10 @@
   };
   const W = () => u3.world;
   const menu = () => u3.screen.menu;
+  /** NPC-aware navigation (src/game/navigate.ts), exposed on the debug hook: routing around fixed
+   * townsfolk, giving wanderers' next squares a wide berth, sidestepping when boxed in. */
+  const nav = u3.navigate;
+  if (!nav) throw new Error('bot.js: this build has no u3.navigate (reload the page on a current dev build)');
 
   /** Until the game waits for a key (a menu open counts), or `ms` pass. */
   async function idle(ms = 15000) {
@@ -87,45 +89,14 @@
     await choose(re);
   }
 
-  /** Whether the party could stand on (x, y) of the current map: the game's rule (commands.ts validDir), and no one there. */
-  function open(x, y, goal) {
-    const w = W();
-    const v = w.getXYVal(x, y);
-    if (w.monsters.at(x, y) >= 0) return goal;
-    if (w.party.shape === FRIGATE) return v === MV.Water;
-    if (v === MV.MoonGate || v === MV.LetterI) return goal; // a gate moves the party; a door wants a key
-    if (v === MV.Shrine) return true;
-    return v < MV.Whirlpool && v !== MV.Water && v !== MV.Mountains;
-  }
-
-  /** The first step of a shortest path to a square for which `done(x, y)` holds, on the current map; null if none. */
-  function firstStep(done) {
-    const w = W();
-    const size = w.current.size;
-    const wraps = w.party.location === Loc.Sosaria;
-    const key = (x, y) => y * size + x;
-    const from = new Map([[key(w.x, w.y), null]]);
-    const queue = [[w.x, w.y]];
-    while (queue.length) {
-      const [x, y] = queue.shift();
-      if ((x !== w.x || y !== w.y) && done(x, y)) return from.get(key(x, y)).dir;
-      for (const [dir, [dx, dy]] of Object.entries(DIRS)) {
-        let nx = x + dx;
-        let ny = y + dy;
-        if (wraps) {
-          nx = (nx + size) % size;
-          ny = (ny + size) % size;
-        } else if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-        const k = key(nx, ny);
-        if (from.has(k)) continue;
-        const goal = done(nx, ny);
-        if (!open(nx, ny, goal)) continue;
-        // Each square keeps the first step from the party's square that leads to it.
-        from.set(k, { dir: from.get(key(x, y))?.dir ?? dir });
-        queue.push([nx, ny]);
-      }
-    }
-    return null;
+  /**
+   * The first step toward a square for which `done(x, y)` holds, from navigate.ts: fixed townsfolk
+   * routed around, wanderers' next squares penalized, tabu squares penalized. Recomputed every
+   * step (walkUntil calls it per turn), because the townsfolk move at the end of each turn.
+   */
+  function firstStep(done, tabu) {
+    const dir = nav.navFirstStep(W(), done, { tabu });
+    return dir ? DIRKEY[dir] : null;
   }
 
   /** Until the fight is over, auto combat (the Pause menu's setting) playing it. */
@@ -151,41 +122,67 @@
   }
 
   /**
-   * Walk (or sail) toward a square for which `done(x, y)` holds, taking fights as they come. True on arrival. With no
-   * way there a turn is passed, for the townsfolk (or the wind) to move, `patience` times running before it gives up.
+   * The key-press analogue of autojourney.ts journeyToGoal (which drives commands.move directly):
+   * same tabu/sidestep shape, but through real keydowns so tours exercise the player's path.
+   * Walk (or sail) toward a square for which `done(x, y)` holds, taking fights as they come. True on
+   * arrival (`arrived`, which defaults to `done`). Replanned every turn through navigate.ts with the
+   * last few squares as tabu, so a wandering townsman cannot set up an oscillation. With no way
+   * there this turn, sidestep out of the wanderers' way (yielding lets them pass the doorway, where
+   * merely passing in place may not), and only then pass a turn, `patience` times before giving up.
+   * Patience deliberately diverges from journeyToGoal's bounds (40 passes / 12 sidesteps): the
+   * bot is watched live, so its default 3 keeps tours snappy; callers that must wait out a
+   * doorway crowd pass 12 (or 30 to exit a passage), matching the driver's own limits.
    */
-  async function walkUntil(done, most = 400, patience = 3) {
+  async function walkUntil(done, most = 400, patience = 3, arrived = done) {
     let stuck = 0;
+    let asideRun = 0;
+    const recent = [];
     for (let i = 0; i < most; i++) {
       await idle();
       if (await answerWho()) continue; // a step into Lord British asks who will speak; a direction would only move the highlight
       if (W().combat) await fight();
-      if (done(W().x, W().y)) return true;
-      const dir = firstStep(done);
+      if (arrived(W().x, W().y)) return true;
+      recent.push(`${W().x},${W().y}`);
+      if (recent.length > 8) recent.shift();
+      const tabu = new Set(recent.slice(0, -1));
+      const dir = firstStep(done, tabu);
       if (!dir) {
+        const aside = nav.navStepAside(W(), { tabu });
+        if (aside && ++asideRun <= patience + 2) {
+          await press(DIRKEY[aside]);
+          continue;
+        }
         if (++stuck > patience) return false;
         await press('B');
         continue;
       }
       stuck = 0;
+      asideRun = 0;
       await press(dir);
     }
     return false;
   }
 
-  /** Walk to (x, y) on the current map. */
-  const walkTo = (x, y) => walkUntil((px, py) => px === x && py === y);
+  /**
+   * Walk to (x, y) on the current map. If a movable creature is standing on
+   * the destination, head beside it and wait there (passing/sidestepping)
+   * until it moves off, rather than bumping into it: arrival is still the
+   * square itself.
+   */
+  const walkTo = (x, y) => {
+    const occupiedByMovable = () => {
+      const occ = W().monsters.at(x, y);
+      return occ >= 0 && nav.isMovableNpc(W(), occ);
+    };
+    const goal = (px, py) => (occupiedByMovable() ? Math.abs(px - x) + Math.abs(py - y) === 1 : px === x && py === y);
+    return walkUntil(goal, 400, 12, (px, py) => px === x && py === y);
+  };
 
-  /** A place's square on Sosaria (misc.locationX/Y), by a start of its name as the map list has it. */
+  /** A place's square on Sosaria, by a start of its name (autojourney.ts placeSquare, via the hook). */
   function placeSquare(name) {
-    const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const q = slug(name);
-    const entry = [...W().resources.mapNames.entries()].find(
-      ([id, n]) => id >= 400 && id <= 418 && (slug(n).startsWith(q) || slug(n).startsWith('dungeon' + q)),
-    );
-    if (!entry) throw new Error(`bot: no place "${name}"`);
-    const index = Array.from({ length: 32 }, (_, i) => i).find((i) => (i > 18 ? 403 + i : 400 + i) === entry[0]);
-    return { id: entry[0], name: entry[1], x: W().resources.misc.locationX[index], y: W().resources.misc.locationY[index] };
+    const p = nav.placeSquare && nav.placeSquare(W(), name);
+    if (!p) throw new Error(`bot: no place "${name}"`);
+    return p;
   }
 
   /** Walk to a town's, castle's or dungeon's square on Sosaria and Enter it. */
@@ -198,19 +195,33 @@
     say(W().current.id === p.id ? `in ${p.name}` : `did not get into ${p.name}`);
   }
 
-  /** In a town or castle: walk into everyone once (the townsfolk move: each is sought again until reached). */
+  /**
+   * In a town or castle: walk into everyone once. Each approach locks onto the nearest person
+   * first (a wanderer is a moving goal: seeking "beside anyone" dithers between two of them),
+   * walks beside that one through navigate.ts, then bumps into them to talk.
+   */
   async function talkAll(most = 40) {
     const w = W();
     const done = new Set();
+    const failed = new Set();
     for (let n = 0; n < most; n++) {
       const people = [];
-      for (let i = 0; i < 32; i++) if (w.monsters.type(i) && !done.has(i)) people.push(i);
+      for (let i = 0; i < 32; i++) if (w.monsters.type(i) && !done.has(i) && !failed.has(i)) people.push(i);
       if (!people.length) break;
-      const beside = (x, y) => people.some((i) => Math.abs(w.monsters.x(i) - x) + Math.abs(w.monsters.y(i) - y) === 1);
-      // None of the rest can be reached (behind a counter, a locked door, the king's guards): done here.
-      if (!(await walkUntil(beside, 120))) break;
-      const i = people.find((j) => Math.abs(w.monsters.x(j) - w.x) + Math.abs(w.monsters.y(j) - w.y) === 1);
-      if (i === undefined) continue;
+      const dist = (i) => Math.abs(w.monsters.x(i) - w.x) + Math.abs(w.monsters.y(i) - w.y);
+      const target = people.reduce((a, b) => (dist(b) < dist(a) ? b : a), people[0]);
+      const besideTarget = (x, y) => Math.abs(w.monsters.x(target) - x) + Math.abs(w.monsters.y(target) - y) === 1;
+      if (!(await walkUntil(besideTarget, 120, 12))) {
+        failed.add(target); // unreachable just now (behind a counter, a locked door): try the next person
+        continue;
+      }
+      const i = besideTarget(w.x, w.y)
+        ? target
+        : people.find((j) => Math.abs(w.monsters.x(j) - w.x) + Math.abs(w.monsters.y(j) - w.y) === 1);
+      if (i === undefined) {
+        failed.add(target);
+        continue;
+      }
       const dx = w.monsters.x(i) - w.x;
       const dy = w.monsters.y(i) - w.y;
       await press(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');

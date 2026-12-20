@@ -23,11 +23,16 @@ its parts:
   `pause`, each once the game is waiting for a key.
 - `bot.choose(re)`: in the open menu, the line that matches, chosen;
   `bot.command(re)` opens the command menu first.
-- `bot.walkTo(x, y)` and `bot.walkUntil(done)`: a shortest path on the
-  current map by the game's own rule for where a party may stand, stepped
-  and taken again as the townsfolk move. A fight met on the way is fought
-  with auto combat (`bot.fight()`, `bot.autoCombat(on)` through the Pause
-  menu).
+- `bot.walkTo(x, y)` and `bot.walkUntil(done)`: NPC-aware navigation
+  (`src/game/navigate.ts`, through the debug hook), replanned every turn
+  as the townsfolk move: stationary townsfolk are routed around, squares
+  a wanderer could step onto next are given a wide berth, recently
+  visited squares are penalized so the bot cannot oscillate, and with no
+  route this turn it sidesteps out of the way (letting a wanderer pass a
+  doorway) before merely passing. `walkTo` a square a wanderer is
+  standing on waits beside it for them to move off instead of bumping.
+  A fight met on the way is fought with auto combat (`bot.fight()`,
+  `bot.autoCombat(on)` through the Pause menu).
 - `bot.enterAt(name)`: a town, castle or dungeon by any start of its name,
   walked to and entered.
 - `bot.talkAll()`: everyone in a town or castle walked into once; what they

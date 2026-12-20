@@ -21,16 +21,31 @@ makes them from a new game brought on by the test harness
 `web/tools/node-ts.mjs`, a loader that compiles the game's TypeScript
 (node strips types itself, but not the classes' parameter properties).
 
-Three tools play the game without a person at the keyboard. The fuzzer
+Several tools play the game without a person at the keyboard. The fuzzer
 (`npm run fuzz` in `web/`, `web/tools/sim/fuzz.ts`) plays it headless at
 random - fights with random parties and monsters, and travels from towns,
 castles, dungeons, Ambrosia and a frigate - and after every key checks
 what must always hold: where the party stands, its hit points, stats and
 supplies, a fight's squares, a fight that ends. A failure is reported with
-the arguments that replay it (`fights=0 travels=1 seed=N log`). The pilot
+the arguments that replay it (`fights=0 travels=1 seed=N log`). Two more
+hand-run sims sit beside it: `npm run autoplay-fuzz` plays the drivers
+against progress per seed (a leg finishing wrong is broken, one that
+times out is endless), and `npm run autoplay-batch` plays whole games by
+the milestone planner from a standard party, reporting win rate, median
+moves-to-win and failures by goal. The pilot
 (`web/tools/pilot/bot.js`, its [README](web/tools/pilot/README.md)) plays
 the development build in a browser with a controller's keys only, and
 `web/tools/pilot/shots.mjs` saves its screenshots to `screenshots/`.
+
+The py-exodus reference run documented in [`web/README.md`](web/README.md)
+(Autoplay) can be re-measured from a py-exodus checkout — a separate tree,
+used read-only here. In that tree:
+`uv run python -m py_exodus.autoplay.batch --seeds 0-4 --workers 4 --out-dir traces/pybatch-doc`
+plays seeds 0-4 with the canonical party and writes one gzipped trace per
+seed, and `uv run python scripts/autoplay_atlas.py traces/pybatch-doc --list`
+summarises outcomes, milestone steps and goal shares. The documented
+2026-12-15 sample (4/5 won) came from exactly that command; a finished
+seed takes ~200 s CPU, so keep the seed set small.
 
 The READMEs open with the banner, `promo/banner.jpg`: the wide capsule at
 twice its size. It, the logo (`promo/logo.png`), the Steam artwork and the

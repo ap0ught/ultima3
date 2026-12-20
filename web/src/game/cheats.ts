@@ -17,7 +17,8 @@ import { journalCheck, learnWord } from './journal.ts';
 
 export interface Cheat {
   key: string;
-  label: string;
+  /** The menu label, or a function of the world for a toggle showing its state. */
+  label: string | ((world: World) => string);
   /** Whether the cheat makes sense right now (e.g. Exit dungeon only in a dungeon). */
   available(world: World): boolean;
   /** Apply it; returns a one-line confirmation (in time, where it asks for something first). */
@@ -46,8 +47,10 @@ export const CHEATS: Cheat[] = [
       for (let m = 0; m < 4; m++) {
         if (world.party.memberSlot(m) < 0) continue;
         const p = world.member(m);
+        const wasDown = p.status === 'D' || p.status === 'A';
         p.status = 'G';
-        p.hitPoints = p.maxHitPoints;
+        if (wasDown) world.markLifeBegin(m, 'Cheat: Full restore');
+        world.healActual(p, p.maxHitPoints);
       }
       return 'Everyone is whole again.';
     },
@@ -67,7 +70,7 @@ export const CHEATS: Cheat[] = [
         const newMax = Math.min(9950, p.maxHitPoints + 100);
         p.bytes[28] = Math.floor(newMax / 256);
         p.bytes[29] = newMax % 256;
-        p.hitPoints = newMax;
+        world.healActual(p, newMax);
       }
       io.updateStats();
       return 'Everyone is a level greater.';
@@ -181,4 +184,89 @@ export const CHEATS: Cheat[] = [
       return `Known now: ${typed}. Other offers it from now on.`;
     },
   },
+  // Session toggles, adapted from py-exodus's F10 menu (NOFIGHT, NOHURT,
+  // FULL MP, SUPPLIES): runtime only, never saved (World.cheats is in
+  // neither SavedSettings nor a kept Quick fight's KEPT fields).
+  {
+    key: 'N',
+    label: (world) => `No fights: ${world.cheats.noFight ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.noFight = !world.cheats.noFight;
+      return `No fights ${world.cheats.noFight ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'U',
+    label: (world) => `No hurt: ${world.cheats.noHurt ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.noHurt = !world.cheats.noHurt;
+      if (world.cheats.noHurt) {
+        // Turning NOHURT on cures anyone already poisoned.
+        for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0 && world.member(m).status === 'P') world.member(m).status = 'G';
+      }
+      return `No hurt ${world.cheats.noHurt ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'P',
+    label: (world) => `Full magic: ${world.cheats.fullMp ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.fullMp = !world.cheats.fullMp;
+      if (world.cheats.fullMp && !world.cheatFaithfulDecisions)
+        for (let m = 0; m < 4; m++) if (world.party.memberSlot(m) >= 0) world.member(m).mana = 99; // faithful: topping raw mana would leak the cheat into decisions
+      return `Full magic ${world.cheats.fullMp ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'S',
+    label: (world) => `Supplies: ${world.cheats.supplies ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.supplies = !world.cheats.supplies;
+      return `Supplies ${world.cheats.supplies ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'O',
+    label: (world) => `One-hit kills: ${world.cheats.oneHit ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.cheats.oneHit = !world.cheats.oneHit;
+      return `One-hit kills ${world.cheats.oneHit ? 'on' : 'off'}.`;
+    },
+  },
+  {
+    key: 'D',
+    label: (world) => `Infinite gold: ${world.cheats.infiniteGold ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.setInfiniteGold(!world.cheats.infiniteGold); // syncs the Party pin + shadow purse
+      return `Infinite gold ${world.cheats.infiniteGold ? 'on' : 'off'}.`;
+    },
+  },
 ];
+
+/** Labels of the session cheat toggles that are on, in menu order (read from the flags, not label text). */
+export function activeCheats(world: World): string[] {
+  return (
+    [
+      ['No fights', world.cheats.noFight],
+      ['No hurt', world.cheats.noHurt],
+      ['Full magic', world.cheats.fullMp],
+      ['Supplies', world.cheats.supplies],
+      ['One-hit kills', world.cheats.oneHit],
+      ['Infinite gold', world.cheats.infiniteGold],
+    ] as const
+  )
+    .filter(([, on]) => on)
+    .map(([label]) => label);
+}
+
+/** Refuse to go on when any cheat toggle is on, so a fuzz or batch run can never pass as a clean one. */
+export function assertNoCheats(world: World): void {
+  const on = activeCheats(world);
+  if (on.length) throw new Error(`cheats are on (${on.join(', ')}); a clean run must have them off`);
+}

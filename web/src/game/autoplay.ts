@@ -1624,6 +1624,9 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // Milestone checkpoint (loop top: manual play before autoplay also captures).
     const capturedTop = captureMilestone(world);
     if (capturedTop) printGoal(`Milestone saved: ${MILESTONE_NAMES[capturedTop.id]}`);
+    // Record the frontier before any leg can throw: a bound or crash then
+    // keeps a useful last goal instead of defaulting to 'prepare'.
+    opts.onGoal?.(nextAutoplayGoal(world));
     if (isStopped(world, opts)) return { goals, outcome: 'stopped' };
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
     if ([0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')))

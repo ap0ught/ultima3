@@ -46,6 +46,8 @@ class Stall extends Error {}
 /** A FakeIO that cannot run dry or grow without bound over a whole game. */
 class BatchIO extends FakeIO {
   waits = 0;
+  /** The run's bound (moves or wall time), installed once the run is timed: setup prompts honour it too. */
+  shouldStop: (() => boolean) | null = null;
   constructor(
     private readonly boundWorld: World,
     private readonly res: GameResources,
@@ -54,6 +56,7 @@ class BatchIO extends FakeIO {
     super(res);
   }
   private note(): void {
+    if (this.shouldStop?.()) throw new Stall('run bound exceeded');
     if (this.boundWorld.party.moves > this.maxMoves) throw new Stall(`moves bound ${this.maxMoves} exceeded`);
     if (++this.waits > 150_000) throw new Stall('wait bound exceeded');
   }
@@ -402,8 +405,11 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   let horseMounted = false;
   const started = Date.now();
   let stopReason: 'moves' | 'time' | null = null;
+  // Milestone restores roll the moves counter back: the bound must follow the
+  // whole run, or each reload buys another maxMoves.
+  const movesNow = () => world.party.moves + carried.moves;
   const shouldStop = () => {
-    if (world.party.moves > opts.maxMoves) {
+    if (movesNow() > opts.maxMoves) {
       stopReason ??= 'moves';
       return true;
     }
@@ -413,6 +419,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
     }
     return false;
   };
+  io.shouldStop = shouldStop;
   let xpAtStart = 0;
   let levelsAtStart = 0;
   let end: RunOutcome['end'];

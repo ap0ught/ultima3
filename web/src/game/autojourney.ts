@@ -1859,34 +1859,40 @@ export async function buyHorsesAtEmporium(world: World, io: GameIO, hooks: TurnH
   };
   if (world.party.shape === PartyShape.Horse) return finish(true);
   world.setInfiniteGold(true);
-  const tryTown = async (): Promise<boolean> => {
-    if (!world.inTownOrCastle) return false;
-    const stands = [...(findCounterStand(world, 7) ? [findCounterStand(world, 7)!] : []), ...findCounterStandsStatic(world, 7)];
-    for (const stand of stands.slice(0, 3)) {
-      if ((await journeyTo(world, io, stand, hooks, opts)) !== 'arrived') continue;
-      for (let waited = 0; waited < 40; waited++) {
-        if (counterWithMerchant(world, stand.x + stand.dx, stand.y + stand.dy, stand.dx, stand.dy)) break;
-        await endTurn(world, io, hooks);
+  try {
+    const tryTown = async (): Promise<boolean> => {
+      if (!world.inTownOrCastle) return false;
+      const stands = [...(findCounterStand(world, 7) ? [findCounterStand(world, 7)!] : []), ...findCounterStandsStatic(world, 7)];
+      for (const stand of stands.slice(0, 3)) {
+        if ((await journeyTo(world, io, stand, hooks, opts)) !== 'arrived') continue;
+        for (let waited = 0; waited < 40; waited++) {
+          if (counterWithMerchant(world, stand.x + stand.dx, stand.y + stand.dy, stand.dx, stand.dy)) break;
+          await endTurn(world, io, hooks);
+        }
+        await shop(world, io, 7, 0);
+        if (world.party.shape === PartyShape.Horse) return true;
       }
-      await shop(world, io, 7, 0);
-      if (world.party.shape === PartyShape.Horse) return true;
+      return false;
+    };
+    if (await tryTown()) return finish(true);
+    let townsTried = 0;
+    for (const place of journeyPlaces(world)) {
+      if (townsTried >= 4) break;
+      const tile = world.getXYVal(place.x, place.y) >> 1;
+      if (tile !== Shape.Town) continue;
+      townsTried++;
+      const out = await journeyToPlace(world, io, place.name, hooks, opts);
+      if (out.result === 'arrived' && (out.entered === 'town' || out.entered === 'castle')) {
+        if (await tryTown()) return finish(true);
+        await walkOutOfTown(world, io, hooks, opts);
+      }
     }
-    return false;
-  };
-  if (await tryTown()) return finish(true);
-  let townsTried = 0;
-  for (const place of journeyPlaces(world)) {
-    if (townsTried >= 4) break;
-    const tile = world.getXYVal(place.x, place.y) >> 1;
-    if (tile !== Shape.Town) continue;
-    townsTried++;
-    const out = await journeyToPlace(world, io, place.name, hooks, opts);
-    if (out.result === 'arrived' && (out.entered === 'town' || out.entered === 'castle')) {
-      if (await tryTown()) return finish(true);
-      await walkOutOfTown(world, io, hooks, opts);
-    }
+    return finish(false);
+  } catch (e) {
+    // A bound thrown mid-setup must not leave the cheat on and the purse funded.
+    finish(world.party.shape === PartyShape.Horse);
+    throw e;
   }
-  return finish(false);
 }
 
 export async function townRoutine(world: World, io: GameIO, hooks: TurnHooks, opts: TownRoutineOptions = {}): Promise<TownRoutineResult> {

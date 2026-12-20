@@ -157,6 +157,9 @@ export async function runAutoDungeon(world: World, io: GameIO, opts: AutoDungeon
     }
     if (isStopped()) {
       manual = true;
+      // A batch run has no player to take over: leave the dungeon so the
+      // caller returns promptly instead of passing turns until another bound.
+      if (opts.handOff === false) world.dungeon.exit = true;
       return Key.Escape; // runDungeon opens the Pause menu; resume then reads manual keys
     }
     await pacePause(io, opts.paceMs);

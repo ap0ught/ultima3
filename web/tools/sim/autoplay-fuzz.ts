@@ -435,7 +435,10 @@ async function legFight(seed: number): Promise<LegOutcome> {
   const trial = trialWorld(world);
   const io = new UnseenIO(20_000);
   try {
-    await withTimeout(combat(trial, io, MapValue.Orc >> 1, 0), `fight seed=${seed}`);
+    const outcome = await withTimeout(combat(trial, io, MapValue.Orc >> 1, 0), `fight seed=${seed}`);
+    // A fight that ends in a stalemate can still have earned XP: only a
+    // victory may be read as success, or the stall bound is invisible here.
+    if (outcome !== 'victory') return { leg: 'fight', seed, end: 'broken', detail: `combat ended '${outcome}', not a victory`, tail: '' };
     const xp = [0, 1, 2, 3].map((m) => trial.member(m).bytes[30] * 100 + trial.member(m).bytes[31]);
     if (!xp.some((v, m) => v > xpBefore[m])) return { leg: 'fight', seed, end: 'broken', detail: 'victory without XP gain', tail: '' };
     return { leg: 'fight', seed, end: 'ok' };

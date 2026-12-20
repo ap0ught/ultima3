@@ -900,3 +900,34 @@ describe('post-exotics liquidation', () => {
     expect(swordSale?.count ?? 0).toBeLessThan(3); // fighter still demands the sword as an upgrade over his bow
   });
 });
+
+describe("the healer's Resurrection", () => {
+  it('starts a new life only where the member was actually raised', async () => {
+    const world = newWorld();
+    world.party.gold = 2000;
+    for (let i = 0; i < 5; i++) world.party.incrementMoves();
+    const io = new FakeIO(world.resources);
+
+    // A healthy member: Resurrection changes nothing, so no age reset and no invented revival.
+    const before = {
+      start: world.lifeStartMoves[0],
+      revived: world.revivedCounts[0],
+      method: world.lastRevivalMethod[0],
+    };
+    io.keys = ['3', 'Y', '1']; // Resurrection (500gp), pay, member 1
+    await shop(world, io, 2, 0);
+    expect(world.member(0).status).toBe('G');
+    expect(world.lifeStartMoves[0]).toBe(before.start);
+    expect(world.revivedCounts[0]).toBe(before.revived);
+    expect(world.lastRevivalMethod[0]).toBe(before.method);
+
+    // A dead member is raised, and that does begin a new life.
+    world.member(1).status = 'D';
+    io.keys = ['3', 'Y', '2']; // Resurrection, pay, member 2
+    await shop(world, io, 2, 0);
+    expect(world.member(1).status).toBe('G');
+    expect(world.revivedCounts[1]).toBe(1);
+    expect(world.lastRevivalMethod[1]).toBe('Healer: Resurrection');
+    expect(world.lifeStartMoves[1]).toBe(world.party.moves);
+  });
+});

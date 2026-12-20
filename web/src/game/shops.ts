@@ -456,9 +456,16 @@ async function healer(world: World, io: GameIO, p: PlayerRecord): Promise<void> 
   io.print('\n');
   if (n < 1 || n > 4) return io.sound(Sound.Bump);
   await spellNoise(io, n - 1);
-  apply(world.member(n - 1));
-  if (choice === '3') world.markLifeBegin(n - 1, 'Healer: Resurrection');
-  else if (choice === '4') world.markLifeBegin(n - 1, 'Healer: Recalling');
+  const member = world.member(n - 1);
+  const statusBefore = member.status;
+  apply(member);
+  // Only a service that actually raised the member starts a new life: picking
+  // Resurrection for a healthy member changes nothing and must not reset age
+  // or invent a revival.
+  if (member.status !== statusBefore) {
+    if (choice === '3') world.markLifeBegin(n - 1, 'Healer: Resurrection');
+    else if (choice === '4') world.markLifeBegin(n - 1, 'Healer: Recalling');
+  }
   io.updateStats();
 }
 

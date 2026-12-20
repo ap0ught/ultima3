@@ -3,7 +3,7 @@
 // each turn (the caller's job) handles the rest.
 import { describe, expect, it } from 'vitest';
 import { newWorld } from './helpers.ts';
-import { isMovableNpc, navBlockers, navFirstStep, navPath, navStepAside } from '../src/game/navigate.ts';
+import { isMovableNpc, navBlockers, navFirstStep, navPath, navStepAside, terrainOpen } from '../src/game/navigate.ts';
 import { Behaviour } from '../src/game/monsterTable.ts';
 import { MapValue } from '../src/game/tiles.ts';
 import { Location } from '../src/game/party.ts';
@@ -32,6 +32,11 @@ function npc(world: World, slot: number, x: number, y: number, behaviour: number
   m.setType(slot, MapValue.Merchant);
   m.setPosition(slot, x, y);
   m.setHp(slot, behaviour);
+  // Paint the occupant as the game's moveMonsters does: its display tile on the
+  // map, the floor it stands on remembered underneath. Without this the square
+  // still looked like plain grass, hiding the goal-square terrain rule.
+  m.setTileUnder(slot, world.getXYVal(x, y));
+  world.putXYVal(m.displayValue(slot), x, y);
 }
 
 const at = (x: number, y: number) => (px: number, py: number) => px === x && py === y;
@@ -233,6 +238,21 @@ describe('navigation around townsfolk', () => {
     world.y = 5;
     const path = navPath(world, at(10, 5))!;
     expect(path[path.length - 1]).toEqual({ x: 10, y: 5 });
+  });
+
+  it('reaches a goal square a merchant stands on, judging the grass under it (default options)', () => {
+    const world = town();
+    rect(world, 0, 10, 5, 5);
+    npc(world, 0, 10, 5, Behaviour.Wander); // a movable merchant, its tile painted over grass
+    world.x = 0;
+    world.y = 5;
+    // The occupant's tile is really on the map (no allowMovable, not a goal: closed)...
+    expect(terrainOpen(world, 10, 5, false)).toBe(false);
+    // ...but a goal square is judged by the floor beneath it, so the default API reaches it.
+    expect(terrainOpen(world, 10, 5, true)).toBe(true);
+    const path = navPath(world, at(10, 5));
+    expect(path).not.toBeNull();
+    expect(path!.at(-1)).toEqual({ x: 10, y: 5 });
   });
 
   it('sails onto a whirlpool goal square aboard a frigate', () => {

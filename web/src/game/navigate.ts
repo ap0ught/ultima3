@@ -188,7 +188,10 @@ export function terrainOpen(world: World, x: number, y: number, isGoal: boolean,
   // ships, explicit allowMovable), judge the square by the terrain underneath
   // it: the creature's display tile is not the floor or water the party enters.
   const movableDefault = world.cheats.noFight && !world.inTownOrCastle;
-  if (allowMovable || movableDefault) {
+  // A goal square may be occupied even when the policy is not marked
+  // allowMovable (navPath's own occupied-goal exception): judge it by the
+  // floor under the creature too, or the default API contract rejects it.
+  if (allowMovable || movableDefault || isGoal) {
     const slot = world.monsters.at(x, y);
     if (slot >= 0 && isMovableNpc(world, slot)) v = world.monsters.tileUnder(slot);
   }

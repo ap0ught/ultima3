@@ -46,8 +46,6 @@ class Stall extends Error {}
 /** A FakeIO that cannot run dry or grow without bound over a whole game. */
 class BatchIO extends FakeIO {
   waits = 0;
-  /** Combat member-turn headers printed (round counter for fight traces; the capped output buffer cannot be sliced reliably). */
-  playerHeaders = 0;
   constructor(
     private readonly boundWorld: World,
     private readonly res: GameResources,
@@ -60,7 +58,6 @@ class BatchIO extends FakeIO {
     if (++this.waits > 150_000) throw new Stall('wait bound exceeded');
   }
   override print(text: string): void {
-    this.playerHeaders += text.split('----PLAYER-').length - 1;
     this.output = (this.output + text).slice(-8000);
   }
   override printMessage(n: number): void {
@@ -153,7 +150,7 @@ function hooks(world: World, io: BatchIO, trace: string[], log: boolean): TurnHo
       const shape = world.monsters.type(i) >> 1;
       const variant = world.monsters.variant(i);
       const moves0 = world.party.moves;
-      const out0 = io.playerHeaders;
+      const rounds0 = world.fightRoundsTotal;
       const res0 = world.resurrecting;
       const r = await attackMonster(world, io, i, true);
       // A wipe mid-combat resurrects inside checkAllDead (before/after both
@@ -162,7 +159,9 @@ function hooks(world: World, io: BatchIO, trace: string[], log: boolean): TurnHo
       const deaths = wiped
         ? [0, 1, 2, 3].filter((m) => before[m].alive)
         : [0, 1, 2, 3].filter((m) => before[m].alive && !world.memberAlive(m));
-      const rounds = Math.round((io.playerHeaders - out0) / Math.max(1, before.filter((b) => b.alive).length));
+      // Rounds from the world's own counter (it also counts accepted Quick
+      // fights); member-turn headers were only a prefix and read as ~zero.
+      const rounds = world.fightRoundsTotal - rounds0;
       const enteredFull = world.cheats.noHurt && before.every((b) => !b.alive || b.hp >= b.max);
       const line =
         `fight shape${shape} v${variant} loc${world.party.location} moves${moves0} rounds~${rounds} ` +
@@ -401,14 +400,21 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   const trace: string[] = [];
   const seedHooks = hooks(world, io, trace, opts.log ?? false);
   let horseMounted = false;
-  if (opts.horses) {
-    horseMounted = await buyHorsesAtEmporium(world, io, seedHooks);
-    if (!opts.cheats.length) assertNoCheats(world); // post-purchase state must be clean
-  }
-  const xpAtStart = [0, 1, 2, 3].reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
-  const levelsAtStart = [0, 1, 2, 3].reduce((s, m) => s + (world.party.memberSlot(m) >= 0 ? world.member(m).level : 0), 0);
   const started = Date.now();
-  const shouldStop = () => world.party.moves > opts.maxMoves || Date.now() - started > opts.maxMs;
+  let stopReason: 'moves' | 'time' | null = null;
+  const shouldStop = () => {
+    if (world.party.moves > opts.maxMoves) {
+      stopReason ??= 'moves';
+      return true;
+    }
+    if (Date.now() - started > opts.maxMs) {
+      stopReason ??= 'time';
+      return true;
+    }
+    return false;
+  };
+  let xpAtStart = 0;
+  let levelsAtStart = 0;
   let end: RunOutcome['end'];
   let goals: string[] = [];
   // Incremental goal history: a thrown bound/crash never reaches runAutoplay's
@@ -417,6 +423,14 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   let detail: string;
   let returnedStalled = false;
   try {
+    // Setup is part of the timed, guarded run: a bound hit in the horse trip
+    // must become a stalled outcome, not reject playSeed and abort the batch.
+    if (opts.horses) {
+      horseMounted = await buyHorsesAtEmporium(world, io, seedHooks);
+      if (!opts.cheats.length) assertNoCheats(world); // post-purchase state must be clean
+    }
+    xpAtStart = [0, 1, 2, 3].reduce((s, m) => s + world.member(m).bytes[30] * 100 + world.member(m).bytes[31], 0);
+    levelsAtStart = [0, 1, 2, 3].reduce((s, m) => s + (world.party.memberSlot(m) >= 0 ? world.member(m).level : 0), 0);
     const r = await runAutoplay(world, io, seedHooks, {
       horses: opts.horses || undefined,
       exoticsRetryEscalation: opts.retryEscalation as 'all200' | 'some300' | 'topoff100' | undefined,
@@ -443,7 +457,15 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   }
   captureIncidents();
   if (end === 'stalled' && !returnedStalled && !world.stallLog.some((s) => s.reason.startsWith('batch:')))
-    recordStall(world, detail.startsWith('moves bound') ? 'batch:moves-bound' : 'batch:wait-bound', nextAutoplayGoal(world));
+    recordStall(
+      world,
+      detail.startsWith('moves bound') || stopReason === 'moves'
+        ? 'batch:moves-bound'
+        : stopReason === 'time'
+          ? 'batch:time-bound'
+          : 'batch:wait-bound',
+      nextAutoplayGoal(world),
+    );
   const milestoneFiles: string[] = [];
   if (opts.milestoneDir) {
     mkdirSync(opts.milestoneDir, { recursive: true });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { newWorld, FakeIO } from './helpers.ts';
-import { move, board, exit, look, enter, getDirection, PartyShape } from '../src/game/commands.ts';
+import { move, board, exit, look, enter, getDirection, PartyShape, validDir } from '../src/game/commands.ts';
 import { peerGem } from '../src/game/actions.ts';
 import { unlockToward } from '../src/game/interact.ts';
 import { endTurn, placeMoongates, whirlpoolTick, type TurnHooks } from '../src/game/turn.ts';
@@ -530,5 +530,18 @@ describe('the whirlpool', () => {
     const messages = world.resources.strings.Messages;
     for (const n of [111, 112, 113]) expect(io.output).toContain(messages[n - 1]);
     for (const line of io.output.split('\n')) expect(line.length).toBeLessThanOrEqual(16);
+  });
+});
+
+describe('forcefields', () => {
+  it('a dead member without the Mark is carried, not exposed: all the living marked, the party steps on', async () => {
+    const { world, io } = flatWorld();
+    for (let m = 0; m < 3; m++) world.member(m).bytes[14] |= 0x10; // every living member bears the Mark of Force
+    world.member(3).bytes[14] &= ~0x10;
+    expect(world.hurt(world.member(3), 9999, 'Orc hit')).toBe(true); // dead, and unmarked
+    expect(world.member(3).alive).toBe(false);
+    const hp = [0, 1, 2].map((m) => world.member(m).hitPoints);
+    expect(await validDir(world, io, MapValue.ForceField)).toBe(true);
+    expect([0, 1, 2].map((m) => world.member(m).hitPoints)).toEqual(hp); // the living took nothing
   });
 });

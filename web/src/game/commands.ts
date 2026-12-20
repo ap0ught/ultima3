@@ -133,6 +133,8 @@ export async function validDir(world: World, io: GameIO, value: number): Promise
       for (let m = 0; m < 4; m++) {
         if (world.party.memberSlot(m) < 0) continue;
         const p = world.member(m);
+        // A corpse is carried, not exposed: only the living take the forcefield (as lava does).
+        if (!p.alive) continue;
         if (!(p.marks & 0x10)) {
           // No Mark of Force: the first unprotected member takes 99 damage and the party is stopped.
           if (world.hurt(p, 99, 'Forcefield')) io.sound(p.sex === 'F' ? Sound.DeathFemale : Sound.DeathMale);

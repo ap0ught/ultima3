@@ -27,7 +27,7 @@ import type { ResurrectionReserveMode } from '../../src/game/world.ts';
 import { aggregateTombstones, aggregateAreaDanger, aggregateInventoryDiagnostics, aggregateStalls } from '../../src/game/world.ts';
 import { playSeed, type CheatName, type RunOutcome } from './seeded-run.ts';
 import { execSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { buildTombstonesFile, readTombstonesFile, writeTombstonesFile, type CohortOutcome } from './tombstones-file.ts';
@@ -473,7 +473,7 @@ if (JSON_OUT) {
       efficiency: o.efficiency,
     })),
   };
-  const outPath = JSON_OUT.startsWith('/') ? JSON_OUT : join(process.cwd(), JSON_OUT);
+  const outPath = isAbsolute(JSON_OUT) ? JSON_OUT : join(process.cwd(), JSON_OUT);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n');
   console.log(`json summary: ${outPath}`);

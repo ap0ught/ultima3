@@ -84,6 +84,26 @@ describe('tombstones', () => {
     expect(world.deathLog[0].inCombatMonsterShape).not.toBeNull();
   });
 
+  it('a dungeon combat death reports its level, not just the dungeon name', async () => {
+    const world = surfaceWorld(42);
+    world.enterDungeon(MapId.FirstDungeon);
+    world.party.location = Location.Dungeon;
+    const level = world.dungeon.level; // 0 at the entrance
+    world.autoCombat = true;
+    for (let m = 1; m < 4; m++) world.member(m).status = 'D'; // solo fighter vs the pack
+    world.member(0).hitPoints = 6;
+    world.member(0).bytes[48] = 1;
+    const io = new FakeIO(world.resources);
+    try {
+      await combat(world, io, MapValue.Orc >> 1, 0);
+    } catch {
+      // checkAllDead prompts on the wipe; the tombstone lands before that.
+    }
+    const t = world.deathLog.at(-1)!;
+    expect(t.place.endsWith(`L${level}`)).toBe(true);
+    expect(t.dungeonLevel).toBe(level);
+  });
+
   it('resurrection resets age: second death is life 2, younger', async () => {
     const world = surfaceWorld();
     const io = new FakeIO(world.resources);

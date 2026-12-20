@@ -1324,11 +1324,13 @@ export class World {
         accomplishment: accomplishments[0] ?? 'No great deeds',
         accomplishments,
         mapId,
-        place: this.party.location === Location.Dungeon ? `${placeName} L${this.dungeon.level}` : placeName,
+        // A fight in the dungeon has changed party.location to Combat: the
+        // level still comes from the combat's previous location (as areaKey).
+        place: this.inDungeonContext() ? `${placeName} L${this.dungeon.level}` : placeName,
         areaKey,
         x: this.x,
         y: this.y,
-        dungeonLevel: this.party.location === Location.Dungeon ? this.dungeon.level : undefined,
+        dungeonLevel: this.inDungeonContext() ? this.dungeon.level : undefined,
         inCombatMonsterShape: this.combat ? this.combat.monsterShape : null,
         movesAtDeath: this.party.moves,
         ageMoves: Math.max(0, this.party.moves - (this.lifeStartMoves[slot] ?? 0)),
@@ -1376,6 +1378,14 @@ export class World {
     if (!this.deathSaveDeferred) return;
     this.deathSaveDeferred = false;
     if (this.saveAtDeath && [0, 1, 2, 3].some((m) => this.memberAlive(m))) this.onMemberDeath?.();
+  }
+
+  /**
+   * In a dungeon, whether exploring or fighting there: combat switches
+   * `party.location` to Combat but keeps the pre-fight location.
+   */
+  inDungeonContext(): boolean {
+    return this.party.location === Location.Dungeon || (this.combat !== null && this.combat.previousLocation === Location.Dungeon);
   }
 
   /**

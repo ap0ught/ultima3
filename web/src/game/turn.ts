@@ -285,12 +285,36 @@ export function exitToSurface(world: World, io: GameIO, hooks?: TurnHooks): void
 }
 
 /**
+ * Under the test runner a long autoplay leg is one tight continuation chain:
+ * the worker never returns to its event loop, so vitest's worker RPC
+ * (onTaskUpdate) times out after its fixed 60 s even though every test
+ * passes (vitest-dev/vitest#11082, fixed only after vitest 3). Yield a
+ * macrotask every 256 turns so the runner can answer. A MessageChannel
+ * (not setTimeout) because tests may run under fake timers. Outside the
+ * test runner this is a no-op.
+ */
+let turnsSinceYield = 0;
+async function yieldToRunner(): Promise<void> {
+  if (import.meta.env?.MODE !== 'test') return;
+  if ((++turnsSinceYield & 255) !== 255) return;
+  await new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+/**
  * Mirrors `Routine6E35()`, the routine that runs after every command:
  * count the move, advance the moons, leave a town if on its edge, age the
  * party, handle moongates and the whirlpool, Exodus' castle traps, and
  * finally let the monsters act.
  */
 export async function endTurn(world: World, io: GameIO, hooks: TurnHooks): Promise<void> {
+  await yieldToRunner();
   world.party.incrementMoves();
   world.noteAreaMove(); // exposure denominator for the danger table (per current area)
   moonGateUpdate(world, io);

@@ -629,3 +629,10 @@ QUEUE STATUS: seed 10 5-cheat marks (Snake missing, aboard frigate near 61,12) r
     - `cd web && node --import ./tools/node-ts.mjs tools/sim/autoplay-batch.ts seeds=50 seed=120 maxMoves=200000 maxMs=120000 --cheats oneHit,infiniteGold,noHurt,fullMp,supplies --no-tombstones-file --json tools/sim/logs/batch-seed120-169-5cheat.json`
   - Status at report time: Range A running (5/50 complete, seeds 1-5 all won; see JSON/log for full per-seed signatures/invariants when done). Range B (120-169) chained to start automatically after Range A finishes. Logs/JSON are being written to the paths above.
 - **Flake signals / notes:** new per-seed `signature` + `invariants` + JSON metadata make runs comparable across dirty-tree/commit/time and expose stall-class/frontier (last goal, stall reason, map/pos, marks/cards/exotics) for diffing. No canonical tombstone writes. No gameplay/pathing changes.
+
+## 2026-12-20 — PR #2 CI: vitest worker RPC timeout on green runs (solved)
+- CI job failed with `Error: [vitest-worker]: Timeout calling "onTaskUpdate"` while all 912 tests passed (exit 1). Known vitest 3 limitation: birpc's 60 s RPC timeout is not configurable (vitest-dev/vitest#11082; fixed upstream only after 3.x via #8297).
+- Cause here: the long autoplay ambrosiaLeg tests block the worker event loop for tens of seconds; under load a single test can exceed 60 s, so the runner never answers `onTaskUpdate`.
+- Fix: `web/src/game/turn.ts` `endTurn()` yields one macrotask every 256 turns, only when `import.meta.env.MODE === 'test'` (MessageChannel, not setTimeout, so fake timers cannot deadlock). No behavior change in real runs.
+- Verified locally: `npm test` = 912 passed, exit 0, no unhandled error; `npx tsc --noEmit` clean; `npm run build` OK; prettier/eslint clean on changed files.
+- Also deleted leftover gitignored `_probe*` scratch files that broke local tsc (no branch impact).

@@ -4,7 +4,7 @@ Three things that shape how an autoplay run grows a party: the **rules** chosen 
 the start of a game, the optional **XP bonus** that pays more in dangerous places,
 and the **audiences with Lord British** that actually raise a member's maximum hit
 points. This document says what each does today, what the NES "Remastered" patch
-suggests for the future, and what this port has and has not implemented.
+suggests, and what this port has and has not implemented.
 
 Line references are to the current tree and are meant as a starting point, not a
 stable contract.
@@ -164,25 +164,30 @@ from this port; it is read here for design direction only. The notes describe:
   gain less and less XP the more they have 'stored' until they level up" — the
   remaster's anti-grinding measure.
 
-### The design agreed for this port
+### The Remastered rules option
 
-A fourth rules choice, **Remastered**, has been agreed as direction but is **NOT
-implemented**. There is no such option: `Rules` is still
-`'modern' | 'classic' | 'story'` (`web/src/game/world.ts:653-655`), and
-`chooseRules` offers only M/C/S (`web/src/game/menu.ts:326-340`). Nothing below
-should be read as existing.
+A fourth rules choice, **Remastered (New Exodus)**, now exists: key **R** in
+`chooseRules` (`web/src/game/menu.ts`), with `'remastered'` in the `Rules` type and
+`RULES` list (`web/src/game/world.ts`). It keeps Modern's gentleness
+(`starvation: 'mild'`, `timer: 'slow'`, shared XP, ship help, non-lethal poison) and
+additionally turns on the XP bonus and gives level-ups real power. The power tables
+and the grant live in `web/src/game/remastered.ts`; `addExperience`
+(`web/src/game/actions.ts`) applies one grant for each level crossed, only while
+`world.rules === 'remastered'`. Because `xpBonus` is a flag rather than part of the
+rules string, it is re-derived from the rules when a save is restored
+(`web/src/game/save.ts`) and when device preferences load (`web/src/main.ts`).
+Modern, Classic and Story are unchanged.
 
 | Remastered direction | Source in the NES notes | Status in this port |
 |---|---|---|
 | Whole-party XP | The notes' XP section is 101-102; party-wide sharing is this port's own default | **Already true** under `balancedXp` (on by default; `web/src/game/combat.ts:244-256`), though Classic turns it off |
-| Bonus XP in dangerous areas | 102 | **Already true** as the optional `xpBonus` (Section 2), off by default |
-| Diminishing XP stored until level-up | 101 | **Design only.** The current penalty is a different mechanism: it is applied per award against the member's total XP, while XP still levels a member every 100 points (`web/src/game/actions.ts:92-96`) |
-| Profession-based HP per level | 77-88 | **Design only** |
-| Attribute points on level-up, capped by race | 47-67 | **Design only** |
+| Bonus XP in dangerous areas | 102 | **Implemented** as `xpBonus` (Section 2), on under Remastered |
+| Diminishing XP stored until level-up | 101 | **Partly.** Remastered uses the existing penalty, which is applied per award against the member's total XP, not against XP stored until level-up; XP still levels a member every 100 points (`web/src/game/actions.ts`) |
+| Profession-based HP per level | 77-88 | **Implemented** under Remastered (`web/src/game/remastered.ts`): Fighter 125, Cleric 85, Wizard 50, Thief 75, Paladin 110, Barbarian 150, Lark 65, Illusionist 55, Druid 80, Alchemist 60, Ranger 100 |
+| Attribute points on level-up, capped by race | 47-67 | **Implemented** under Remastered: the notes' per-profession points, capped by `statLimit(race, stat)` (`web/src/game/interact.ts`) |
 
-The two already-true pieces are not a Remastered mode; they are independent options
-that happen to point the same way. The remaining three would change character
-growth itself, not just an XP multiplier.
+The remaster's other changes (starting HP, MP tables, spell, gear and monster
+rebalancing, armour absorbing damage) are deliberately not part of this preset.
 
 ---
 

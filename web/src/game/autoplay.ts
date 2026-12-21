@@ -312,6 +312,13 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   // stopWhenHurtBelow 0 is the explicit push-through mode journeyToGoal
   // already uses for the same healer-run case.
   const prepareOpts: AutoplayOptions = world.plannerGold() > 0 ? { ...opts, stopWhenHurtBelow: 0 } : opts;
+  // Ultima IV compass: trade any flowers for compass hearts with Sherry.
+  if (world.current.id === MapId.LordBritishCastle && world.party.flowers > 0) {
+    const n = world.party.flowers;
+    world.party.flowers = 0;
+    world.party.compassHearts = Math.min(99, world.party.compassHearts + n);
+    if (opts.onProgress) opts.onProgress(`Sherry: traded ${n} flower(s) for compass hearts`);
+  }
   // Level-ups are Lord British's alone: after the town routine, detour to his
   // castle when anyone is due (a failed detour journey only defers the rise).
   const maybeLordBritish = async (): Promise<LegResult> => {
@@ -1391,6 +1398,11 @@ export async function ambrosiaLeg(
   // caller's line (home forced to 8 at the return, measured).
   const stopPct = opts.stopWhenHurtBelow ?? 50;
   const legOpts: AutoplayOptions = { ...opts, stopWhenHurtBelow: stopPct };
+  // Ultima IV compass: gather a flower in Ambrosia (one per visit) for Sherry.
+  if (world.party.flowers < world.party.size) {
+    world.party.flowers = Math.min(99, world.party.flowers + 1);
+    if (opts.onProgress) opts.onProgress('flower gathered in Ambrosia');
+  }
   // Bounded partial progress: a leg that banks no new card but ends with
   // cards held (and the party home) returns 'ok' so the planner re-prepares
   // and retries the entry — the whirlpool sail itself can fail on one wind

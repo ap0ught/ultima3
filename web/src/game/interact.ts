@@ -15,6 +15,7 @@ import { World } from './world.ts';
 import type { PlayerRecord } from './player.ts';
 import { Location } from './party.ts';
 import { MapValue, Shape } from './tiles.ts';
+import { MapId } from '../data/resources.ts';
 import { type GameIO, Sound, Music, deathSound, letterOptions } from './io.ts';
 import { getDirection, notHere, what2, cancelled, counterWithMerchant, chestBehindCounter, Msg as CmdMsg, PartyShape } from './commands.ts';
 import { getChest, incapacitated, stealDisarmFails } from './actions.ts';
@@ -455,6 +456,42 @@ export async function otherCommand(world: World, io: GameIO, fromYell = false): 
     case 'PISSOFF': {
       io.printMessage(Msg.EveryoneHates);
       for (let i = 0; i < 32; i++) world.monsters.setHp(i, 0xc0);
+      return;
+    }
+    case 'FLOWER': {
+      // Ultima IV feature (NES remaster): flowers grow in Ambrosia. Pick one
+      // to carry back to Sherry, who trades it for a compass heart.
+      if (world.party.location !== Location.Ambrosia) return notHere(io);
+      world.party.flowers = Math.min(99, world.party.flowers + 1);
+      io.print('Thou hast found a flower of Ambrosia!\n');
+      io.updateStats();
+      return;
+    }
+    case 'SHERRY': {
+      // Trade a flower from Ambrosia for a compass heart (Ultima IV).
+      if (world.party.flowers <= 0) {
+        io.print('Sherry: Bring me a flower from Ambrosia, and I shall give thee a compass heart.\n');
+        return;
+      }
+      world.party.flowers -= 1;
+      world.party.compassHearts = Math.min(99, world.party.compassHearts + 1);
+      io.print('Sherry: A flower! Here is a compass heart; use it to return to Castle British.\n');
+      io.updateStats();
+      return;
+    }
+    case 'COMPASS': {
+      // Use a compass heart to return to the gates of Castle British (Ultima IV).
+      if (world.party.compassHearts <= 0) {
+        io.print('Thou hast no compass heart.\n');
+        return;
+      }
+      world.party.compassHearts -= 1;
+      world.enterMap(MapId.LordBritishCastle);
+      world.party.location = Location.Castle;
+      world.x = 32;
+      world.y = 62;
+      io.print('The compass heart carries thee to Castle British!\n');
+      io.updateStats();
       return;
     }
     default:

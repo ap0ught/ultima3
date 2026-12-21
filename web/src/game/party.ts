@@ -26,6 +26,8 @@
  *   48-54   (port)     armour in the party's bag, by armour index 1..7 (Cloth..Exotic)
  *   27      (port)     1 while the new game's Modern/Classic choice is still to be made
  *   56-59   (port)     gems, keys, powders, torches, 0..99 each
+ *   60-61   (port)     flowers (Ambrosia) and compass hearts (return to
+ *                      Castle British), 0..99 each (Ultima IV feature)
  *
  * Everything from byte 20 on is this port's addition: gold, food, weapons,
  * armour, gems, keys, powders and torches belong to the party as a whole
@@ -269,8 +271,23 @@ export class Party {
   set torches(v: number) {
     this.bytes[59] = Math.max(0, Math.min(99, v));
   }
+  // Ported from Ultima IV (via the NES remaster's Ultima-IV-inspired
+  // graphics): flowers gathered in Ambrosia and compass hearts traded for
+  // them by Sherry, used to return to Castle British at any time.
+  get flowers(): number {
+    return this.bytes[60];
+  }
+  set flowers(v: number) {
+    this.bytes[60] = Math.max(0, Math.min(99, v));
+  }
+  get compassHearts(): number {
+    return this.bytes[61];
+  }
+  set compassHearts(v: number) {
+    this.bytes[61] = Math.max(0, Math.min(99, v));
+  }
   clearSupplies(): void {
-    this.bytes.fill(0, 56, 60);
+    this.bytes.fill(0, 56, 62);
   }
 
   /** True until the new game's "Choose Thine Adventure!" question has been answered (this port). */

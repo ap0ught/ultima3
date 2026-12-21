@@ -186,6 +186,8 @@ function restoreInventory(raw: unknown): TombstoneInventory | undefined {
       gems: Math.max(0, finiteNumber(s.gems)),
       powders: Math.max(0, finiteNumber(s.powders)),
       torches: Math.max(0, finiteNumber(s.torches)),
+      flowers: Math.max(0, finiteNumber(s.flowers)),
+      compassHearts: Math.max(0, finiteNumber(s.compassHearts)),
     },
     mana: Math.max(0, finiteNumber(r.mana)),
     betterWeaponInBag: r.betterWeaponInBag === true,

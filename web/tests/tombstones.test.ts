@@ -457,7 +457,7 @@ describe('tombstone inventory snapshot', () => {
           equippedArmour: 1,
           bagWeapons: Array.from({ length: 16 }, () => 0),
           bagArmour: Array.from({ length: 8 }, () => 0),
-          supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
+          supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2, flowers: 0, compassHearts: 0 },
           mana: 0,
           betterWeaponInBag: false,
           betterArmourInBag: false,
@@ -469,7 +469,7 @@ describe('tombstone inventory snapshot', () => {
       equippedArmour: 1,
       bagWeapons: Array.from({ length: 16 }, () => 0),
       bagArmour: Array.from({ length: 8 }, () => 0),
-      supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2 },
+      supplies: { gold: 0, foodHundredths: 0, keys: 0, gems: 0, powders: 0, torches: 2, flowers: 0, compassHearts: 0 },
       mana: 0,
       betterWeaponInBag: false,
       betterArmourInBag: false,
@@ -477,11 +477,11 @@ describe('tombstone inventory snapshot', () => {
     });
     const t1 = mk({
       areaKey: 'dungeon:418:L1',
-      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 0 } }),
+      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 0, flowers: 0, compassHearts: 0 } }),
     });
     const t2 = mk({
       cause: 'Starvation',
-      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 1 } }),
+      inventory: inv({ supplies: { gold: 0, foodHundredths: 500, keys: 0, gems: 0, powders: 0, torches: 1, flowers: 0, compassHearts: 0 } }),
     });
     const t3 = mk({ inventory: inv({ betterWeaponInBag: true, betterArmourInBag: true }) }); // dagger equipped, bag daggers 0 -> also dagger-dry
     const d = aggregateInventoryDiagnostics([t1, t2, t3]);

@@ -187,7 +187,7 @@ export interface TombstoneInventory {
   bagWeapons: number[];
   /** Pooled bag counts by armour index 0..7 at death. */
   bagArmour: number[];
-  supplies: { gold: number; foodHundredths: number; keys: number; gems: number; powders: number; torches: number };
+  supplies: { gold: number; foodHundredths: number; keys: number; gems: number; powders: number; torches: number; flowers: number; compassHearts: number };
   /** The dead member's mana at death. */
   mana: number;
   /** A strictly better usable weapon sat in the bag (shops isUpgrade logic). */
@@ -232,6 +232,8 @@ export function captureInventory(world: World, slot: number): TombstoneInventory
       gems: world.party.gems,
       powders: world.party.powders,
       torches: world.party.torches,
+      flowers: world.party.flowers,
+      compassHearts: world.party.compassHearts,
     },
     mana: p.mana,
     betterWeaponInBag,

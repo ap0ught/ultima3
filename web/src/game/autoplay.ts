@@ -317,6 +317,17 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   const maybeLordBritish = async (): Promise<LegResult> => {
     if (!aliveMembers(world).some((m) => levelUpDue(world.member(m)))) return 'ok';
     if (world.current.id === MapId.LordBritishCastle) return 'ok';
+    // Ultima IV compass heart: skip the journey and teleport straight to
+    // Castle British when one is carried.
+    if (world.party.compassHearts > 0) {
+      world.party.compassHearts -= 1;
+      world.enterMap(MapId.LordBritishCastle);
+      world.party.location = Location.Castle;
+      world.x = 32;
+      world.y = 62;
+      if (opts.onProgress) opts.onProgress('compass heart: teleported to Castle British');
+      return 'ok';
+    }
     const out = await journeyToPlace(world, io, 'lordbritish', hooks, prepareOpts);
     const leg = legOf(out.result);
     if (leg === 'stopped' || leg === 'dead') return leg;

@@ -16,6 +16,7 @@ import { PlayerRecord } from './player.ts';
 import { cancelled } from './commands.ts';
 import { gearCard } from './cards.ts';
 import { knack, living, nimblestMember, whoFor } from './whom.ts';
+import { grantRemasteredLevel } from './remastered.ts';
 
 const Msg = {
   GetChest: 40,
@@ -91,8 +92,14 @@ export function addExperience(world: World, io: GameIO, member: number, amount: 
   }
   const oldLevel = Math.floor(exp / 100);
   exp = Math.min(9899, exp + amount);
-  if (Math.floor(exp / 100) > oldLevel) io.sound(Sound.ExpLevelUp);
-  p.bytes[30] = Math.floor(exp / 100);
+  const newLevel = Math.floor(exp / 100);
+  if (newLevel > oldLevel) {
+    io.sound(Sound.ExpLevelUp);
+    // Remastered rules: each level actually gained grants the profession's HP and attribute
+    // gains (remastered.ts). A single award can cross several levels, so grant each.
+    if (world.rules === 'remastered') for (let l = oldLevel; l < newLevel; l++) grantRemasteredLevel(world, member);
+  }
+  p.bytes[30] = newLevel;
   p.bytes[31] = exp % 100;
   io.updateStats();
 }

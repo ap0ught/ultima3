@@ -182,11 +182,13 @@ function hooks(world: World, io: BatchIO, trace: string[], log: boolean): TurnHo
 
 function applyRules(world: World, rules: string): void {
   world.poisonKills = rules === 'classic';
-  world.starvation = rules === 'classic' ? 'classic' : rules === 'modern' ? 'mild' : 'none';
+  world.starvation = rules === 'classic' ? 'classic' : rules === 'story' ? 'none' : 'mild';
   world.balancedXp = rules !== 'classic';
-  world.timer = rules === 'classic' ? 'fast' : rules === 'modern' ? 'slow' : 'off';
+  world.timer = rules === 'classic' ? 'fast' : rules === 'story' ? 'off' : 'slow';
   world.shipHelp = rules !== 'classic';
-  world.rules = rules === 'classic' ? 'classic' : rules === 'modern' ? 'modern' : 'story';
+  world.rules = rules === 'classic' ? 'classic' : rules === 'modern' ? 'modern' : rules === 'remastered' ? 'remastered' : 'story';
+  // Remastered carries the New Exodus XP bonus (menu.ts chooseRules does the same).
+  world.xpBonus = world.rules === 'remastered';
   world.party.rulesPending = false;
 }
 

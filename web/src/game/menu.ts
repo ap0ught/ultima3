@@ -319,8 +319,9 @@ async function importGameFrom(io: GameIO, t: Transfer): Promise<void> {
  * rules: poison stopping at one hit point, starvation at half, experience
  * shared, the turn timer slow. Classic sets the Apple II's: poison and
  * starvation to the death, the killer taking all the experience, the
- * timer fast, and no ship help (pirates.ts). Story is Modern with no starvation and no timer. All can be
- * changed later in Settings. Returns false if the player backs out.
+ * timer fast, and no ship help (pirates.ts). Story is Modern with no starvation and no timer. Remastered is
+ * Modern's gentleness plus the New Exodus experience bonus and the remaster's power from level-ups
+ * (remastered.ts). All can be changed later in Settings. Returns false if the player backs out.
  */
 export async function chooseRules(world: World, io: GameIO): Promise<boolean> {
   const key = await io.chooseFromList(
@@ -328,16 +329,20 @@ export async function chooseRules(world: World, io: GameIO): Promise<boolean> {
       { key: 'M', label: 'Modern (Recommended)' },
       { key: 'C', label: 'Classic (Hardcore)' },
       { key: 'S', label: 'Story (Relaxed)' },
+      { key: 'R', label: 'Remastered (New Exodus)' },
     ],
     { row: 15, title: 'Choose Thine Adventure!' }, // where the Options box sits, clear of the verse
   );
-  if (key !== 'M' && key !== 'C' && key !== 'S') return false;
+  if (key !== 'M' && key !== 'C' && key !== 'S' && key !== 'R') return false;
   world.poisonKills = key === 'C';
-  world.starvation = key === 'C' ? 'classic' : key === 'M' ? 'mild' : 'none';
+  world.starvation = key === 'C' ? 'classic' : key === 'S' ? 'none' : 'mild';
   world.balancedXp = key !== 'C';
-  world.timer = key === 'C' ? 'fast' : key === 'M' ? 'slow' : 'off';
+  world.timer = key === 'C' ? 'fast' : key === 'S' ? 'off' : 'slow';
   world.shipHelp = key !== 'C';
-  world.rules = key === 'C' ? 'classic' : key === 'M' ? 'modern' : 'story';
+  world.rules = key === 'C' ? 'classic' : key === 'M' ? 'modern' : key === 'S' ? 'story' : 'remastered';
+  // The XP bonus is what makes Remastered's levelling pay: it is a flag (session-only, as the cheats are), so
+  // save.ts re-derives it from the restored rules rather than saving it.
+  world.xpBonus = key === 'R';
   world.onRulesChange?.();
   world.party.rulesPending = false;
   return true;

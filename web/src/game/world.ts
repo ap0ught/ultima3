@@ -651,8 +651,8 @@ export type Starvation = 'none' | 'mild' | 'classic';
 export const STARVATION_MODES: Starvation[] = ['none', 'mild', 'classic'];
 
 /** The rules chosen for a game: see World.rules. */
-export type Rules = 'modern' | 'classic' | 'story';
-export const RULES: Rules[] = ['modern', 'classic', 'story'];
+export type Rules = 'modern' | 'classic' | 'story' | 'remastered';
+export const RULES: Rules[] = ['modern', 'classic', 'story', 'remastered'];
 
 /** The turn timer: see World.timer. */
 export type Timer = 'slow' | 'fast' | 'off';

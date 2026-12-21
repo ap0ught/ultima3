@@ -18,6 +18,7 @@ import {
   exoticsEntryReady,
   huntDangerous,
   huntRichPreyAllowed,
+  areaPayoff,
   monsterXpValue,
   ambrosiaProceedable,
   goalLine,
@@ -735,6 +736,17 @@ describe('hunt prey policy', () => {
     expect(monsterXpValue(world, MapValue.Balron)).toBe(20);
     // The off-by-one index read a Skeleton as 15 and a Dragon as 6.
     expect(monsterXpValue(world, MapValue.Dragon)).toBeGreaterThan(monsterXpValue(world, MapValue.Skeleton));
+  });
+});
+
+describe('areaPayoff', () => {
+  it('normalizes XP by party level so low levels value a big kill and high levels discount cheap swarms', () => {
+    expect(areaPayoff(0, [1, 1, 1, 1])).toBe(0);
+    expect(areaPayoff(40, [1, 1, 1, 1])).toBe(40); // one rich kill can produce a rise for a low party
+    expect(areaPayoff(40, [10, 10, 10, 10])).toBe(4); // the same XP is a swarm of cheap kills at high level
+    expect(areaPayoff(40, [1, 1, 1, 1])).toBeGreaterThan(areaPayoff(40, [10, 10, 10, 10]));
+    expect(areaPayoff(40, [2, 4])).toBeCloseTo(40 / 3);
+    expect(areaPayoff(40, [])).toBe(40); // no living members: divisor is 1, never NaN
   });
 });
 

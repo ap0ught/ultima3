@@ -498,6 +498,19 @@ export function monsterXpValue(world: World, type: number): number {
 }
 
 /**
+ * Area payoff of one grind round: the XP earned there per average party
+ * level. Level in the denominator is what makes it honest at both ends - a
+ * single rich kill can produce a rise for a low-level party (small divisor),
+ * while a swarm of cheap kills does not fool a high-level one (large
+ * divisor); the game's own xpPenalty already discounts a high total when the
+ * XP bonus is on. Zero XP is zero payoff; an empty party divides by 1.
+ */
+export function areaPayoff(roundXp: number, levels: number[]): number {
+  const avg = levels.length ? levels.reduce((s, l) => s + l, 0) / levels.length : 1;
+  return roundXp / Math.max(1, avg);
+}
+
+/**
  * Whether the hunt may seek rich prey: the whole living party at >=90% HP and
  * the living average at the max-HP floor that means it can absorb a real
  * fight. Cheap Orc-first hunting is the fallback while hurt or fragile (an Orc
@@ -573,6 +586,52 @@ export async function grindUntilReady(
   // seeking by path finds the wedged packs again; any XP gained resets.
   let dryRounds = 0;
   let reanchoredThisStreak = false;
+  // Area payoff: the XP a round actually earned here, per average party
+  // level. Dividing by level means one big kill counts for a low-level party
+  // (it can produce a rise) while a swarm of cheap kills does not fool a
+  // high-level one; the game's own xpPenalty already discounts a high total
+  // when the XP bonus is on. Stay and widen while it pays; after a sustained
+  // dead streak move to a different region (bounded).
+  const PAYOFF_FLOOR = 5;
+  const RELOCATE_AFTER = 8;
+  const MAX_RELOCATIONS = 3;
+  let lowPayoffRounds = 0;
+  let relocations = 0;
+  // Move on: walk (or sail) to a far reachable tile, not a few squares away.
+  // Deterministic target, harvest off, hurt-stopped; bounded attempts.
+  const relocate = async (): Promise<'moved' | 'failed' | LegResult> => {
+    const size = world.current.size;
+    const wrap = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const offset = (relocations * 977 + attempt * 131) % (size * size);
+      let target: { x: number; y: number } | null = null;
+      for (let i = 0; i < size * size; i++) {
+        const r = (offset + i) % (size * size);
+        const x = r % size;
+        const y = Math.floor(r / size);
+        const d = wrap(x, anchor.x) + wrap(y, anchor.y);
+        if (d < 24 || d > 44) continue;
+        if (!terrainOpen(world, x, y, false)) continue;
+        if (world.monsters.at(x, y) >= 0) continue;
+        if (navPath(world, (px, py) => px === x && py === y) === null) continue;
+        target = { x, y };
+        break;
+      }
+      if (!target) return 'failed';
+      const tx = target.x;
+      const ty = target.y;
+      const r = await journeyToGoal(world, io, (x, y) => x === tx && y === ty, hooks, {
+        ...opts,
+        maxSteps: 300,
+        stopWhenHurtBelow: 70,
+        harvestChests: false,
+      });
+      if (r === 'stopped') return 'stopped';
+      if (r === 'dead') return 'dead';
+      if (r === 'arrived') return 'moved';
+    }
+    return 'failed';
+  };
   for (let round = 0; round < 45; round++) {
     if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
@@ -617,7 +676,7 @@ export async function grindUntilReady(
     // hunt ended (measured ratchet: the patrol centre crept 39 squares west
     // after the orcs over 3 rounds in the patrol test scene).
     if (preWalk.inTown) anchor = { x: world.returnX, y: world.returnY };
-    const radiusNow = Math.min(PATROL_RADIUS + dryRounds * 6, 38);
+    const radiusNow = Math.min(PATROL_RADIUS + Math.max(dryRounds, lowPayoffRounds) * 6, 38);
     const withinPatrol = (x: number, y: number) => {
       const size = world.current.size;
       const d = (a: number, b: number) => Math.min(Math.abs(a - b), size - Math.abs(a - b));
@@ -882,16 +941,24 @@ export async function grindUntilReady(
     }
     const aliveNow = aliveMembers(world);
     const xpNow = totalXp();
+    const roundXp = xpNow - xpAtRoundStart;
+    const gainedXp = roundXp > 0;
+    const levelNow = aliveNow.length ? aliveNow.reduce((sum, m) => sum + world.member(m).level, 0) / aliveNow.length : 1;
+    const payoff = areaPayoff(
+      roundXp,
+      aliveNow.map((m) => world.member(m).level),
+    );
+    if (payoff >= PAYOFF_FLOOR) lowPayoffRounds = 0;
+    else lowPayoffRounds += 1;
     if (opts.onProgress) {
       const maxHps = aliveNow.map((m) => world.member(m).maxHitPoints);
       const minPct = aliveNow.length
         ? Math.min(...aliveNow.map((m) => Math.floor((world.member(m).hitPoints * 100) / Math.max(1, world.member(m).maxHitPoints))))
         : 0;
       opts.onProgress(
-        `grind round ${round + 1}: xp+${xpNow - xpAtRoundStart} (total ${xpNow}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.plannerGold()} at ${world.x},${world.y} map${world.current.id}`,
+        `grind round ${round + 1}: xp+${roundXp} (total ${xpNow}) payoff ${payoff.toFixed(1)} (level ${levelNow.toFixed(1)}, low ${lowPayoffRounds}, moves-on ${relocations}) maxHP ${Math.min(...maxHps)}-${Math.max(...maxHps)} alive ${aliveNow.length} minHP ${minPct}% gold ${world.plannerGold()} at ${world.x},${world.y} map${world.current.id}`,
       );
     }
-    const gainedXp = xpNow > xpAtRoundStart;
     if (gainedXp) dryRounds = 0;
     else dryRounds += 1;
     xpAtRoundStart = xpNow;
@@ -901,7 +968,21 @@ export async function grindUntilReady(
     // one square with Orcs just past the edge). Move the patrol ground to
     // where the party actually stands, once per dry streak, keeping the
     // cap radius so the rescue hunt's own path stays inside the diamond.
-    if (!gainedXp && dryRounds >= 4 && !reanchoredThisStreak) {
+    if (lowPayoffRounds >= RELOCATE_AFTER && relocations < MAX_RELOCATIONS) {
+      const moved = await relocate();
+      relocations++;
+      lowPayoffRounds = 0;
+      dryRounds = 0;
+      reanchoredThisStreak = false;
+      if (moved === 'stopped') return 'stopped';
+      if (moved === 'dead') return 'dead';
+      if (moved === 'moved') anchor = { x: world.x, y: world.y };
+      if (opts.onProgress)
+        opts.onProgress(`grind move-on ${moved === 'moved' ? `to ${world.x},${world.y}` : moved} (relocation ${relocations})`);
+    } else if (!gainedXp && dryRounds >= 4 && !reanchoredThisStreak) {
+      // Local rescue first: the diamond edge can strand the party 1 square
+      // from its prey (hunt 'hurt' via stopOutside every round). Move the
+      // patrol ground to where the party stands, keeping the radius.
       anchor = { x: world.x, y: world.y };
       reanchoredThisStreak = true;
       if (opts.onProgress) opts.onProgress(`grind re-anchor at ${world.x},${world.y} (dry rounds at cap radius)`);

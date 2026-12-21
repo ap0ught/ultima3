@@ -811,6 +811,33 @@ describe('prepareAtTown', () => {
     expect(world.member(0).hitPoints).toBeGreaterThan(50);
   });
 
+  it('walks a severely hurt party to the healer instead of stopping at the attrition guard', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB, 2 steps east
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    // Seed 12 shape: 3 members under 30% max HP and one critical (severe
+    // surface attrition). prepareAtTown must still start the journey to town.
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0;
+      p.bytes[29] = 100;
+      p.bytes[48] = 0;
+      p.mana = 0;
+    }
+    [12, 23, 23, 38].forEach((hp, m) => (world.member(m).hitPoints = hp));
+    world.party.gold = 9999;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(await prepareAtTown(world, io, hooks(world, io), {})).toBe('ok');
+    expect(world.current.id).toBe(MapId.FirstTown);
+    expect(world.member(0).hitPoints).toBeGreaterThan(12);
+  });
+
   it('detours to Lord British when a level-up is due (organic XP becomes max HP)', async () => {
     const world = newWorld(11);
     world.current.tiles.fill(MapValue.Grass);

@@ -303,12 +303,21 @@ function orderedTowns(world: World): { name: string; len: number | null; dist: n
  * measured against our purse; see the prepare call site in runAutoplay.) */
 export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, opts: AutoplayOptions): Promise<LegResult> {
   if (isStopped(world, opts)) return 'stopped';
+  // A prepare is the trip TO the healer: the severe-surface-attrition guard
+  // (which stops ordinary travel legs before the next fight) must not trap a
+  // critically hurt party in the field with no way to town. Gate the
+  // push-through on having gold to spend at the town: with an empty purse
+  // the trip cannot heal or restock, and measured seed 17 only lost its
+  // Ambrosia run to the extra travel (gold 0 at the trapped prepare).
+  // stopWhenHurtBelow 0 is the explicit push-through mode journeyToGoal
+  // already uses for the same healer-run case.
+  const prepareOpts: AutoplayOptions = world.plannerGold() > 0 ? { ...opts, stopWhenHurtBelow: 0 } : opts;
   // Level-ups are Lord British's alone: after the town routine, detour to his
   // castle when anyone is due (a failed detour journey only defers the rise).
   const maybeLordBritish = async (): Promise<LegResult> => {
     if (!aliveMembers(world).some((m) => levelUpDue(world.member(m)))) return 'ok';
     if (world.current.id === MapId.LordBritishCastle) return 'ok';
-    const out = await journeyToPlace(world, io, 'lordbritish', hooks, opts);
+    const out = await journeyToPlace(world, io, 'lordbritish', hooks, prepareOpts);
     const leg = legOf(out.result);
     if (leg === 'stopped' || leg === 'dead') return leg;
     if (leg === 'ok' && (out.entered === 'town' || out.entered === 'castle')) {
@@ -348,7 +357,7 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
       if (toured >= 2 || attempts >= 4 || !healthyForKeys()) break;
       attempts++;
       if (isStopped(world, opts)) return 'stopped';
-      const out = await journeyToPlace(world, io, t.name, hooks, opts);
+      const out = await journeyToPlace(world, io, t.name, hooks, prepareOpts);
       const leg = legOf(out.result);
       if (leg === 'stopped' || leg === 'dead') return leg;
       if (leg !== 'ok' || out.entered !== 'town') continue;
@@ -421,7 +430,7 @@ export async function prepareAtTown(world: World, io: GameIO, hooks: TurnHooks, 
   // No foot route (aboard ship, say): journeyToPlace sails to the nearest town instead.
   const targetName = best?.name ?? nearestTown?.name ?? nearestCastle?.name;
   if (!targetName) return 'failed';
-  const out = await journeyToPlace(world, io, targetName, hooks, opts);
+  const out = await journeyToPlace(world, io, targetName, hooks, prepareOpts);
   const leg = legOf(out.result);
   if (leg !== 'ok') return leg;
   if (out.entered === 'town' || out.entered === 'castle') {

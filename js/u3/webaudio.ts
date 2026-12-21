@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * webaudio.ts: the Web Audio API as far as upstream's ui/sound.ts and ui/music.ts use it, on the host's mixer
  * (host/audio.c), so both run unmodified, as save.ts does on the localStorage shim. Also `fetch` for the data

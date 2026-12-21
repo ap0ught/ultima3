@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * raster.h: the u3 host's screen, a persistent 640x384 RGB565 bitmap that JS draws on through `__native`, as the
  * browser version draws on its canvas: 40x24 cells of 16 pixels. Alongside it a 40x24 text grid records the letters

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** node:path for the bundle: string joins are enough (helpers.ts locates resources.json with them). */
 export function join(...parts: string[]): string {
   return parts.join('/');

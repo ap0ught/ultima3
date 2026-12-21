@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * runtime.ts: the browser globals upstream's modules use, for QuickJS under the u3 host. Imported first.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * textTiles.ts: how the text-mode map (Phase 1) shows each tile of upstream's sheet: one big letter in a colour.
  * Indices are the tile sheet's (a shape >> 1; game/tiles.ts). Phase 2 draws the real tiles instead.

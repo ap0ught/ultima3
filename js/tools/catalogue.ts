@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * catalogue.ts: every English string the screen can show, in one file, for the Castilian translation (Phase 6):
  *

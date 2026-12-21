@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * prelude.ts: the node globals upstream's fuzzer uses (process.argv, process.exitCode, console), for QuickJS.
  * Imported first, so it runs before any upstream module.

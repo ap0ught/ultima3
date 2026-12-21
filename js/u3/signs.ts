@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * signs.ts: the towns' floor-tile signs (WEAPONS, THE PUB, WELCOME / TO MOON) in the language, on the presentation
  * layer like the rest of i18n.ts.

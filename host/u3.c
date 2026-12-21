@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * u3: the Ultima III host for the RG35XX (Route B). Upstream's game logic runs unmodified under QuickJS; this
  * program is everything the browser was: the screen (raster.c, presented through GLES2), the pad, the clock and

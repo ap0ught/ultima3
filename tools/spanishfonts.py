@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 spanishfonts.py: the Castilian letters for the tile sets' fonts, as Standard-Font-Spa.png has them for Standard.
 

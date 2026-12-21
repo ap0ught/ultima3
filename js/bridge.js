@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /*
  * bridge.js: what the I/O bridge will cost, measured with u3bench's __native probes.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * startup.ts: what the game does before its first frame, timed: parse resources.json into GameResources, make a
  * new World with the default party, and construct the Game. (The module's own compile time is measured by u3bench.)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The RG35XX cross build image for the Ultima III host, self-contained ("build.sh image" builds it as koriki-soh):
 # - the same base as MiaUI's koriki-toolchain: Debian 12 and the public Batocera RG35XX SDK (buildroot GCC 12.2, armhf,
 #   SDL2, SDL2_image and GLES2/EGL in the sysroot), relocated to /opt/rg35xx;

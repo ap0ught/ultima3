@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* audio.h: the u3 host's mixer, for the Web Audio subset upstream's sound.ts and music.ts use (see audio.c) */
 #ifndef U3_AUDIO_H
 #define U3_AUDIO_H

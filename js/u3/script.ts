@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * script.ts: a test driver for the u3 host (`--script FILE`). It presses the pad's buttons the way a player does
  * (held for a few frames, through upstream's GamepadReader), types keys, waits, dumps the screen and checks it.

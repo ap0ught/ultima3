@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * soak.ts: one long game, as a player would play it, for the memory soak. Unlike upstream's fuzzer it keeps nothing
  * per run: the printed text, sounds, flashes and pictures are dropped as they come (the real screen keeps only its message rows) and the save is one

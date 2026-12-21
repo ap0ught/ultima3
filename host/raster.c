@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * raster.c: the u3 host's screen (see raster.h). Upstream's sheets are drawn for 32-pixel cells; they are
  * area-averaged once at load to the 16-pixel cells of the 640x384 screen (the font is kept at 32 too, for the

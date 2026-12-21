@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** node:fs for the bundle: only readFileSync of resources.json, read from the working directory. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const __native: any;

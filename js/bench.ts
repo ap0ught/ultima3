@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * bench.ts: upstream's fuzzer (web/tools/sim/fuzz.ts, unmodified) with per-key timing and memory peaks.
  * Arguments are the fuzzer's own (fights=N travels=N keys=N seed=N log). The BENCH lines come last.

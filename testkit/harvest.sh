@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Phase 6: every test script played in Castilian with --i18n-harvest; each English string that reached the screen
 # with no Spanish is logged ("i18n-missing", kind, room, JSON). Logs in build/i18n/h<time>/, its time in
 # build/i18n/last-harvest (build.sh catalogue merges them). Prints each script's exit line and missing count, then the

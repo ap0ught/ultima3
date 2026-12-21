@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * dungeonView.ts: upstream's DungeonRenderer (ui/dungeonView.ts) for the u3 host: the first-person dungeon view,
  * composed by the host at upstream's 600x512 (host/raster.c r_dng_*) from the tile set's sheet, which upstream paints

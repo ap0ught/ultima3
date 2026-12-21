@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * i18ncheck.ts: the Castilian tables (i18n/es.json) checked through the port's own i18n.ts, as the screen asks it:
  *

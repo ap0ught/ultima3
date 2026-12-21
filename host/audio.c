@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * audio.c: the u3 host's sound. Upstream plays its effects and music through the Web Audio API (ui/sound.ts,
  * ui/music.ts); js/u3/webaudio.ts gives them the part of it they use, and this mixer plays it:

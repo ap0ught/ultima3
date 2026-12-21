@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 # Bundler / reference image for the Ultima III port: node 22, esbuild and typescript (pinned), and SDL2 + SDL2_image
 # headers for the x86 headless build of the u3 host (Phase 1); Skia (@napi-rs/canvas) and DejaVu fonts to paint at
 # build time the art upstream paints with Canvas 2D at run time (Phase 4: js/tools/prebake.ts).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * host.ts: what the bench needs from its host, under QuickJS (the u3bench runner's `__native`) or under node.
  */

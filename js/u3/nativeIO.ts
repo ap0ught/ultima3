@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * nativeIO.ts: upstream's GameIO for the u3 host, Phase 1 (text mode).
  *

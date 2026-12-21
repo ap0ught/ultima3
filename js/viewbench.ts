@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * viewbench.ts: the JS cost redrawMap will add on every step in the real host, which the fuzzer's FakeIO skips:
  * upstream's buildViewport() for the 11x11 window, packed into the Uint16Array snapshot the C renderer reads

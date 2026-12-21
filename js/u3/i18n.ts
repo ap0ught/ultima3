@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * i18n.ts: the port's Castilian (castellano antiguo), on the presentation layer only. The game, its data and its
  * saves stay English: the screen (nativeIO.ts) asks here for what it is about to lay out, just before it does, so

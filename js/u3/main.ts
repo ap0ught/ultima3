@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * main.ts: the u3 host's entry, upstream's main.ts without the browser: load the data, build the world, wire the
  * screen (nativeIO.ts), the pad and the keyboard, then run upstream's title menu, which starts the game.

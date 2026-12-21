@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Ultima III: Exodus for the RG35XX (MiaUI/MinUI): upstream's game (the third_party/ultima3 submodule, unmodified) under
 # QuickJS-ng (the third_party/quickjs-ng submodule) in a C/SDL2/GLES2 host. Everything is relative to this repository.
 # JS steps run in the u3-js image (node, esbuild, tsc, Skia, x86 SDL2), ARM steps in koriki-soh (/opt/rg35xx).
@@ -81,7 +82,7 @@ graphics() {
   for f in $U/web/public/graphics/*.png; do
     case "$f" in *-Mini.png|*/Standard-DungeonMasks.png) ;; *) cp "$f" "$1/" ;; esac
   done
-  cp build/baked/*.png fonts/*.png Standard-Font-Spa.png "$1/"
+  cp build/baked/*.png fonts/*.png "$1/"
 }
 
 u3js() {

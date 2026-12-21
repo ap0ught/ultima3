@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * tiles.ts: upstream's GraphicsSet (ui/graphics.ts) for the u3 host, Phase 2: the same animation state and the same
  * rules for finding a tile, drawing through the host's tile blitter (host/raster.c r_tile) instead of a canvas.

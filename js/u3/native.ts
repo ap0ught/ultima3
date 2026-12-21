@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * native.ts: the u3 host's `__native` calls, typed (see host/u3.c). Coordinates: `text` and `piece` take cells
  * (40 x 24), everything else pixels of the 640 x 384 screen (16 to a cell). Colours are 0xRRGGBB numbers.

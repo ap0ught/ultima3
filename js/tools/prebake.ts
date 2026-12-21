@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * prebake.ts: the art upstream paints with Canvas 2D at run time, painted once at build time by upstream's own code
  * on Skia (@napi-rs/canvas, the 2D engine Chrome draws with), so the device only copies pixels:

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * u3bench: headless QuickJS runner for the Ultima III Route B Phase 0 measurements.
  *

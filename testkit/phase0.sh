@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # phase0.sh MODE: the Phase 0 device suite. Everything lives in /tmp/u3 (tmpfs): nothing is written to the SD card.
 # Runs at 1.2 GHz in the foreground of this shell (adbd kills what a closed session started).
 #   determinism   the sets in sets.txt              -> det-arm.txt

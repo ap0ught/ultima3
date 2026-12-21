@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """ppm2png.py IN.ppm [OUT.png] [SCALE]: a binary PPM (the u3 host's screen dumps) as a PNG, without PIL."""
 import sys, zlib, struct
 

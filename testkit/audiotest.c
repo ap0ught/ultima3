@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * audiotest.c: host/audio.c offline, scene by scene, each written as raw 16-bit mono (one channel of the output)
  * for audiocheck.py to measure:

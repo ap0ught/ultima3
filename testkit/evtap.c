@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * evtap: press RG35XX pad buttons through the kernel, for tests: each argument CODE[:MS] writes a press (EV_KEY 1 +
  * SYN), holds it MS milliseconds (default 80), releases it and waits 400 ms. Any reader of the device, SDL included,

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """audiocheck.py DIR: measures what audiotest wrote (see testkit/audiotest.c); prints each check and PASS/FAIL."""
 import sys
 import numpy as np

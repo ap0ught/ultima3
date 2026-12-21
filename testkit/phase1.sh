@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # phase1.sh MODE: the Phase 1 device tests. Everything lives in /tmp/u3 (tmpfs): saves, shots and logs included,
 # nothing is written to the SD card. Runs at 1.2 GHz in the foreground of this shell (adbd kills what a closed
 # session started); MinUI must not hold the display.

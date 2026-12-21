@@ -392,6 +392,11 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       const id = MILESTONE_ORDER[i];
       if (!world.milestoneSaves[id]) continue;
       const restored = restoreMilestoneSave(world, id);
+      // xpBonus is session-only (like the cheats: not in SavedSettings, so a
+      // milestone restore re-derives it from rules and drops the --xp-bonus
+      // flag). Re-apply it, exactly as the setup above did, so a bonus run
+      // keeps its bonus across a "try again from last save" restore.
+      if (restored && opts.xpBonus) world.xpBonus = true;
       if (restored) carryPastRestore(before);
       return restored;
     }

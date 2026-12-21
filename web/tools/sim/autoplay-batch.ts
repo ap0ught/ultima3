@@ -130,19 +130,6 @@ if (EXOTICS_AVG_HP !== undefined && (!Number.isFinite(EXOTICS_AVG_HP) || EXOTICS
   process.exit(2);
 }
 if (EXOTICS_AVG_HP !== undefined) console.log(`exotics avg max hp gate: ${EXOTICS_AVG_HP}`);
-/**
- * Diagnostic resurrection fund (--resurrect-gold <n>): when the party is
- * crippled and cannot raise its dead, grant n gold (bounded). A run using it
- * is NOT a clean run and is never a legitimate win.
- */
-const RESURRECT_GOLD_ARG =
-  arg('resurrect-gold') ?? (args.includes('--resurrect-gold') ? args[args.indexOf('--resurrect-gold') + 1] : undefined);
-const RESURRECT_GOLD = RESURRECT_GOLD_ARG === undefined ? undefined : Number(RESURRECT_GOLD_ARG);
-if (RESURRECT_GOLD !== undefined && (!Number.isFinite(RESURRECT_GOLD) || RESURRECT_GOLD <= 0)) {
-  console.log(`error: bad --resurrect-gold '${RESURRECT_GOLD_ARG}' (a positive number)`);
-  process.exit(2);
-}
-if (RESURRECT_GOLD !== undefined) console.log(`DIAGNOSTIC RUN (resurrection fund ${RESURRECT_GOLD}gp) — results are NOT legitimate wins`);
 if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 
 /** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
@@ -216,7 +203,6 @@ const runMeta = () => ({
   retryEscalation: RETRY_ESCALATION_ARG ?? null,
   retryArming: RETRY_ARMING_ARG ?? null,
   exoticsAvgHp: EXOTICS_AVG_HP ?? null,
-  resurrectGold: RESURRECT_GOLD ?? null,
 });
 let tombstonesExisting = tombstonesSkip ? null : readTombstonesFile(tombstonesPath);
 const writeTombstonesLive = (complete: boolean): void => {
@@ -270,7 +256,6 @@ for (let i = 0; i < SEEDS; i++) {
     retryEscalation: RETRY_ESCALATION_ARG,
     retryArming: RETRY_ARMING_ARG,
     exoticsAvgMaxHp: EXOTICS_AVG_HP,
-    resurrectGrantGold: RESURRECT_GOLD,
     milestoneDir: join(scriptDir, 'milestone-saves'),
   });
   outcomes.push(o);

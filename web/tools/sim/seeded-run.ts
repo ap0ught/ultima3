@@ -38,8 +38,6 @@ export interface SeedOptions {
   retryArming?: string;
   /** Exotics grind gate: living average max HP (autoplay's A/B knob). */
   exoticsAvgMaxHp?: number;
-  /** Diagnostic: gold granted when the party is crippled and cannot raise its dead. */
-  resurrectGrantGold?: number;
   /** Write captured milestone saves as export JSON fixtures here (batch default; tests omit). */
   milestoneDir?: string;
 }
@@ -447,7 +445,6 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       exoticsRetryEscalation: opts.retryEscalation as 'all200' | 'some300' | 'topoff100' | undefined,
       exoticsRetryArming: opts.retryArming === 'death-only' ? 'deathOnly' : opts.retryArming === 'death-hurt' ? 'deathOrHurt' : undefined,
       exoticsAvgMaxHp: opts.exoticsAvgMaxHp,
-      resurrectGrantGold: opts.resurrectGrantGold,
       resurrectionReserve: opts.reserve,
       shouldStop,
       dungeonHandOff: false,

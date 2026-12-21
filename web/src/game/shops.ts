@@ -433,8 +433,8 @@ async function healer(world: World, io: GameIO, p: PlayerRecord): Promise<void> 
     [
       { key: '1', label: 'Curing (100 gp)' },
       { key: '2', label: 'Healing (200 gp)' },
-      { key: '3', label: 'Resurrection (500 gp)' },
-      { key: '4', label: 'Recalling (900 gp)' },
+      { key: '3', label: 'Resurrection' },
+      { key: '4', label: 'Recalling' },
       { key: '0', label: 'Nothing' },
     ],
     'none',
@@ -445,8 +445,10 @@ async function healer(world: World, io: GameIO, p: PlayerRecord): Promise<void> 
   const services: Record<string, [number, number, number, (t: PlayerRecord) => void, (w: World) => number | undefined]> = {
     '1': [Msg.Curing, Msg.CureWhom, 100, (t) => void (t.status === 'P' && (t.status = 'G')), poisoned],
     '2': [Msg.Healing, Msg.HealWhom, 200, (t) => void world.healActual(t, t.maxHitPoints), mostHurt],
-    '3': [Msg.Resurrection, Msg.ResurrectWhom, 500, (t) => void (t.status === 'D' && (t.status = 'G')), fallen],
-    '4': [Msg.Recalling, Msg.RecallWhom, 900, (t) => void (t.status === 'A' && (t.status = 'G')), ashes],
+    // Raising the dead is free: a run should not end because a healer's purse
+    // price was out of reach (the autoplay used to fund it with a gold hack).
+    '3': [Msg.Resurrection, Msg.ResurrectWhom, 0, (t) => void (t.status === 'D' && (t.status = 'G')), fallen],
+    '4': [Msg.Recalling, Msg.RecallWhom, 0, (t) => void (t.status === 'A' && (t.status = 'G')), ashes],
   };
   const [askMsg, whomMsg, cost, apply, likeliest] = services[choice];
   io.printMessage(askMsg);

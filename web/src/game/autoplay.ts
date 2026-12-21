@@ -115,12 +115,6 @@ export interface AutoplayOptions extends JourneyOptions {
    * runners set this; the browser keeps playing on.
    */
   retryWhenCrippled?: boolean;
-  /**
-   * Diagnostic: grant this much gold when the party is crippled and cannot
-   * raise its dead (bounded). Batch runners set it explicitly; a run using
-   * it is not a clean run.
-   */
-  resurrectGrantGold?: number;
   /** Called as each leg's goal is planned: incremental history that survives a thrown bound or crash. */
   onGoal?: (goal: AutoplayGoalId) => void;
 }
@@ -1741,7 +1735,6 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   let hurtStreak = 0;
   let diedThisRun = false;
   let crippledRetries = 0;
-  let resurrectGrants = 0;
   // Exotics post-death retry backoff (session only): deaths/hurts accumulated
   // across Exotics attempts arm top-off (L1) then escalated grind (L2).
   const exoticsRetry = { deaths: 0, hurts: 0 };
@@ -1755,20 +1748,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   };
   /**
    * A crippled party (survivors, dead members no caster or purse can raise):
-   * fund the healer (diagnostic) or retry the last milestone (batch),
-   * bounded. True when the caller should continue with the changed state.
+   * retry the last milestone (batch), bounded. True when the caller should
+   * continue with the changed state.
    */
-  const fundOrRetryCrippled = (): boolean => {
-    if (!opts.retryWhenCrippled && !opts.resurrectGrantGold) return false;
+  const retryCrippled = (): boolean => {
+    if (!opts.retryWhenCrippled) return false;
     const crippled = crippledWithoutRescue(world);
     if (!crippled) return false;
-    if (opts.resurrectGrantGold && resurrectGrants < 12) {
-      world.party.gold += opts.resurrectGrantGold;
-      resurrectGrants++;
-      opts.onProgress?.(`resurrection fund: +${opts.resurrectGrantGold}gp (${resurrectGrants}) [diagnostic]`);
-      return true;
-    }
-    if (opts.retryWhenCrippled && crippledRetries < 20 && world.loadLastSave?.()) {
+    if (crippledRetries < 20 && world.loadLastSave?.()) {
       crippledRetries++;
       opts.onProgress?.(
         `crippled party (${crippled.down} down, ${crippled.cost}gp needed): retried the last milestone (${crippledRetries})`,
@@ -1792,7 +1779,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     // A party with survivors but dead members it cannot raise is effectively
     // wiped: fund the raise (diagnostic) or retry the last milestone (batch),
     // bounded.
-    if (fundOrRetryCrippled()) continue;
+    if (retryCrippled()) continue;
     const lastCardAtIterStart = world.lastCard;
     // Exodus entry-first: from the serpent pocket no town is reachable
     // (enclosed bay), but the castle door is next door — preparing first
@@ -1961,7 +1948,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       // The grind stopped because the party is crippled: fund the raise
       // (diagnostic) or retry the last milestone rather than send the
       // remains to the leg.
-      if (ground === 'failed' && fundOrRetryCrippled()) continue;
+      if (ground === 'failed' && retryCrippled()) continue;
     }
     // Travel legs stop hurt (alive, resumable) instead of chaining fights at
     // <50% HP into a wipe; town prepares keep the default (off) so routines

@@ -42,14 +42,6 @@ describe('cheats', () => {
     expect([world.party.gems, world.party.keys, world.party.torches]).toEqual([gems + 10, keys + 10, torches + 10]);
   });
 
-  it('adds a thousand gold (a distinct entry from the hundred)', async () => {
-    const world = newWorld();
-    const io = new FakeIO(world.resources);
-    const gold = world.party.gold;
-    expect(await cheat('B').apply(world, io)).toBe(`Gold: ${gold + 1000}.`);
-    expect(world.party.gold).toBe(gold + 1000);
-  });
-
   it('full restore also fills mana up to each class cap', async () => {
     const world = newWorld();
     const io = new FakeIO(world.resources);

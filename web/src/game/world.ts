@@ -1405,11 +1405,15 @@ export class World {
   }
 
   /**
-   * XP penalty from a member's total experience (xpBonus, after New Exodus):
-   * none below 128, then 1 and one more per 256, so the total always pays less.
+   * XP penalty from the experience stored toward the next level (xpBonus):
+   * the more a member has accumulated since their last level-up, the less a
+   * kill pays, so grinding one level is discouraged. The penalty resets to
+   * zero on level-up. It is deliberately small (at most 3) so that the area
+   * bonus in dangerous places always dominates and the XP bonus never makes
+   * the game harder than the baseline.
    */
-  static xpPenalty(totalXp: number): number {
-    return totalXp < 128 ? 0 : 1 + Math.floor((totalXp - 128) / 256);
+  static xpPenalty(storedXp: number): number {
+    return Math.floor(Math.max(0, storedXp) / 25);
   }
 
   /**

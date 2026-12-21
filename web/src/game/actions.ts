@@ -88,7 +88,7 @@ export function addExperience(world: World, io: GameIO, member: number, amount: 
     // Dangerous places pay more; a member's growing total pays less (so
     // levelling is never a penalty). The penalty is subtracted, at least
     // one point always getting through.
-    amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp));
+    amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp % 100));
   }
   const oldLevel = Math.floor(exp / 100);
   exp = Math.min(9899, exp + amount);

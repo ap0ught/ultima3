@@ -24,13 +24,15 @@ describe('XP bonus', () => {
     expect(world.xpAreaBonus()).toBe(2);
   });
 
-  it('penalizes a growing total: none below 128 XP, 1 from there, one more every 256', () => {
+  it('penalizes stored XP toward the next level: none below 25, one more every 25, resetting on level-up', () => {
     expect(World.xpPenalty(0)).toBe(0);
-    expect(World.xpPenalty(127)).toBe(0);
-    expect(World.xpPenalty(128)).toBe(1);
-    expect(World.xpPenalty(383)).toBe(1);
-    expect(World.xpPenalty(384)).toBe(2);
-    expect(World.xpPenalty(1152)).toBe(5);
+    expect(World.xpPenalty(24)).toBe(0);
+    expect(World.xpPenalty(25)).toBe(1);
+    expect(World.xpPenalty(49)).toBe(1);
+    expect(World.xpPenalty(50)).toBe(2);
+    expect(World.xpPenalty(74)).toBe(2);
+    expect(World.xpPenalty(75)).toBe(3);
+    expect(World.xpPenalty(99)).toBe(3);
   });
 
   it('applies both to a kill award, never below one point', async () => {
@@ -48,11 +50,11 @@ describe('XP bonus', () => {
     dungeon.xpBonus = true;
     addExperience(dungeon, io, 0, 3);
     expect(dungeon.member(0).bytes[30] * 100 + dungeon.member(0).bytes[31]).toBe(9);
-    // ...while a high total eats into it (penalty 2 at 384 XP), never to zero.
+    // ...while a high stored total eats into it (penalty 3 at 84 stored XP), never to zero.
     const veteran = newWorld(5);
     veteran.xpBonus = true;
     veteran.member(0).bytes[30] = 3;
-    veteran.member(0).bytes[31] = 84; // 384 XP
+    veteran.member(0).bytes[31] = 84; // 384 XP, 84 stored toward the next level
     addExperience(veteran, io, 0, 1);
     expect(veteran.member(0).bytes[30] * 100 + veteran.member(0).bytes[31]).toBe(385);
   });

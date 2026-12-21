@@ -115,14 +115,14 @@ It changes how experience from a kill is awarded in `addExperience`
 
 ```ts
 if (world.xpBonus) {
-  amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp));
+  amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp % 100));
 }
 ```
 
-The member's experience total is read before the award, so the penalty depends
-on what the member has earned over their whole life, not on their current
-level. Experience is capped at 9899 and levels up every 100 points, so the
-level byte is capped at 98.
+The member's stored experience (toward the next level) is read before the
+award, so the penalty grows as the member approaches a level-up and resets to
+zero when they cross one. Experience is capped at 9899 and levels up every
+100 points, so the level byte is capped at 98.
 
 ### The danger bonus by area
 
@@ -139,27 +139,30 @@ dungeon level it started on:
 
 ### The diminishing penalty
 
-`World.xpPenalty` (`web/src/game/world.ts:1411-1413`):
+`World.xpPenalty` (`web/src/game/world.ts:1406-1413`):
 
 ```ts
-return totalXp < 128 ? 0 : 1 + Math.floor((totalXp - 128) / 256);
+return Math.floor(Math.max(0, storedXp) / 25);
 ```
 
-| Total XP | Penalty |
+The penalty is on the experience **stored toward the next level** (0–99), not
+the lifetime total, so it resets to zero on every level-up:
+
+| Stored XP toward next level | Penalty |
 |---|---|
-| 0–127 | 0 |
-| 128–383 | 1 |
-| 384–639 | 2 |
-| 640–895 | 3 |
-| 896–1151 | 4 |
-| from 1152 | 5, and one more every 256 |
-| 9899 (the cap) | 39 |
+| 0–24 | 0 |
+| 25–49 | 1 |
+| 50–74 | 2 |
+| 75–99 | 3 |
 
 The penalty is subtracted after the area multiplier, and the result is floored
 at one point, so even the smallest kill still pays something. Because the
-penalty is a continuous function of the total, a level-up does not create a
-cliff: the intent is that levelling is never itself punished, only the growing
-total is.
+penalty depends on stored XP, a level-up clears it: the NES remaster's
+intent is that grinding one level becomes unrewarding near the end of it
+(pushing the party to a more dangerous area or to level up), but a fresh
+level starts at full pay. The penalty is deliberately small (at most 3) so
+that the area bonus in dangerous places always dominates and the XP bonus
+never makes the game harder than the baseline.
 
 ### Where it is toggled
 

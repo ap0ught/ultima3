@@ -931,6 +931,19 @@ export class World {
 
     const state = { id, size, tiles, monsters, talk: talk.slice() };
     if (id === MapId.Sosaria) blockExodusApproach(state, this.diagonalMoves);
+    // Ultima IV feature (NES remaster): Sherry, the person with a flower,
+    // stands in Castle British and trades flowers from Ambrosia for compass
+    // hearts. Placed in an empty slot at load time so no map data changes.
+    if (id === MapId.LordBritishCastle) {
+      const slot = state.monsters.freeSlot();
+      if (slot >= 0) {
+        state.monsters.setType(slot, MapValue.Jester);
+        state.monsters.setTileUnder(slot, MapValue.Floor);
+        state.monsters.setPosition(slot, 32, 60);
+        state.monsters.setHp(slot, 0x00); // stationary, talk index 0 (handled specially)
+        state.monsters.setVariant(slot, 0);
+      }
+    }
     return state;
   }
 

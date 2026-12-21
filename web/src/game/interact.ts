@@ -171,6 +171,20 @@ export async function talkTo(world: World, io: GameIO, mon: number, member: numb
   const p = world.member(member);
   const m = world.monsters;
   if (m.type(mon) !== MapValue.LordBritish) {
+    // Ultima IV feature (NES remaster): Sherry, the person with a flower,
+    // stands at (32, 60) in Castle British and trades flowers from Ambrosia
+    // for compass hearts.
+    if (world.current.id === MapId.LordBritishCastle && m.x(mon) === 32 && m.y(mon) === 60) {
+      if (world.party.flowers <= 0) {
+        io.print('Sherry: Bring me a flower from Ambrosia, and I shall give thee a compass heart.\n');
+        return;
+      }
+      world.party.flowers -= 1;
+      world.party.compassHearts = Math.min(99, world.party.compassHearts + 1);
+      io.print('Sherry: A flower! Here is a compass heart; use it to return to Castle British.\n');
+      io.updateStats();
+      return;
+    }
     const person = m.talkIndex(mon);
     if (person === 0) {
       io.printMessage(world.party.exodusDestroyed ? Msg.ExodusNoMore : Msg.GoodDay);

@@ -824,6 +824,32 @@ those builds and a modern developer sensibility.
   two are alike. One swing sound, varied at play time, stands in for the
   Mac's four.
 
+## RG35XX (MiaUI) port
+
+A native RG35XX build of the same game lives in this repository, adapted
+from [`miaui-cfw/ultima3-rg35xx`](https://github.com/miaui-cfw/ultima3-rg35xx).
+It runs upstream's game logic unmodified under QuickJS-ng inside a small
+C/SDL2/GLES2 host. See `.github/README.md` for the build and pak layout.
+
+To build it you need the submodules it pins:
+
+    git submodule update --init
+    ./build.sh image   # then ./build.sh release
+
+The build depends on Docker (the JS image and the ARM cross-toolchain image),
+and its outputs land under `build/`.
+
+### Licensing of the RG35XX port
+
+This repository is released under the **MIT License** (see `LICENSE`). The
+RG35XX port's own code is third-party and **GPL-3.0-or-later**: the files under
+`host/`, `js/`, `docker/`, `testkit/`, `i18n/`, `tools/spanishfonts.py` and
+`build.sh` (each carries an `SPDX-License-Identifier: GPL-3.0-or-later` tag;
+the full text is `LICENSE-rg35xx-gpl3.txt`). They are GPL, not MIT, and are
+distributed under their own terms. Upstream (`third_party/ultima3`) is MIT and
+QuickJS-ng (`third_party/quickjs-ng`) is MIT; the Spanish translation and the
+port's tools are GPL-3.
+
 ## Installing from a terminal
 
 On a Steam Deck (Konsole, in Desktop Mode) or any Linux with Flatpak, the

@@ -1,0 +1,39 @@
+# Phase 5, the Audio settings (upstream's audioMenu and level dials), from the title's Settings:
+# Sound FX goes round to Lairware; the FX level dial down three steps, each heard (a Lairware footstep, decoded and
+# resampled at its first play), kept with A; the Music level dial down two, put back with B; Music off and on again.
+# The settings file then holds soundSet Lairware, effectsLevel 7, musicLevel 10, music true (the runner checks it).
+expect OPTIONS:
+press DOWN 2
+cursor Settings
+press A
+press DOWN 3
+cursor Audio
+press A
+cursor Sound FX: Standard
+press A
+cursor Sound FX: Lairware
+press DOWN
+cursor FX level: 100%
+press A
+expect 100%  up/down
+press DOWN 3
+expect 70%  up/down
+press A
+cursor FX level: 70%
+press DOWN 2
+cursor Music level: 100%
+press A
+press DOWN 2
+expect 80%  up/down
+press B
+cursor Music level: 100%
+press UP
+cursor Music: On
+press A
+cursor Music: Off
+press A
+cursor Music: On
+press B
+press B
+cursor Journey onward
+quit

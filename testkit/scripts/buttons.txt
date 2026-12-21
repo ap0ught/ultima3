@@ -1,0 +1,15 @@
+# The A/B rule on the real pad: driven by evtap from outside (testkit/phase1.sh buttons), the script only watches.
+# DOWN moves to Organize; A (right face button) must open it; B (bottom) must come back; DOWN, DOWN to Settings,
+# A opens it, B closes it. A B that accepted, or an A that backed out, never reaches the screen waited for.
+expect OPTIONS:
+cursor Journey onward
+mark ready
+untilcursor Organize a party
+until PARTY ORGANIZATION
+cursor Create a character
+until FROM THE DEPTHS
+untilcursor Settings
+until Auto combat
+untilcursor Journey onward
+mark passed
+quit

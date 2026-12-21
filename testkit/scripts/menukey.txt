@@ -1,0 +1,8 @@
+# The physical MENU button (evtap 316 from phase1.sh menukey): the first press puts the title's cursor on Quit;
+# the second quits (exit 0). The script only watches.
+expect OPTIONS:
+cursor Journey onward
+mark ready
+untilcursor Quit
+mark on-quit
+wait 600000

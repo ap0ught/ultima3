@@ -1,0 +1,6 @@
+# The title screen comes up and answers the pad.
+idle
+shot title
+expect OPTIONS:
+press DOWN
+shot title-down

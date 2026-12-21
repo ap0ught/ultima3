@@ -735,6 +735,16 @@ export class World {
   legOverheads: { name: string; planned: number; actual: number }[] = [];
   /** Planner leg currently travelling (runAutoplay sets it; null outside legs). */
   currentLegName: string | null = null;
+  /** Set when the player presses Pause/Escape during auto-journey: breaks out to the Pause menu without disarming auto-journey. */
+  pauseRequested: boolean = false;
+  /** Set when the auto-journey destination changes mid-run: breaks out so the new destination is picked up. */
+  autoJourneyRestartRequested: boolean = false;
+  /** The autoplay's current thought / reasoning line (updated in real time by runAutoplay). */
+  autoplayThought: string | null = null;
+  /** Last shop interaction (type + brief description), for the debug dashboard. */
+  lastShopEvent: string | null = null;
+  /** Current combat summary (null when not in combat), for the debug dashboard. */
+  combatSummary: string | null = null;
   /** Total combat rounds fought (CombatState.round summed at combat end). */
   fightRoundsTotal = 0;
   /** Gold spends that took plannerGold below the resurrection reserve. */

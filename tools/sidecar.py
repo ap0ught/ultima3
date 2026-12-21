@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Sidecar: receives live game-state POSTs from the web game (?debug=1), keeps a
+rolling telemetry history, and serves a live debugging dashboard (AIBeats-style:
+objective, live state, frame-by-frame log) at http://127.0.0.1:8765/.
+
+Run alongside the game:
+  python3 tools/sidecar.py
+  # game URL: http://localhost:5173/?seed=31&new&autoplay=1&debug=1
+  # dashboard: http://127.0.0.1:8765/
+"""
+import http.server
+import json
+import os
+import threading
+import time
+from collections import deque
+
+STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "state.json")
+PORT = 8765
+HISTORY = deque(maxlen=40)
+LATEST = {"thought": "—", "goal": "—"}
+
+LAUNCHER_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultima III — Launcher</title>
+<style>
+  body { margin: 0; background: #0b0e14; color: #d7dde8; font-family: 'DejaVu Sans Mono', 'Consolas', monospace; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .box { background: #131823; border: 1px solid #232a3a; border-radius: 10px; padding: 28px 36px; max-width: 560px; }
+  h1 { margin: 0 0 8px; color: #7fb3ff; font-size: 18px; }
+  p { color: #a5b4fc; line-height: 1.5; }
+  button { background: #7fb3ff; color: #0b0e14; border: none; padding: 10px 18px; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; margin: 6px 4px; }
+  button.secondary { background: #1d2330; color: #d7dde8; }
+  .note { font-size: 12px; color: #6b7280; margin-top: 12px; }
+  .status { margin-top: 14px; font-size: 12px; color: #4ade80; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Ultima III — Live Debug Launcher</h1>
+  <p>Opens the game (with <code>?debug=1</code> so state is posted) and the live dashboard side by side, prepped and ready to run.</p>
+  <button onclick="launch()">Launch game + dashboard</button>
+  <button class="secondary" onclick="window.open('http://127.0.0.1:8765/dashboard','_blank')">Dashboard only</button>
+  <div class="note">Game URL: <code id="gurl"></code></div>
+  <div class="status" id="st"></div>
+</div>
+<script>
+  const seed = new URLSearchParams(location.search).get('seed') || '31';
+  const gurl = `http://127.0.0.1:5173/?seed=${seed}&new&debug=1`;
+  document.getElementById('gurl').textContent = gurl;
+  function launch() {
+    const w = window.screen.availWidth, h = window.screen.availHeight;
+    const gw = Math.floor(w * 0.55), gh = h - 60;
+    window.open(gurl, 'game', `width=${gw},height=${gh},left=0,top=0`);
+    window.open('http://127.0.0.1:8765/dashboard', 'dash', `width=${w-gw},height=${gh},left=${gw},top=0`);
+    document.getElementById('st').textContent = 'Launched. If pop-ups were blocked, allow them and retry.';
+  }
+</script>
+</body>
+</html>
+"""
+DASHBOARD_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultima III — Live Debug Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0e14; color: #d7dde8; font-family: 'DejaVu Sans Mono', 'Consolas', monospace; font-size: 13px; }
+  header { padding: 10px 16px; background: #131823; border-bottom: 1px solid #232a3a; display: flex; align-items: center; gap: 12px; }
+  header h1 { margin: 0; font-size: 15px; color: #7fb3ff; }
+  header .dot { width: 10px; height: 10px; border-radius: 50%; background: #3a3f4b; }
+  header .dot.live { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+  .grid { display: grid; grid-template-columns: 1fr 320px; gap: 12px; padding: 12px; }
+  .card { background: #131823; border: 1px solid #232a3a; border-radius: 8px; padding: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7fb3ff; }
+  .thought { font-size: 16px; color: #fbbf24; line-height: 1.3; min-height: 40px; }
+  .goal { font-size: 13px; color: #a5b4fc; margin-top: 4px; }
+  .stat { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #1d2330; }
+  .stat .k { color: #7fb3ff; }
+  .stat .v { color: #e7ecf5; }
+  .marks { display: flex; gap: 6px; margin-top: 6px; }
+  .mark { padding: 2px 8px; border-radius: 4px; background: #1d2330; color: #6b7280; font-size: 11px; }
+  .mark.on { background: #1e3a2a; color: #4ade80; }
+  .log { height: 360px; overflow-y: auto; font-size: 11px; line-height: 1.4; }
+  .log .row { padding: 2px 0; border-bottom: 1px solid #1a1f2b; display: flex; gap: 8px; }
+  .log .t { color: #6b7280; min-width: 70px; }
+  .log .m { color: #d7dde8; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log .row.new .m { color: #fbbf24; }
+  .controller { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+  .btn { text-align: center; padding: 6px 4px; border-radius: 4px; background: #1d2330; color: #6b7280; font-size: 11px; }
+  .btn.on { background: #fbbf24; color: #0b0e14; font-weight: bold; }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot" id="dot"></div>
+  <h1>Ultima III — Live Debug Dashboard</h1>
+  <span id="status" style="color:#6b7280">waiting for game…</span>
+</header>
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>🧠 Current thought</h2>
+      <div class="thought" id="thought">—</div>
+      <div class="goal" id="goal">—</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>📜 Telemetry (frame log)</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>💾 Live state</h2>
+      <div class="stat"><span class="k">Seed</span><span class="v" id="seed">—</span></div>
+      <div class="stat"><span class="k">Cheats</span><span class="v" id="cheats">none</span></div>
+      <div class="stat"><span class="k">Gold</span><span class="v" id="gold">—</span></div>
+      <div class="stat"><span class="k">Food</span><span class="v" id="food">—</span></div>
+      <div class="stat"><span class="k">Location</span><span class="v" id="loc">—</span></div>
+      <div class="stat"><span class="k">Map</span><span class="v" id="map">—</span></div>
+      <div class="stat"><span class="k">Moves</span><span class="v" id="moves">—</span></div>
+      <div class="stat"><span class="k">Auto</span><span class="v" id="auto">—</span></div>
+      <div class="stat"><span class="k">Last shop</span><span class="v" id="shop">—</span></div>
+      <div class="stat"><span class="k">Combat</span><span class="v" id="combat">—</span></div>
+      <div class="marks" id="marks"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>🕹️ Activity</h2>
+      <div id="activity" style="color:#a5b4fc">—</div>
+      <div class="controller">
+        <div class="btn" id="bN">N</div><div class="btn" id="bS">S</div>
+        <div class="btn" id="bE">E</div><div class="btn" id="bW">W</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let lastThought = null, lastLoc = null, lastLogTime = 0;
+const logEl = document.getElementById('log');
+function row(t, m, cls) {
+  const r = document.createElement('div');
+  r.className = 'row ' + (cls||'');
+  r.innerHTML = `<span class="t">${t}</span><span class="m">${m}</span>`;
+  return r;
+}
+async function poll() {
+  try {
+    const r = await fetch('/state');
+    const s = await r.json();
+    document.getElementById('dot').classList.add('live');
+    document.getElementById('status').textContent = 'live';
+    const loc = (s.x ?? '?') + ',' + (s.y ?? '?');
+    document.getElementById('thought').textContent = (s.thought || '—') + '  @ ' + loc;
+    document.getElementById('goal').textContent = s.goal || '';
+    document.getElementById('seed').textContent = s.seed ?? '—';
+    document.getElementById('cheats').textContent = (s.cheats && s.cheats.length) ? s.cheats.join(', ') : 'none';
+    document.getElementById('gold').textContent = s.gold ?? '—';
+    document.getElementById('food').textContent = s.food ?? '—';
+    document.getElementById('loc').textContent = (s.x ?? '?') + ',' + (s.y ?? '?');
+    document.getElementById('map').textContent = s.map ?? '—';
+    document.getElementById('moves').textContent = s.moves ?? '—';
+    document.getElementById('auto').textContent = s.autoJourney ? 'ON' : 'off';
+    document.getElementById('shop').textContent = s.lastShop || '—';
+    document.getElementById('combat').textContent = s.combat || '—';
+    const marks = s.marks || [];
+    const marksEl = document.getElementById('marks');
+    marksEl.innerHTML = marks.map((m,i) => `<span class="mark ${m?'on':''}">M${i+1}:${m}</span>`).join('');
+    // telemetry: log on thought change OR location change, throttled ~1s
+    const now = Date.now();
+    const locChanged = loc !== lastLoc;
+    const thoughtChanged = s.thought && s.thought !== lastThought;
+    if ((thoughtChanged || locChanged) && (now - lastLogTime > 1000)) {
+      const t = new Date().toLocaleTimeString();
+      const entry = (s.thought || '—') + '  @' + loc + (s.activity ? '  [' + s.activity + ']' : '');
+      const r = row(t, entry);
+      r.classList.add('new');
+      logEl.prepend(r);
+      while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
+      lastThought = s.thought;
+      lastLoc = loc;
+      lastLogTime = now;
+    }
+    // activity: movement direction / combat / idle
+    document.getElementById('activity').textContent = s.activity || (s.location === 3 ? 'Dungeon' : (s.location === 4 ? 'Combat' : 'Surface'));
+  } catch (e) {
+    document.getElementById('dot').classList.remove('live');
+    document.getElementById('status').textContent = 'no data';
+  }
+}
+setInterval(poll, 250);
+poll();
+</script>
+</body>
+</html>
+"""
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        data = self.rfile.read(n)
+        try:
+            obj = json.loads(data)
+            with open(STATE_FILE, "w") as f:
+                json.dump(obj, f)
+            HISTORY.appendleft({"t": time.time(), **obj})
+            LATEST.update(obj)
+        except Exception:
+            pass
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/state":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps(LATEST).encode())
+        elif self.path == "/history":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps(list(HISTORY)).encode())
+        elif self.path == "/dashboard":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(DASHBOARD_HTML.encode())
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(LAUNCHER_HTML.encode())
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+def main():
+    http.server.ThreadingHTTPServer.allow_reuse_address = True
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    print(f"sidecar listening on 127.0.0.1:{PORT}")
+    print(f"  state file: {STATE_FILE}")
+    print(f"  dashboard:  http://127.0.0.1:{PORT}/")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()

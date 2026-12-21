@@ -1,0 +1,5195 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-20T20:08:11.327Z",
+  "head": {
+    "commit": "dirty",
+    "branch": "main",
+    "dirty": true
+  },
+  "input": {
+    "seed": 31,
+    "party": "standard",
+    "rules": "modern",
+    "cheats": [],
+    "reserve": "off",
+    "maxMoves": 1000000,
+    "maxMs": 600000
+  },
+  "outcome": {
+    "seed": 31,
+    "end": "failed",
+    "moves": 49528,
+    "ms": 15788,
+    "goals": [
+      "kings",
+      "exotics",
+      "ambrosia"
+    ],
+    "detail": "last goal ambrosia; map 400 loc 3 at 51,21 shape 7e gold 1796 food 8 alive 4 hp[G300/300 G200/200 G200/200 G200/200] marks 80/80/80/80 goal ambrosia gold1796 food8 keys4 gems0 powders0 torches14 eq[T15/7 F15/7 C15/7 W15/7]",
+    "signature": "failed goal=ambrosia stall=journey:blocked-person m400@51,21 loc3 sh7e mk80/80/80/80 cards0 ex4/4+all",
+    "invariants": {
+      "map": 400,
+      "loc": 3,
+      "x": 51,
+      "y": 21,
+      "shape": 126,
+      "alive": 4,
+      "marks": "80/80/80/80",
+      "marksMask": 128,
+      "cards": 0,
+      "exoticWeapons": 4,
+      "exoticArmour": 4,
+      "hasAllExotics": true,
+      "serpentParted": false,
+      "ambrosia": false,
+      "gold": 1796,
+      "food": 8,
+      "torches": 14,
+      "keys": 4,
+      "gems": 0,
+      "lastStall": "journey:blocked-person"
+    },
+    "tail": "North\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\nNorth\n",
+    "trace": [
+      "grind round 1: xp+0 (total 0) maxHP 100-100 alive 4 minHP 65% gold 60 at 34,16 map420",
+      "grind round 2: xp+0 (total 0) maxHP 100-100 alive 4 minHP 100% gold 60 at 34,16 map420",
+      "grind round 3: xp+0 (total 0) maxHP 100-100 alive 4 minHP 100% gold 60 at 34,16 map420",
+      "fight shape50 v2 loc0 moves4220 rounds~8 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 4: xp+8 (total 8) maxHP 100-100 alive 4 minHP 100% gold 143 at 13,4 map420",
+      "fight shape50 v2 loc0 moves4268 rounds~6 pre[T100/100m0 F100/100m0 C100/100m22 W100/100m23] deaths[]",
+      "grind round 5: xp+16 (total 24) maxHP 100-100 alive 4 minHP 100% gold 143 at 20,16 map420",
+      "grind round 6: xp+0 (total 24) maxHP 100-100 alive 4 minHP 100% gold 143 at 20,16 map420",
+      "fight shape48 v1 loc0 moves4852 rounds~6 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape46 v0 loc0 moves4932 rounds~13 pre[T100/100m0 F98/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 7: xp+50 (total 74) maxHP 100-100 alive 4 minHP 100% gold 175 at 20,22 map420",
+      "fight shape48 v0 loc0 moves5296 rounds~13 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape46 v0 loc0 moves5336 rounds~12 pre[T100/100m0 F100/100m0 C94/100m10 W100/100m13] deaths[]",
+      "grind round 8: xp+43 (total 117) maxHP 100-100 alive 4 minHP 91% gold 282 at 29,25 map420",
+      "fight shape50 v0 loc0 moves5656 rounds~4 pre[T100/100m0 F100/100m0 C96/100m25 W100/100m25] deaths[]",
+      "fight shape30 v0 loc0 moves5756 rounds~10 pre[T100/100m0 F100/100m0 C98/100m25 W100/100m25] deaths[]",
+      "grind round 9: xp+24 (total 141) maxHP 100-100 alive 4 minHP 91% gold 354 at 30,7 map420",
+      "fight shape48 v2 loc0 moves5932 rounds~6 pre[T95/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape48 v1 loc0 moves5952 rounds~1 pre[T85/100m0 F97/100m0 C100/100m24 W100/100m25] deaths[]",
+      "fight shape50 v0 loc0 moves6104 rounds~1 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape46 v0 loc0 moves6148 rounds~10 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 10: xp+61 (total 202) maxHP 100-100 alive 4 minHP 86% gold 477 at 38,26 map420",
+      "fight shape50 v0 loc0 moves6272 rounds~19 pre[T100/100m0 F93/100m0 C100/100m21 W100/100m25] deaths[]",
+      "grind round 11: xp+28 (total 230) maxHP 100-100 alive 4 minHP 69% gold 540 at 38,15 map420",
+      "grind round 12: xp+0 (total 230) maxHP 100-100 alive 4 minHP 97% gold 139 at 38,13 map420",
+      "fight shape50 v0 loc0 moves7524 rounds~1 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 13: xp+20 (total 250) maxHP 100-100 alive 4 minHP 100% gold 176 at 38,32 map420",
+      "grind round 14: xp+0 (total 250) maxHP 100-100 alive 4 minHP 100% gold 176 at 39,26 map420",
+      "fight shape50 v2 loc0 moves8240 rounds~3 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 15: xp+28 (total 278) maxHP 100-100 alive 4 minHP 100% gold 328 at 39,19 map420",
+      "fight shape46 v0 loc0 moves8392 rounds~12 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 16: xp+40 (total 318) maxHP 100-100 alive 4 minHP 74% gold 388 at 39,27 map420",
+      "grind round 17: xp+0 (total 318) maxHP 100-100 alive 4 minHP 96% gold 388 at 39,26 map420",
+      "grind round 18: xp+0 (total 318) maxHP 100-100 alive 4 minHP 100% gold 388 at 39,26 map420",
+      "fight shape46 v2 loc0 moves8996 rounds~13 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 19: xp+25 (total 343) maxHP 100-100 alive 4 minHP 95% gold 437 at 39,9 map420",
+      "fight shape50 v0 loc0 moves9364 rounds~6 pre[T100/100m0 F99/100m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape48 v0 loc0 moves9384 rounds~1 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 20: xp+19 (total 362) maxHP 100-100 alive 4 minHP 100% gold 513 at 39,14 map420",
+      "grind round 21: xp+0 (total 362) maxHP 100-100 alive 4 minHP 100% gold 513 at 39,14 map420",
+      "fight shape48 v0 loc0 moves9888 rounds~9 pre[T100/100m0 F100/100m0 C100/100m25 W100/100m25] deaths[]",
+      "grind round 22: xp+18 (total 380) maxHP 100-100 alive 4 minHP 93% gold 600 at 39,16 map420",
+      "fight shape50 v0 loc0 moves14028 rounds~13 pre[T200/200m0 F200/200m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape50 v0 loc0 moves14256 rounds~7 pre[T200/200m0 F200/200m0 C96/100m25 W100/100m25] deaths[]",
+      "grind round 1: xp+40 (total 420) maxHP 100-200 alive 4 minHP 93% gold 1803 at 9,31 map420",
+      "fight shape48 v0 loc0 moves15228 rounds~9 pre[T197/200m0 F200/200m0 C100/100m25 W100/100m25] deaths[]",
+      "fight shape48 v0 loc0 moves16660 rounds~4 pre[T200/200m0 F197/200m0 C100/100m25 W200/200m25] deaths[]",
+      "grind round 2: xp+33 (total 453) maxHP 100-200 alive 4 minHP 99% gold 2058 at 34,22 map420",
+      "fight shape50 v0 loc0 moves16804 rounds~5 pre[T200/200m0 F200/200m0 C100/100m25 W200/200m25] deaths[]",
+      "grind round 3: xp+28 (total 481) maxHP 100-200 alive 4 minHP 100% gold 2058 at 34,21 map420",
+      "grind round 4: xp+0 (total 481) maxHP 100-200 alive 4 minHP 100% gold 1907 at 45,18 map420",
+      "grind round 5: xp+0 (total 481) maxHP 200-200 alive 4 minHP 100% gold 1761 at 45,18 map420",
+      "grind round 6: xp+0 (total 481) maxHP 200-200 alive 4 minHP 100% gold 1761 at 40,40 map420",
+      "fight shape50 v2 loc0 moves22020 rounds~3 pre[T200/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "fight shape46 v2 loc0 moves22024 rounds~9 pre[T200/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "fight shape50 v0 loc0 moves22028 rounds~4 pre[T193/200m0 F199/200m0 C180/200m21 W200/200m3] deaths[]",
+      "fight shape48 v0 loc0 moves22116 rounds~4 pre[T196/200m0 F200/200m0 C183/200m25 W200/200m25] deaths[]",
+      "grind round 7: xp+84 (total 565) maxHP 200-200 alive 4 minHP 94% gold 1937 at 46,49 map420",
+      "grind round 8: xp+42 (total 607) maxHP 200-200 alive 4 minHP 95% gold 1937 at 43,30 map420",
+      "fight shape40 v2 loc0 moves22784 rounds~6 pre[T192/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "fight shape46 v2 loc0 moves23008 rounds~8 pre[T198/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 9: xp+59 (total 666) maxHP 200-200 alive 4 minHP 92% gold 2095 at 41,7 map420",
+      "grind round 10: xp+0 (total 666) maxHP 200-200 alive 4 minHP 95% gold 2095 at 41,8 map420",
+      "grind round 11: xp+0 (total 666) maxHP 200-200 alive 4 minHP 100% gold 2132 at 43,22 map420",
+      "fight shape30 v0 loc0 moves23772 rounds~4 pre[T200/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 12: xp+5 (total 671) maxHP 200-200 alive 4 minHP 100% gold 2132 at 40,40 map420",
+      "grind round 13: xp+0 (total 671) maxHP 200-200 alive 4 minHP 100% gold 2132 at 41,28 map420",
+      "fight shape44 v0 loc0 moves24200 rounds~5 pre[T200/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 14: xp+30 (total 701) maxHP 200-200 alive 4 minHP 100% gold 2218 at 52,25 map420",
+      "grind round 15: xp+20 (total 721) maxHP 200-200 alive 4 minHP 100% gold 1898 at 34,16 map420",
+      "fight shape48 v1 loc0 moves25676 rounds~5 pre[T200/200m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 16: xp+6 (total 727) maxHP 200-200 alive 4 minHP 99% gold 1942 at 33,16 map420",
+      "grind round 17: xp+0 (total 727) maxHP 200-300 alive 4 minHP 100% gold 1868 at 45,18 map420",
+      "grind round 18: xp+0 (total 727) maxHP 200-300 alive 4 minHP 100% gold 1868 at 45,18 map420",
+      "grind round 19: xp+0 (total 727) maxHP 200-300 alive 4 minHP 100% gold 1868 at 40,40 map420",
+      "fight shape46 v1 loc0 moves28688 rounds~6 pre[T300/300m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 20: xp+10 (total 737) maxHP 200-300 alive 4 minHP 98% gold 1868 at 29,35 map420",
+      "fight shape44 v2 loc0 moves28736 rounds~16 pre[T294/300m0 F200/200m0 C200/200m25 W200/200m25] deaths[]",
+      "grind round 21: xp+60 (total 797) maxHP 200-300 alive 4 minHP 49% gold 1868 at 26,36 map420",
+      "fight shape48 v2 loc0 moves35068 rounds~7 pre[T298/300m0 F143/200m0 C175/200m25 W200/200m25] deaths[]",
+      "ambrosia entry done: leg=failed cards 0/4 casters[C INT5/WIS25 W INT25/WIS5] gold 1796gp unlock-need 5000gp"
+    ],
+    "tombstones": [],
+    "stalls": [
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 30,
+        "y": 7,
+        "movesAtStall": 5708,
+        "inventory": {
+          "equippedWeapon": 1,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 354,
+            "foodHundredths": 24200,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 38,
+        "y": 15,
+        "movesAtStall": 6236,
+        "inventory": {
+          "equippedWeapon": 1,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 540,
+            "foodHundredths": 18640,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 19,
+        "movesAtStall": 8304,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 328,
+            "foodHundredths": 26460,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 9,
+        "movesAtStall": 9048,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 437,
+            "foodHundredths": 18740,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 26,
+        "movesAtStall": 9436,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 513,
+            "foodHundredths": 14820,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 14,
+        "movesAtStall": 9484,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 513,
+            "foodHundredths": 14340,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 28,
+        "movesAtStall": 9940,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 600,
+            "foodHundredths": 9660,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 39,
+        "y": 16,
+        "movesAtStall": 9988,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 600,
+            "foodHundredths": 9180,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 32,
+        "y": 50,
+        "movesAtStall": 10968,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 86,
+            "foodHundredths": 39040,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 53,
+        "movesAtStall": 11016,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 86,
+            "foodHundredths": 38920,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 41,
+        "movesAtStall": 11064,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 86,
+            "foodHundredths": 38800,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 11564,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 86,
+            "foodHundredths": 37560,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "exotics",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 19,
+        "y": 44,
+        "movesAtStall": 12604,
+        "inventory": {
+          "equippedWeapon": 6,
+          "equippedArmour": 2,
+          "bagWeapons": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4
+          ],
+          "supplies": {
+            "gold": 86,
+            "foodHundredths": 31560,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": true,
+          "betterArmourInBag": true
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 9,
+        "y": 33,
+        "movesAtStall": 14108,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1711,
+            "foodHundredths": 37920,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 15852,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1986,
+            "foodHundredths": 35140,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 32,
+        "y": 50,
+        "movesAtStall": 17936,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1907,
+            "foodHundredths": 38640,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 39,
+        "movesAtStall": 17984,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1907,
+            "foodHundredths": 38520,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 35,
+        "y": 29,
+        "movesAtStall": 18032,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1907,
+            "foodHundredths": 38400,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 18496,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1907,
+            "foodHundredths": 37240,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 32,
+        "y": 50,
+        "movesAtStall": 20440,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1761,
+            "foodHundredths": 38640,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 57,
+        "movesAtStall": 20488,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1761,
+            "foodHundredths": 38520,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 45,
+        "movesAtStall": 20536,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1761,
+            "foodHundredths": 38400,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 21064,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1761,
+            "foodHundredths": 37080,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 46,
+        "y": 49,
+        "movesAtStall": 22080,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1937,
+            "foodHundredths": 31160,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 43,
+        "y": 16,
+        "movesAtStall": 22836,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 2020,
+            "foodHundredths": 23320,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 43,
+        "y": 22,
+        "movesAtStall": 23448,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            1,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 2132,
+            "foodHundredths": 17120,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 52,
+        "y": 25,
+        "movesAtStall": 24252,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            1,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 2218,
+            "foodHundredths": 9000,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:420",
+        "place": "Sosaria",
+        "x": 33,
+        "y": 16,
+        "movesAtStall": 25752,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1942,
+            "foodHundredths": 36000,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 32,
+        "y": 50,
+        "movesAtStall": 26828,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1868,
+            "foodHundredths": 38680,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 39,
+        "movesAtStall": 26876,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1868,
+            "foodHundredths": 38560,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 33,
+        "y": 51,
+        "movesAtStall": 26924,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1868,
+            "foodHundredths": 38440,
+            "keys": 5,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 27464,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1868,
+            "foodHundredths": 37080,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:aside",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 35832,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 35080,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 36152,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 34280,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 36472,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 33480,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 36792,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 32680,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 37136,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 31800,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 37480,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 30960,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 37824,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 30080,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 38144,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 29280,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 38488,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 28440,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 38832,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 27560,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 39176,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 26720,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 39496,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 25920,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 39840,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 25040,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 40184,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 24200,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 40504,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 23400,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 40824,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 22600,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 41144,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 21800,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 41488,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 20920,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 41832,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 20080,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 42176,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 19200,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 42496,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 18400,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 42840,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 17560,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 43184,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 16680,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 43528,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 15840,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 43848,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 15040,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 44192,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 14160,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 44536,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 13320,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 44856,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 12520,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 45176,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 11720,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 45496,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 10920,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 45840,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 10040,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 46184,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 9200,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 46528,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 8320,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 46848,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 7520,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 47192,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 6680,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 47536,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 5800,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 47880,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 4960,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 48200,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 4160,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 48544,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 3280,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 48888,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 2440,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 49208,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 1640,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      },
+      {
+        "reason": "journey:blocked-person",
+        "goal": "ambrosia",
+        "areaKey": "map:400",
+        "place": "Lord British Castle",
+        "x": 51,
+        "y": 21,
+        "movesAtStall": 49528,
+        "inventory": {
+          "equippedWeapon": 15,
+          "equippedArmour": 7,
+          "bagWeapons": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bagArmour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "supplies": {
+            "gold": 1796,
+            "foodHundredths": 840,
+            "keys": 4,
+            "gems": 0,
+            "powders": 0,
+            "torches": 14
+          },
+          "mana": 0,
+          "betterWeaponInBag": false,
+          "betterArmourInBag": false
+        },
+        "cheatsActive": []
+      }
+    ],
+    "areaStats": {
+      "map:420": {
+        "moves": 3625,
+        "fights": 40,
+        "deaths": 0
+      },
+      "map:404": {
+        "moves": 1564,
+        "fights": 0,
+        "deaths": 0
+      },
+      "dungeon:418:L0": {
+        "moves": 50,
+        "fights": 0,
+        "deaths": 0
+      },
+      "dungeon:418:L1": {
+        "moves": 32,
+        "fights": 0,
+        "deaths": 0
+      },
+      "map:402": {
+        "moves": 349,
+        "fights": 0,
+        "deaths": 0
+      },
+      "map:400": {
+        "moves": 5132,
+        "fights": 0,
+        "deaths": 0
+      },
+      "map:407": {
+        "moves": 2015,
+        "fights": 0,
+        "deaths": 0
+      }
+    },
+    "horses": "none",
+    "milestones": [
+      "kings",
+      "exotics"
+    ],
+    "milestoneFiles": [
+      "31-kings.json",
+      "31-exotics.json"
+    ],
+    "amplifiedCasts": 0,
+    "amplifiedPurchases": 0,
+    "lifetime": {
+      "taken": 1245,
+      "healed": 1745,
+      "dealt": 9383,
+      "kills": 185,
+      "goldEarned": 4122,
+      "goldSpent": 2926
+    },
+    "efficiency": {
+      "fights": 40,
+      "rounds": 303,
+      "xpGained": 824,
+      "levelsGained": 6,
+      "journey": {
+        "steps": 6116,
+        "planned": 9873,
+        "passes": 26,
+        "asides": 496,
+        "noProgress": 1740
+      },
+      "legOverheads": [
+        {
+          "name": "kings",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "kings",
+          "planned": 31,
+          "actual": 31
+        },
+        {
+          "name": "kings",
+          "planned": 31,
+          "actual": 31
+        },
+        {
+          "name": "kings",
+          "planned": 69,
+          "actual": 69
+        },
+        {
+          "name": "kings",
+          "planned": 21,
+          "actual": 21
+        },
+        {
+          "name": "kings",
+          "planned": 50,
+          "actual": 50
+        },
+        {
+          "name": "kings",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "kings",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "exotics",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "exotics",
+          "planned": 31,
+          "actual": 26
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 9
+        },
+        {
+          "name": "exotics",
+          "planned": 19,
+          "actual": 19
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 7
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 6,
+          "actual": 6
+        },
+        {
+          "name": "exotics",
+          "planned": 4,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 23
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 11,
+          "actual": 19
+        },
+        {
+          "name": "exotics",
+          "planned": 23,
+          "actual": 20
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 8
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 12,
+          "actual": 12
+        },
+        {
+          "name": "exotics",
+          "planned": 64,
+          "actual": 64
+        },
+        {
+          "name": "exotics",
+          "planned": 52,
+          "actual": 54
+        },
+        {
+          "name": "exotics",
+          "planned": 45,
+          "actual": 49
+        },
+        {
+          "name": "exotics",
+          "planned": 11,
+          "actual": 15
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 14,
+          "actual": 19
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 7,
+          "actual": 7
+        },
+        {
+          "name": "exotics",
+          "planned": 6,
+          "actual": 7
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 13
+        },
+        {
+          "name": "exotics",
+          "planned": 3,
+          "actual": 8
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 7,
+          "actual": 17
+        },
+        {
+          "name": "exotics",
+          "planned": 3,
+          "actual": 3
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 14
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 14
+        },
+        {
+          "name": "exotics",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "exotics",
+          "planned": 61,
+          "actual": 65
+        },
+        {
+          "name": "exotics",
+          "planned": 35,
+          "actual": 38
+        },
+        {
+          "name": "exotics",
+          "planned": 38,
+          "actual": 32
+        },
+        {
+          "name": "exotics",
+          "planned": 45,
+          "actual": 45
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 72,
+          "actual": 73
+        },
+        {
+          "name": "exotics",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "exotics",
+          "planned": 49,
+          "actual": 49
+        },
+        {
+          "name": "exotics",
+          "planned": 56,
+          "actual": 54
+        },
+        {
+          "name": "exotics",
+          "planned": 28,
+          "actual": 28
+        },
+        {
+          "name": "exotics",
+          "planned": 3,
+          "actual": 6
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 38,
+          "actual": 61
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "exotics",
+          "planned": 2,
+          "actual": 2
+        },
+        {
+          "name": "exotics",
+          "planned": 15,
+          "actual": 15
+        },
+        {
+          "name": "exotics",
+          "planned": 45,
+          "actual": 51
+        },
+        {
+          "name": "exotics",
+          "planned": 10,
+          "actual": 8
+        },
+        {
+          "name": "exotics",
+          "planned": 47,
+          "actual": 54
+        },
+        {
+          "name": "exotics",
+          "planned": 42,
+          "actual": 42
+        },
+        {
+          "name": "exotics",
+          "planned": 51,
+          "actual": 57
+        },
+        {
+          "name": "ambrosia",
+          "planned": 54,
+          "actual": 52
+        },
+        {
+          "name": "ambrosia",
+          "planned": 61,
+          "actual": 61
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 2
+        },
+        {
+          "name": "ambrosia",
+          "planned": 15,
+          "actual": 15
+        },
+        {
+          "name": "ambrosia",
+          "planned": 45,
+          "actual": 51
+        },
+        {
+          "name": "ambrosia",
+          "planned": 61,
+          "actual": 61
+        },
+        {
+          "name": "ambrosia",
+          "planned": 64,
+          "actual": 68
+        },
+        {
+          "name": "ambrosia",
+          "planned": 96,
+          "actual": 95
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 49,
+          "actual": 49
+        },
+        {
+          "name": "ambrosia",
+          "planned": 56,
+          "actual": 56
+        },
+        {
+          "name": "ambrosia",
+          "planned": 20,
+          "actual": 15
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 13,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 40,
+          "actual": 40
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 23
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 58,
+          "actual": 64
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 114,
+          "actual": 114
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 40,
+          "actual": 40
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 23
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 78,
+          "actual": 80
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 49,
+          "actual": 49
+        },
+        {
+          "name": "ambrosia",
+          "planned": 54,
+          "actual": 54
+        },
+        {
+          "name": "ambrosia",
+          "planned": 38,
+          "actual": 27
+        },
+        {
+          "name": "ambrosia",
+          "planned": 11,
+          "actual": 19
+        },
+        {
+          "name": "ambrosia",
+          "planned": 28,
+          "actual": 31
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 14
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 2
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 9
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 28,
+          "actual": 40
+        },
+        {
+          "name": "ambrosia",
+          "planned": 32,
+          "actual": 21
+        },
+        {
+          "name": "ambrosia",
+          "planned": 13,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 20,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 35,
+          "actual": 38
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 40,
+          "actual": 40
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 23
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 13
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 10,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 1,
+          "actual": 1
+        },
+        {
+          "name": "ambrosia",
+          "planned": 36,
+          "actual": 36
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 23
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 49,
+          "actual": 50
+        },
+        {
+          "name": "ambrosia",
+          "planned": 56,
+          "actual": 54
+        },
+        {
+          "name": "ambrosia",
+          "planned": 38,
+          "actual": 27
+        },
+        {
+          "name": "ambrosia",
+          "planned": 11,
+          "actual": 18
+        },
+        {
+          "name": "ambrosia",
+          "planned": 29,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 27,
+          "actual": 28
+        },
+        {
+          "name": "ambrosia",
+          "planned": 45,
+          "actual": 45
+        },
+        {
+          "name": "ambrosia",
+          "planned": 20,
+          "actual": 22
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 10
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 19,
+          "actual": 19
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 17,
+          "actual": 17
+        },
+        {
+          "name": "ambrosia",
+          "planned": 19,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 27
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 17,
+          "actual": 17
+        },
+        {
+          "name": "ambrosia",
+          "planned": 19,
+          "actual": 25
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 17,
+          "actual": 17
+        },
+        {
+          "name": "ambrosia",
+          "planned": 25,
+          "actual": 19
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 17,
+          "actual": 17
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 19
+        },
+        {
+          "name": "ambrosia",
+          "planned": 4,
+          "actual": 4
+        },
+        {
+          "name": "ambrosia",
+          "planned": 23,
+          "actual": 33
+        },
+        {
+          "name": "ambrosia",
+          "planned": 11,
+          "actual": 11
+        },
+        {
+          "name": "ambrosia",
+          "planned": 52,
+          "actual": 49
+        },
+        {
+          "name": "ambrosia",
+          "planned": 61,
+          "actual": 62
+        },
+        {
+          "name": "ambrosia",
+          "planned": 64,
+          "actual": 66
+        },
+        {
+          "name": "ambrosia",
+          "planned": 96,
+          "actual": 103
+        },
+        {
+          "name": "ambrosia",
+          "planned": 6,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 55,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 122,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 120,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 176,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 178,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 180,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 177,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 175,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 177,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 207,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 102,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 122,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 122,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 120,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 120,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 277,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 277,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 279,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 209,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 102,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 332,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 122,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 120,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 120,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 278,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 176,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 174,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 181,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 179,
+          "actual": 41
+        },
+        {
+          "name": "ambrosia",
+          "planned": 102,
+          "actual": 41
+        }
+      ],
+      "reserveViolations": 0
+    }
+  },
+  "digest": "fde6cca582d3fba06823c537b268492ec0ac61f158c1dc03fb4715cfcc530000"
+}

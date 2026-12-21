@@ -316,6 +316,8 @@ export function postExoticsEquipSwaps(world: World): void {
 
 /** Mirrors `Shop()`. `shop` is the Y coordinate & 7; `member` is 0..3. */
 export async function shop(world: World, io: GameIO, shopNumber: number, member: number): Promise<void> {
+  const names = ['pub', 'grocer', 'healer', 'weapons', 'armour', 'guild', 'oracle', 'horses'];
+  world.lastShopEvent = `${names[shopNumber] ?? 'shop'} (entered)`;
   const p = world.member(member);
   switch (shopNumber) {
     case 0:
@@ -356,6 +358,7 @@ async function pub(world: World, io: GameIO): Promise<void> {
     }
     world.party.gold -= paid;
     const rumour = Math.min(9, Math.floor(paid / 10));
+    world.lastShopEvent = `pub: paid ${paid}gp, rumour ${rumour}`;
     io.print(world.resources.strings.Pub[rumour]);
     hearClue(world, `Pub:${rumour}`); // the journal's, noted after (interact.ts)
     io.printMessage(Msg.AnotherDrink);
@@ -387,6 +390,7 @@ export async function grocer(world: World, io: GameIO): Promise<void> {
     }
     world.party.gold -= amount;
     world.addFood(amount);
+    world.lastShopEvent = `grocer: +${amount} rations (-${amount}gp)`;
     io.updateStats();
     io.printMessage(Msg.AnythingElse);
     if (!(await yesNo(io))) {
@@ -546,6 +550,7 @@ async function equipmentShop(world: World, io: GameIO, p: PlayerRecord, isWeapon
       }
       world.equip(world.member(step.member), isWeapon, step.index);
     }
+    world.lastShopEvent = `${isWeapon ? 'weapons' : 'armour'}: auto-upgrade (${plan.length} steps)`;
     io.printMessage(Msg.HereYouAre);
     io.updateStats();
   };
@@ -718,6 +723,7 @@ async function guild(world: World, io: GameIO): Promise<void> {
     }
     world.party.gold -= cost;
     world.party[what] += quantity;
+    world.lastShopEvent = `guild: +${quantity} ${what} (-${cost}gp)`;
     io.printMessage(Msg.GuildAnythingElse);
     if (!(await yesNo(io))) {
       io.print('N\n\n');
@@ -745,6 +751,7 @@ async function oracle(world: World, io: GameIO): Promise<void> {
       return error(io);
     }
     world.party.gold -= cost;
+    world.lastShopEvent = `oracle: offering ${cost}gp`;
     io.print(world.resources.strings.Radrion[digit]);
     hearClue(world, `Radrion:${digit}`); // the journal's, noted after (interact.ts)
     io.printMessage(Msg.MoreOffering);

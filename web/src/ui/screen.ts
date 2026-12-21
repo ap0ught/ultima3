@@ -44,7 +44,7 @@ import { journalCard, journalSnapshot, journalTop, wordCard, type JournalLine } 
 import { TIPS, tipPages, type Tip } from '../game/tips.ts';
 import { CHEATS } from '../game/cheats.ts';
 import { journeyPlaces, autoJourneySelection, nextAutoSpeed, autoSpeedLabel } from '../game/autojourney.ts';
-import { MILESTONE_ORDER, MILESTONE_NAMES, milestoneByKey, restoreMilestoneSave } from '../game/autoplay.ts';
+import { MILESTONE_ORDER, MILESTONE_NAMES, milestoneByKey, restoreMilestoneSave, nextAutoplayGoal, goalLine } from '../game/autoplay.ts';
 import { localSave, milestoneSave } from '../game/save.ts';
 import { inPlayWay, updateLabel, wrapWords, type UpdateHook } from '../game/updateOffer.ts';
 import { Location } from '../game/party.ts';
@@ -358,6 +358,8 @@ export class Screen implements GameIO {
   private viewCovered = false;
   /** True while the in-game border is shown (false on the title screens). */
   private frameShown = false;
+  /** Whether the autoplay thoughts strip is currently drawn on row 22 (so we know to repaint the map when it goes away). */
+  private thoughtsShown = false;
   /** Text drawn on the current title screen, replayed when the graphics set changes. */
   private titleText: { x: number; y: number; text: string }[] = [];
   private lastFrame = 0;
@@ -2080,18 +2082,26 @@ export class Screen implements GameIO {
     const picked = await this.runMenu('Auto journey', options, 1, { row: 8, title: 'Auto journey' });
     const sel = autoJourneySelection(picked, inTown, places);
     if (!sel) return;
+    const wasRunning = w.autoJourneyRunning;
     if (sel.kind === 'off') {
       w.autoJourney = false;
       w.autoJourneyDestination = null;
+      w.autoplayThought = null;
     } else if (sel.kind === 'autoplay') {
       w.autoJourneyDestination = { kind: 'autoplay' };
       w.autoJourney = true;
+      w.autoplayThought = 'Full autoplay';
+      if (wasRunning) w.autoJourneyRestartRequested = true;
     } else if (sel.kind === 'town') {
       w.autoJourneyDestination = { kind: 'town' };
       w.autoJourney = true;
+      w.autoplayThought = 'Town routine';
+      if (wasRunning) w.autoJourneyRestartRequested = true;
     } else {
       w.autoJourneyDestination = { kind: 'place', name: sel.name };
       w.autoJourney = true;
+      w.autoplayThought = `→ ${sel.name}`;
+      if (wasRunning) w.autoJourneyRestartRequested = true;
     }
     w.onAutoJourneyChange?.();
   }
@@ -3309,6 +3319,7 @@ export class Screen implements GameIO {
       if (this.menu) drawMenu(this.ctx, this.gfx, this.cell, this.menu, (t) => this.caseLine(t));
       if (this.smoothMotion && this.glide.moving(time)) this.viewDirty = true; // the next frame, till all arrive
     }
+    this.showThoughts();
     this.nextStep(time);
   }
 
@@ -3666,6 +3677,7 @@ export class Screen implements GameIO {
     this.piece(Piece.CapRight, 17, 23);
     // MoreMessages 43..47 (1-based) are CALM WINDS, NORTH WIND ... WEST WIND.
     this.drawText((mm[42 + w.windDirection] ?? '').padEnd(10), 7, 23);
+    this.showThoughts();
   }
 
   /**
@@ -3674,6 +3686,45 @@ export class Screen implements GameIO {
    * Apple II showed them, and the party's food on the right.
    * (`DrawMoonGateStuff`, `DngInfo`)
    */
+  /**
+   * Autoplay "thoughts" line: drawn on the bottom row of the map (row 22), just
+   * above the wind indicator (row 23), showing where the autoplay is going, why,
+   * and what its current desire is. Only shown while Full autoplay is engaged;
+   * otherwise the strip is cleared so the map shows through.
+   */
+  showThoughts(): void {
+    if (!this.frameShown) return;
+    const w = this.world;
+    if (!w.autoJourney) {
+      // Make sure the map's bottom row comes back once autoplay stops.
+      if (this.thoughtsShown) {
+        this.thoughtsShown = false;
+        this.viewDirty = true;
+      }
+      return;
+    }
+    this.thoughtsShown = true;
+    const goal = nextAutoplayGoal(w);
+    // Prefer the live thought; fall back to the auto-journey destination (so a
+    // manually chosen destination shows immediately), then the current leg/goal.
+    let desire = w.autoplayThought;
+    if (!desire) {
+      const dest = w.autoJourneyDestination;
+      if (dest?.kind === 'place') desire = `→ ${dest.name}`;
+      else if (dest?.kind === 'town') desire = 'Town routine';
+      else if (dest?.kind === 'autoplay') desire = 'Full autoplay';
+      else desire = w.currentLegName ? w.currentLegName : goalLine(goal);
+    }
+    // Make it realtime: append where the party is so a long leg (e.g. "Kings:
+    // Dardin's Pit") still changes every step instead of freezing on screen.
+    const loc = ` ${w.x},${w.y}`;
+    const maxThought = 22 - loc.length;
+    const thought = maxThought > 6 ? desire.slice(0, maxThought) : desire.slice(0, 22);
+    const text = (thought + (maxThought > 6 ? loc : '')).padEnd(22);
+    this.black(1, 22, 22, 1);
+    this.drawText(text, 1, 22, '#a0d0ff');
+  }
+
   showMoons(): void {
     const w = this.world;
     if (!this.frameShown) return; // title screens have no status bar

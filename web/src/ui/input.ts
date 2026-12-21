@@ -99,6 +99,8 @@ export class Keyboard {
   onResume: ((pausedMs: number) => void) | null = null;
   /** Called on every key from any source, the gamepad included (audio is unlocked from here). */
   onInput: (() => void) | null = null;
+  /** The most recently pushed key (set in push()). Used by onInput handlers to decide whether to act. */
+  lastKey: string | null = null;
   /**
    * Consulted before `onInput` and queueing: returning true consumes the key
    * (main.ts uses it for live auto-journey speed keys [ ], which must neither
@@ -313,6 +315,7 @@ export class Keyboard {
   push(key: string, source?: InputSource): void {
     if (source) this.lastSource = source;
     this.lastInputAt = this.now();
+    this.lastKey = key;
     if (this.onSpeedKey?.(key)) {
       this.onKey?.(); // wake the screen, but no takeover, no queue, no waiter
       return;

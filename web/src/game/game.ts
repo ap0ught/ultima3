@@ -27,7 +27,7 @@ import { checkAllDead } from './death.ts';
 import { MapId } from '../data/resources.ts';
 import { inPlayNotice, wrapWords, type UpdateHook } from './updateOffer.ts';
 import { journeyToPlace, townRoutine, AUTO_PACE_MS } from './autojourney.ts';
-import { runAutoplay } from './autoplay.ts';
+import { runAutoplay, goalLine } from './autoplay.ts';
 
 /** How long the game waits for a key before passing the turn automatically (the original: ~5 seconds). */
 export const IDLE_PASS_MS = 5000;
@@ -183,7 +183,7 @@ export class Game {
    */
   private async runAutoJourney(): Promise<void> {
     const { world, io } = this;
-    const stop = () => !world.autoJourney;
+    const stop = () => !world.autoJourney || world.pauseRequested || world.autoJourneyRestartRequested;
     // Live accessor: `[` / `]` adjustAutoSpeed updates world.autoSpeed mid-run,
     // and each pause resolves the current speed instead of a startup snapshot.
     const paceMs = () => AUTO_PACE_MS[world.autoSpeed];
@@ -191,10 +191,35 @@ export class Game {
     // flag alone is set by the Pause picker while its menu is still open,
     // and menu keypresses there must not disarm what they just armed.
     world.autoJourneyRunning = true;
+    world.pauseRequested = false;
     try {
       const dest = world.autoJourneyDestination;
       if (dest?.kind === 'autoplay') {
-        const r = await runAutoplay(world, io, this.hooks, { shouldStop: stop, paceMs });
+        // Pause support: shouldStop also breaks when the player requests a pause
+        // or a destination change, so the Pause menu can open / the new
+        // destination can be picked up without disarming auto-journey.
+        const stopWithPause = () => !world.autoJourney || world.pauseRequested || world.autoJourneyRestartRequested;
+        const r = await runAutoplay(world, io, this.hooks, {
+          shouldStop: stopWithPause,
+          paceMs,
+          onGoal: (g) => {
+            world.autoplayThought = g === 'done' ? 'Autoplay done' : goalLine(g as any);
+          },
+          onProgress: (msg) => {
+            world.autoplayThought = msg;
+          },
+        });
+        if (world.pauseRequested) {
+          world.pauseRequested = false;
+          // Open the Pause menu; auto-journey stays armed (unless the user turned it off there).
+          if ((await io.showPause()) === 'Q') this.quit();
+          return;
+        }
+        if (world.autoJourneyRestartRequested) {
+          world.autoJourneyRestartRequested = false;
+          // Restart with the new destination (don't report "stopped").
+          return;
+        }
         this.autoJourneyDone(
           r.outcome === 'won'
             ? `Auto journey done (${r.goals.join(' > ')}): Exodus has fallen!`
@@ -205,7 +230,17 @@ export class Game {
         return;
       }
       if (dest?.kind === 'town' || (!dest && world.inTownOrCastle)) {
+        world.autoplayThought = 'Town routine';
         const r = await townRoutine(world, io, this.hooks, { shouldStop: stop, paceMs });
+        if (world.pauseRequested) {
+          world.pauseRequested = false;
+          if ((await io.showPause()) === 'Q') this.quit();
+          return;
+        }
+        if (world.autoJourneyRestartRequested) {
+          world.autoJourneyRestartRequested = false;
+          return;
+        }
         this.autoJourneyDone(r.stopped ? 'Auto journey stopped.' : 'Town routine done.');
         return;
       }
@@ -214,7 +249,17 @@ export class Game {
         world.onAutoJourneyChange?.();
         return;
       }
+      world.autoplayThought = `→ ${dest.name}`;
       const out = await journeyToPlace(world, io, dest.name, this.hooks, { shouldStop: stop, paceMs });
+      if (world.pauseRequested) {
+        world.pauseRequested = false;
+        if ((await io.showPause()) === 'Q') this.quit();
+        return;
+      }
+      if (world.autoJourneyRestartRequested) {
+        world.autoJourneyRestartRequested = false;
+        return;
+      }
       if (out.result === 'stopped') {
         // Taken over manually: the flag is already off; say nothing, the player's key is next.
         world.autoJourneyDestination = null;
@@ -236,6 +281,8 @@ export class Game {
       if (world.autoJourney) this.autoJourneyDone('Auto journey stopped.');
     } finally {
       world.autoJourneyRunning = false;
+      // Clear the live thought once the journey ends (manual play takes over).
+      world.autoplayThought = null;
     }
   }
 

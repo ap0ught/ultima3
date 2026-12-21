@@ -978,26 +978,16 @@ export async function grindUntilReady(
     // where the party actually stands, once per dry streak, keeping the
     // cap radius so the rescue hunt's own path stays inside the diamond.
     if (lowPayoffRounds >= RELOCATE_AFTER && relocations < MAX_RELOCATIONS) {
-      // Only relocate when the party can survive the trip: relocating while
-      // hurt burns a relocation attempt on a journey that stops at the 70%
-      // hurt line (and resets the payoff counter without moving). Deferring
-      // keeps the counter high so the move happens as soon as the party is
-      // healed, instead of wasting rounds.
-      const healthyEnough = aliveMembers(world).every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 7);
-      if (!healthyEnough) {
-        if (opts.onProgress) opts.onProgress(`grind move-on deferred: party hurt (low ${lowPayoffRounds}, reloc ${relocations})`);
-      } else {
-        const moved = await relocate();
-        relocations++;
-        lowPayoffRounds = 0;
-        dryRounds = 0;
-        reanchoredThisStreak = false;
-        if (moved === 'stopped') return 'stopped';
-        if (moved === 'dead') return 'dead';
-        if (moved === 'moved') anchor = { x: world.x, y: world.y };
-        if (opts.onProgress)
-          opts.onProgress(`grind move-on ${moved === 'moved' ? `to ${world.x},${world.y}` : moved} (relocation ${relocations})`);
-      }
+      const moved = await relocate();
+      relocations++;
+      lowPayoffRounds = 0;
+      dryRounds = 0;
+      reanchoredThisStreak = false;
+      if (moved === 'stopped') return 'stopped';
+      if (moved === 'dead') return 'dead';
+      if (moved === 'moved') anchor = { x: world.x, y: world.y };
+      if (opts.onProgress)
+        opts.onProgress(`grind move-on ${moved === 'moved' ? `to ${world.x},${world.y}` : moved} (relocation ${relocations})`);
     } else if (!gainedXp && dryRounds >= 4 && !reanchoredThisStreak) {
       // Local rescue first: the diamond edge can strand the party 1 square
       // from its prey (hunt 'hurt' via stopOutside every round). Move the

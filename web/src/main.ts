@@ -13,6 +13,7 @@ import { KEYBOARDS, learnLayout, type KeyboardLayout, type LayoutSource } from '
 import { loadResources } from './data/resources.ts';
 import { World, RULES, STARVATION_MODES, TIMER_MODES, type Rules, type Starvation, type Timer } from './game/world.ts';
 import { Game } from './game/game.ts';
+import { nextAutoplayGoal, goalLine } from './game/autoplay.ts';
 import { navBlockers, navFirstStep, navPath, navStepAside, isMovableNpc } from './game/navigate.ts';
 import { takeOverAutoJourney, adjustAutoSpeed, placeSquare, journeyPlaces } from './game/autojourney.ts';
 import { localSave, exportGame, parseExport, restoreExported, SAVE_KEY, milestoneSave } from './game/save.ts';
@@ -39,6 +40,7 @@ import { Attract } from './ui/attract.ts';
 import { GraphicsSet, loadImages } from './ui/graphics.ts';
 import { validFont, type FontChoice } from './ui/lettering.ts';
 import { INPUT_PACE_NAMES, Keyboard, type InputPace } from './ui/input.ts';
+import { Key } from './game/io.ts';
 import { LEVELS, SoundPlayer, SOUND_SETS, validLevel, type SoundSet } from './ui/sound.ts';
 import { TouchPad } from './ui/touch.ts';
 import { fullScreen } from './ui/fullScreen.ts';
@@ -273,8 +275,12 @@ async function start(): Promise<void> {
 
   const [resources, gfx, images] = await Promise.all([loadResources(), GraphicsSet.load(tiles), loadImages()]);
 
+  // Replay support: ?seed=N makes a new game deterministic (same seed as web/tools/sim
+  // seeded runs), so an autoplay run can be reproduced byte-for-byte for video capture.
+  const seedParam = params.get('seed');
+  const seed = seedParam !== null && seedParam !== '' ? Number(seedParam) : NaN;
   // The party never moves diagonally, as on the Apple II (the Mac's option stays in the code, unexposed).
-  const world = new World(resources);
+  const world = new World(resources, Number.isFinite(seed) ? seed : undefined);
   world.setDiagonalMoves(false);
   world.autoCombat = prefs.autoCombat;
   world.poisonKills = prefs.poisonKills;
@@ -290,6 +296,14 @@ async function start(): Promise<void> {
   world.mapMode = prefs.dungeonMap;
   // What the party has seen goes with the save (save.ts); a new game starts it blank.
   world.autoMap = new AutoMap();
+  // Replay support: ?autoplay=1 auto-engages Full autoplay (the Pause menu's Auto journey
+  // destination 'autoplay') so a seeded run plays itself for capture without manual input.
+  // It only takes effect once the party is formed and the rules are chosen (the game's
+  // normal flow); a manual keypress still takes over at any point.
+  if (params.has('autoplay')) {
+    world.autoJourney = true;
+    world.autoJourneyDestination = { kind: 'autoplay' };
+  }
 
   // Resume the saved game unless the URL asks for a new one (?new).
   const resumed = !params.has('new') && localSave.read(world);
@@ -329,7 +343,15 @@ async function start(): Promise<void> {
     unlockAudio();
     // Manual takeover (autojourney.ts takeOverAutoJourney): any keypress
     // while auto-journey is driving stops it at the next turn boundary.
-    takeOverAutoJourney(world);
+    // The Pause and Escape keys (focus loss, the Pause menu, backing out) do
+    // NOT disarm auto-journey by themselves; instead they request a pause,
+    // which breaks out of the running auto-journey to open the Pause menu and
+    // resumes it afterwards (if it is still on). Other keys take over.
+    if (keyboard.lastKey === Key.Pause || keyboard.lastKey === Key.Escape) {
+      world.pauseRequested = true;
+    } else {
+      takeOverAutoJourney(world);
+    }
   };
   // Live speed keys during a run: [ ] adjust the pace without takeover and
   // without dispatching as commands (consumed in Keyboard.push).
@@ -456,6 +478,51 @@ async function start(): Promise<void> {
     update,
     navigate: { navPath, navFirstStep, navStepAside, navBlockers, isMovableNpc, placeSquare, journeyPlaces },
   };
+  // Debug export: when ?debug=1, POST the live game state (thought, goal, gold, food,
+  // location, moves, marks) to a local sidecar server (tools/sidecar.py) so an
+  // external capture script can render a side panel. Fire-and-forget, non-blocking.
+  if (params.has('debug')) {
+    let prevX = world.x, prevY = world.y;
+    const postState = () => {
+      const goal = nextAutoplayGoal(world);
+      const marks = [0, 1, 2, 3].map((m) => (world.party.memberSlot(m) >= 0 ? world.member(m).marks : 0));
+      // Infer the last movement direction from the coordinate delta.
+      let activity = 'idle';
+      if (world.x !== prevX || world.y !== prevY) {
+        // constrain wraps; treat small deltas only
+        const adx = Math.abs(world.x - prevX) <= 1 ? world.x - prevX : 0;
+        const ady = Math.abs(world.y - prevY) <= 1 ? world.y - prevY : 0;
+        if (adx > 0) activity = 'East';
+        else if (adx < 0) activity = 'West';
+        else if (ady > 0) activity = 'South';
+        else if (ady < 0) activity = 'North';
+        prevX = world.x; prevY = world.y;
+      } else if (world.party.location === 4) {
+        activity = 'combat';
+      }
+      const body = JSON.stringify({
+        thought: world.autoplayThought ?? (world.currentLegName ? world.currentLegName : goalLine(goal)),
+        goal: goalLine(goal),
+        seed: Number.isFinite(seed) ? seed : null,
+        cheats: world.activeCheatLabels(),
+        gold: world.party.gold,
+        food: world.party.food,
+        x: world.x,
+        y: world.y,
+        map: world.current.id,
+        location: world.party.location,
+        moves: world.party.moves,
+        autoJourney: world.autoJourney,
+        lastShop: world.lastShopEvent,
+        combat: world.combat ? `round ${world.combat.round ?? 0}, marked ${world.combat.markedMember}, members ${world.combat.members?.length ?? 0}, enemies ${world.combat.monsters?.length ?? '?'}` : null,
+        marks,
+        activity,
+        time: new Date().toISOString(),
+      });
+      void fetch('http://127.0.0.1:8765/state', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }).catch(() => {});
+    };
+    window.setInterval(postState, 250);
+  }
   // Export and import: the save, with the map in it, as text, through the clipboard or a file.
   const transfer: Transfer = {
     export: () => (world.party.formed ? exportGame(world) : null),

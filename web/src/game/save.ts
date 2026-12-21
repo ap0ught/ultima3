@@ -117,6 +117,9 @@ function takeSettings(world: World, s: Partial<SavedSettings> | undefined): void
   for (const flag of ['poisonKills', 'balancedXp', 'shipHelp', 'snapTargets', 'autoCombat', 'quickFights', 'saveAtDeath'] as const) {
     if (typeof s[flag] === 'boolean') world[flag] = s[flag];
   }
+  // The XP bonus belongs to the Remastered rules and is session-only (not in SavedSettings, like the cheats),
+  // so derive it here: a restored Remastered game keeps its XP behaviour, and nothing else gains it.
+  world.xpBonus = world.rules === 'remastered';
   if (JSON.stringify(savedSettings(world)) !== before) world.onRulesChange?.();
 }
 

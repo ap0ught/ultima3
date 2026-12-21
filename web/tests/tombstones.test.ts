@@ -375,7 +375,7 @@ describe('tombstones', () => {
       world.member(0).status = 'A'; // a failed Surmandum left ashes
       world.party.gold = 2000;
       const io = new FakeIO(world.resources);
-      io.keys = ['4', 'Y', '1']; // Recalling (900gp), confirm, whom = member 1
+      io.keys = ['4', 'Y', '1']; // Recalling (free), confirm, whom = member 1
       await shop(world, io, 2, 2); // healer, payer member 2
       expect(world.member(0).status).toBe('G');
       world.hurt(world.member(0), 9999, 'Lava');

@@ -36,6 +36,10 @@ export interface SeedOptions {
   log?: boolean;
   retryEscalation?: string;
   retryArming?: string;
+  /** Exotics grind gate: living average max HP (autoplay's A/B knob). */
+  exoticsAvgMaxHp?: number;
+  /** Experience bonus (dangerous places pay more, growing totals less): New Exodus direction. */
+  xpBonus?: boolean;
   /** Write captured milestone saves as export JSON fixtures here (batch default; tests omit). */
   milestoneDir?: string;
 }
@@ -178,11 +182,13 @@ function hooks(world: World, io: BatchIO, trace: string[], log: boolean): TurnHo
 
 function applyRules(world: World, rules: string): void {
   world.poisonKills = rules === 'classic';
-  world.starvation = rules === 'classic' ? 'classic' : rules === 'modern' ? 'mild' : 'none';
+  world.starvation = rules === 'classic' ? 'classic' : rules === 'story' ? 'none' : 'mild';
   world.balancedXp = rules !== 'classic';
-  world.timer = rules === 'classic' ? 'fast' : rules === 'modern' ? 'slow' : 'off';
+  world.timer = rules === 'classic' ? 'fast' : rules === 'story' ? 'off' : 'slow';
   world.shipHelp = rules !== 'classic';
-  world.rules = rules === 'classic' ? 'classic' : rules === 'modern' ? 'modern' : 'story';
+  world.rules = rules === 'classic' ? 'classic' : rules === 'modern' ? 'modern' : rules === 'remastered' ? 'remastered' : 'story';
+  // Remastered carries the New Exodus XP bonus (menu.ts chooseRules does the same).
+  world.xpBonus = world.rules === 'remastered';
   world.party.rulesPending = false;
 }
 
@@ -341,6 +347,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   const world = newWorld(seed);
   standardParty(world, opts.party);
   applyRules(world, opts.rules);
+  if (opts.xpBonus) world.xpBonus = true;
   world.resurrectionReserveMode = opts.reserve;
   // Batch "try again": reload the most recently captured milestone (real save/load
   // semantics, preserves gear/marks/progress) instead of Lord British's mercy, which
@@ -385,6 +392,11 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       const id = MILESTONE_ORDER[i];
       if (!world.milestoneSaves[id]) continue;
       const restored = restoreMilestoneSave(world, id);
+      // xpBonus is session-only (like the cheats: not in SavedSettings, so a
+      // milestone restore re-derives it from rules and drops the --xp-bonus
+      // flag). Re-apply it, exactly as the setup above did, so a bonus run
+      // keeps its bonus across a "try again from last save" restore.
+      if (restored && opts.xpBonus) world.xpBonus = true;
       if (restored) carryPastRestore(before);
       return restored;
     }
@@ -442,9 +454,11 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
       horses: opts.horses || undefined,
       exoticsRetryEscalation: opts.retryEscalation as 'all200' | 'some300' | 'topoff100' | undefined,
       exoticsRetryArming: opts.retryArming === 'death-only' ? 'deathOnly' : opts.retryArming === 'death-hurt' ? 'deathOrHurt' : undefined,
+      exoticsAvgMaxHp: opts.exoticsAvgMaxHp,
       resurrectionReserve: opts.reserve,
       shouldStop,
       dungeonHandOff: false,
+      retryWhenCrippled: true,
       onGoal: (goal) => goalHistory.push(goal),
       onProgress: (line) => {
         trace.push(line);

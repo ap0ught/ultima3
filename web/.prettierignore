@@ -3,3 +3,4 @@ node_modules
 public
 tools/sim/tombstone-archive/tombstones.json
 tools/sim/tombstone-archive/death-test-candidates.json
+tools/sim/recordings

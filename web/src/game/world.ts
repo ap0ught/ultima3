@@ -651,8 +651,8 @@ export type Starvation = 'none' | 'mild' | 'classic';
 export const STARVATION_MODES: Starvation[] = ['none', 'mild', 'classic'];
 
 /** The rules chosen for a game: see World.rules. */
-export type Rules = 'modern' | 'classic' | 'story';
-export const RULES: Rules[] = ['modern', 'classic', 'story'];
+export type Rules = 'modern' | 'classic' | 'story' | 'remastered';
+export const RULES: Rules[] = ['modern', 'classic', 'story', 'remastered'];
 
 /** The turn timer: see World.timer. */
 export type Timer = 'slow' | 'fast' | 'off';
@@ -1399,6 +1399,34 @@ export class World {
   }
 
   /**
+   * XP bonus by area (xpBonus): a dungeon pays by depth, Ambrosia and
+   * Exodus' castle pay double, elsewhere nothing. Reads currentAreaKey, so a
+   * fight in a dungeon still counts the dungeon level.
+   */
+  xpAreaBonus(): number {
+    const key = this.currentAreaKey();
+    if (key.startsWith('dungeon:')) {
+      const level = Number(key.slice(key.lastIndexOf(':L') + 2)) || 0;
+      return 1 + (level + 1) * 0.25; // L0 x1.25 ... L7 x3
+    }
+    if (key === 'map:421') return 2; // Ambrosia
+    if (key === 'map:401') return 2; // Exodus' castle
+    return 1;
+  }
+
+  /**
+   * XP penalty from the experience stored toward the next level (xpBonus):
+   * the more a member has accumulated since their last level-up, the less a
+   * kill pays, so grinding one level is discouraged. The penalty resets to
+   * zero on level-up. It is deliberately small (at most 3) so that the area
+   * bonus in dangerous places always dominates and the XP bonus never makes
+   * the game harder than the baseline.
+   */
+  static xpPenalty(storedXp: number): number {
+    return Math.floor(Math.max(0, storedXp) / 25);
+  }
+
+  /**
    * Stable area key for exposure stats and tombstones: `map:<id>` on the
    * surface/towns/castles/Ambrosia (combat uses the pre-fight location's
    * map), `dungeon:<id>:L<level>` underground.
@@ -1518,6 +1546,13 @@ export class World {
    * the killer takes it all, as on the Apple II.
    */
   balancedXp = true;
+  /**
+   * Experience bonus (the New Exodus direction, session-only like the
+   * cheats): a kill in a dangerous place pays more (dungeon depth,
+   * Ambrosia, Exodus' castle) while each earner's growing total pays less,
+   * so levelling is never punished. Off by default.
+   */
+  xpBonus = false;
   /** Snap targets (Gameplay, snap.ts): the foe an attack would strike marked at a member's turn, struck with X or Enter. */
   snapTargets = true;
   /** The fights' tips given (snap.ts COMBAT_TIPS), each once. */

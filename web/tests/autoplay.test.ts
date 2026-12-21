@@ -13,6 +13,13 @@ import {
   insertExodusCards,
   grindUntilReady,
   partyReady,
+  partyAverageMaxHp,
+  partyAverageReady,
+  exoticsEntryReady,
+  huntDangerous,
+  huntRichPreyAllowed,
+  areaPayoff,
+  monsterXpValue,
   ambrosiaProceedable,
   goalLine,
   prepareAtTown,
@@ -660,6 +667,130 @@ describe('ambrosiaProceedable', () => {
   });
 });
 
+describe('partyAverageReady', () => {
+  const setMax = (world: World, m: number, hp: number, status: 'G' | 'D' = 'G') => {
+    world.member(m).bytes[28] = hp >> 8;
+    world.member(m).bytes[29] = hp % 256;
+    world.member(m).status = status;
+  };
+
+  it('judges the party by its living average, not one standout', () => {
+    const world = newWorld(5);
+    [300, 100, 100, 100].forEach((hp, m) => setMax(world, m, hp));
+    expect(partyAverageMaxHp(world)).toBe(150);
+    // The old gate (some member > 150) was satisfied by the 300 alone.
+    expect([0, 1, 2, 3].some((m) => world.member(m).maxHitPoints > 150)).toBe(true);
+    expect(partyAverageReady(world, 150)).toBe(true);
+    expect(partyAverageReady(world, 200)).toBe(false);
+    [200, 200, 200, 200].forEach((hp, m) => setMax(world, m, hp));
+    expect(partyAverageReady(world, 200)).toBe(true);
+  });
+
+  it('averages only living members', () => {
+    const world = newWorld(5);
+    [300, 100, 100].forEach((hp, m) => setMax(world, m, hp));
+    setMax(world, 3, 1000, 'D');
+    expect(partyAverageMaxHp(world)).toBeCloseTo(500 / 3);
+    // Counting the dead 1000 would put the average at 375 and end the grind.
+    expect(partyAverageReady(world, 200)).toBe(false);
+    [0, 1, 2, 3].forEach((m) => setMax(world, m, 0, 'D'));
+    expect(partyAverageMaxHp(world)).toBe(0);
+    expect(partyAverageReady(world, 1)).toBe(false);
+  });
+});
+
+describe('hunt prey policy', () => {
+  it('never deliberately chases the cohort killers at low level', () => {
+    for (const t of [MapValue.Wizard, MapValue.Serpent, MapValue.Balron, MapValue.Daemon, MapValue.Dragon, MapValue.Pirate])
+      expect(huntDangerous(t, true)).toBe(true);
+    expect(huntDangerous(MapValue.Orc, true)).toBe(false);
+    expect(huntDangerous(MapValue.Skeleton, true)).toBe(false);
+    expect(huntDangerous(MapValue.Wizard, false)).toBe(false); // a strong party may chase anything
+  });
+
+  it('seeks rich prey only while healthy and strong enough', () => {
+    const world = newWorld(5);
+    const set = (hp: number[]) => {
+      hp.forEach((v, m) => {
+        world.member(m).bytes[28] = v >> 8;
+        world.member(m).bytes[29] = v % 256;
+        world.member(m).status = 'G';
+        world.member(m).hitPoints = v;
+      });
+    };
+    set([300, 300, 200, 200]); // average 250
+    expect(huntRichPreyAllowed(world)).toBe(true);
+    world.member(3).hitPoints = 100; // one member at 50%: heal first
+    expect(huntRichPreyAllowed(world)).toBe(false);
+    world.member(3).hitPoints = 200;
+    set([100, 100, 100, 100]); // healthy but fragile
+    expect(huntRichPreyAllowed(world)).toBe(false);
+    set([300, 300, 200, 200]);
+    expect(huntRichPreyAllowed(world, 300)).toBe(false); // the stricter line measured in the A/B
+  });
+
+  it('values a monster with the XP table index combat uses', () => {
+    const world = newWorld(5);
+    // The shape index is type >> 2 (monsterShape = type >> 1, then >> 1).
+    expect(monsterXpValue(world, MapValue.Orc)).toBe(3);
+    expect(monsterXpValue(world, MapValue.Balron)).toBe(20);
+    // The off-by-one index read a Skeleton as 15 and a Dragon as 6.
+    expect(monsterXpValue(world, MapValue.Dragon)).toBeGreaterThan(monsterXpValue(world, MapValue.Skeleton));
+  });
+});
+
+describe('areaPayoff', () => {
+  it('normalizes XP by party level so low levels value a big kill and high levels discount cheap swarms', () => {
+    expect(areaPayoff(0, [1, 1, 1, 1])).toBe(0);
+    expect(areaPayoff(40, [1, 1, 1, 1])).toBe(40); // one rich kill can produce a rise for a low party
+    expect(areaPayoff(40, [10, 10, 10, 10])).toBe(4); // the same XP is a swarm of cheap kills at high level
+    expect(areaPayoff(40, [1, 1, 1, 1])).toBeGreaterThan(areaPayoff(40, [10, 10, 10, 10]));
+    expect(areaPayoff(40, [2, 4])).toBeCloseTo(40 / 3);
+    expect(areaPayoff(40, [])).toBe(40); // no living members: divisor is 1, never NaN
+  });
+});
+
+describe('exoticsEntryReady', () => {
+  const setMax = (world: World, m: number, hp: number) => {
+    world.member(m).bytes[28] = hp >> 8;
+    world.member(m).bytes[29] = hp % 256;
+  };
+
+  it('requires the top-off line as well as the average max-HP gate', () => {
+    const world = newWorld(5);
+    [300, 300, 200, 200].forEach((hp, m) => {
+      setMax(world, m, hp);
+      world.member(m).status = 'G';
+      world.member(m).hitPoints = hp;
+    });
+    expect(exoticsEntryReady(world, 225)).toBe(true);
+    // Max HP unchanged but one member hurt: the average gate is still met, so
+    // the old predicate sent the party into the digs at 50% and every retry
+    // came back hurt (the traced feed-the-pack loop).
+    world.member(3).hitPoints = 100;
+    expect(partyAverageReady(world, 225)).toBe(true);
+    expect(exoticsEntryReady(world, 225)).toBe(false);
+    world.member(3).hitPoints = 200;
+    expect(exoticsEntryReady(world, 225)).toBe(true);
+    // noFight blocks combat XP, so the gate must not deadlock the grind.
+    world.cheats.noFight = true;
+    world.member(3).hitPoints = 10;
+    expect(exoticsEntryReady(world, 225)).toBe(true);
+  });
+
+  it('the average gate rejects a lone standout at full HP', () => {
+    const world = newWorld(5);
+    [300, 100, 100, 100].forEach((hp, m) => {
+      setMax(world, m, hp);
+      world.member(m).status = 'G';
+      world.member(m).hitPoints = hp; // full: the top-off line is met
+    });
+    // The old gate was satisfied by the 300 alone; the living average (150) is not.
+    expect([0, 1, 2, 3].some((m) => world.member(m).maxHitPoints > 150)).toBe(true);
+    expect(exoticsEntryReady(world, 225)).toBe(false);
+  });
+});
+
 describe('prepareAtTown', () => {
   it('prefers the town over the castle on a tie (the castle has no guild/grocer counters)', async () => {
     const world = newWorld(11);
@@ -678,6 +809,33 @@ describe('prepareAtTown', () => {
     expect(await prepareAtTown(world, io, hooks(world, io), {})).toBe('ok');
     expect(world.current.id).toBe(MapId.FirstTown);
     expect(world.member(0).hitPoints).toBeGreaterThan(50);
+  });
+
+  it('walks a severely hurt party to the healer instead of stopping at the attrition guard', async () => {
+    const world = newWorld(11);
+    world.current.tiles.fill(MapValue.Grass);
+    world.current.tiles[19 * world.current.size + 46] = MapValue.Town; // LCB, 2 steps east
+    world.monsters.bytes.fill(0);
+    world.whirlpool = { x: 0, y: 0, dx: 0, dy: 0 };
+    world.x = 44;
+    world.y = 19;
+    strong(world);
+    // Seed 12 shape: 3 members under 30% max HP and one critical (severe
+    // surface attrition). prepareAtTown must still start the journey to town.
+    for (let m = 0; m < 4; m++) {
+      const p = world.member(m);
+      p.bytes[28] = 0;
+      p.bytes[29] = 100;
+      p.bytes[48] = 0;
+      p.mana = 0;
+    }
+    [12, 23, 23, 38].forEach((hp, m) => (world.member(m).hitPoints = hp));
+    world.party.gold = 9999;
+    world.party.food = 200;
+    const io = new FakeIO(world.resources);
+    expect(await prepareAtTown(world, io, hooks(world, io), {})).toBe('ok');
+    expect(world.current.id).toBe(MapId.FirstTown);
+    expect(world.member(0).hitPoints).toBeGreaterThan(12);
   });
 
   it('detours to Lord British when a level-up is due (organic XP becomes max HP)', async () => {

@@ -16,6 +16,7 @@ import { PlayerRecord } from './player.ts';
 import { cancelled } from './commands.ts';
 import { gearCard } from './cards.ts';
 import { knack, living, nimblestMember, whoFor } from './whom.ts';
+import { grantRemasteredLevel } from './remastered.ts';
 
 const Msg = {
   GetChest: 40,
@@ -83,10 +84,22 @@ function notHere(io: GameIO): void {
 export function addExperience(world: World, io: GameIO, member: number, amount: number): void {
   const p = world.member(member);
   let exp = p.bytes[30] * 100 + p.bytes[31];
+  if (world.xpBonus) {
+    // Dangerous places pay more; a member's growing total pays less (so
+    // levelling is never a penalty). The penalty is subtracted, at least
+    // one point always getting through.
+    amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp % 100));
+  }
   const oldLevel = Math.floor(exp / 100);
   exp = Math.min(9899, exp + amount);
-  if (Math.floor(exp / 100) > oldLevel) io.sound(Sound.ExpLevelUp);
-  p.bytes[30] = Math.floor(exp / 100);
+  const newLevel = Math.floor(exp / 100);
+  if (newLevel > oldLevel) {
+    io.sound(Sound.ExpLevelUp);
+    // Remastered rules: each level actually gained grants the profession's HP and attribute
+    // gains (remastered.ts). A single award can cross several levels, so grant each.
+    if (world.rules === 'remastered') for (let l = oldLevel; l < newLevel; l++) grantRemasteredLevel(world, member);
+  }
+  p.bytes[30] = newLevel;
   p.bytes[31] = exp % 100;
   io.updateStats();
 }

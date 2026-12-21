@@ -289,6 +289,9 @@ async function start(): Promise<void> {
   world.shipHelp = prefs.shipHelp;
   world.quickFights = prefs.quickFights;
   world.rules = prefs.rules;
+  // The XP bonus belongs to the Remastered rules (remastered.ts) and is not a saved
+  // preference of its own: derive it wherever the rules are taken up.
+  world.xpBonus = prefs.rules === 'remastered';
   world.snapTargets = prefs.snapTargets !== false;
   world.tipsShown = new Set(Array.isArray(prefs.tips) ? prefs.tips.filter((t) => typeof t === 'string') : []);
   world.timer = prefs.timer;

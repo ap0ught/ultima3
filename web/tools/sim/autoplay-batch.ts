@@ -121,6 +121,18 @@ if (RETRY_ARMING_ARG !== undefined && RETRY_ARMING_ARG !== 'death-hurt' && RETRY
   process.exit(2);
 }
 if (RETRY_ARMING_ARG !== undefined) console.log(`retry-arming: ${RETRY_ARMING_ARG}`);
+/** Exotics grind gate: living average max HP (--exotics-avg-hp <n>, default autoplay's EXOTICS_AVG_MAX_HP). */
+const EXOTICS_AVG_HP_ARG =
+  arg('exotics-avg-hp') ?? (args.includes('--exotics-avg-hp') ? args[args.indexOf('--exotics-avg-hp') + 1] : undefined);
+const EXOTICS_AVG_HP = EXOTICS_AVG_HP_ARG === undefined ? undefined : Number(EXOTICS_AVG_HP_ARG);
+if (EXOTICS_AVG_HP !== undefined && (!Number.isFinite(EXOTICS_AVG_HP) || EXOTICS_AVG_HP <= 0)) {
+  console.log(`error: bad --exotics-avg-hp '${EXOTICS_AVG_HP_ARG}' (a positive number)`);
+  process.exit(2);
+}
+if (EXOTICS_AVG_HP !== undefined) console.log(`exotics avg max hp gate: ${EXOTICS_AVG_HP}`);
+/** Experience bonus (--xp-bonus): dangerous places pay more, growing totals pay less. */
+const XP_BONUS = args.includes('--xp-bonus') || arg('xp-bonus') === 'true';
+if (XP_BONUS) console.log('xp bonus: on (New Exodus direction)');
 if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 
 /** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
@@ -193,6 +205,7 @@ const runMeta = () => ({
   horses: HORSES,
   retryEscalation: RETRY_ESCALATION_ARG ?? null,
   retryArming: RETRY_ARMING_ARG ?? null,
+  exoticsAvgHp: EXOTICS_AVG_HP ?? null,
 });
 let tombstonesExisting = tombstonesSkip ? null : readTombstonesFile(tombstonesPath);
 const writeTombstonesLive = (complete: boolean): void => {
@@ -245,6 +258,8 @@ for (let i = 0; i < SEEDS; i++) {
     log: LOG,
     retryEscalation: RETRY_ESCALATION_ARG,
     retryArming: RETRY_ARMING_ARG,
+    exoticsAvgMaxHp: EXOTICS_AVG_HP,
+    xpBonus: XP_BONUS,
     milestoneDir: join(scriptDir, 'milestone-saves'),
   });
   outcomes.push(o);

@@ -914,7 +914,7 @@ describe("the healer's Resurrection", () => {
       revived: world.revivedCounts[0],
       method: world.lastRevivalMethod[0],
     };
-    io.keys = ['3', 'Y', '1']; // Resurrection (500gp), pay, member 1
+    io.keys = ['3', 'Y', '1']; // Resurrection (free), pay, member 1
     await shop(world, io, 2, 0);
     expect(world.member(0).status).toBe('G');
     expect(world.lifeStartMoves[0]).toBe(before.start);

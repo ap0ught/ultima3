@@ -1464,7 +1464,12 @@ export async function ambrosiaLeg(
     // deaths. Starting at 50% tops up segment-wise on long legs (mana
     // regens during travel turns); the lowest line repeats with heals
     // between attempts. The planner above still gets final 'hurt'.
-    const stopLines = [50, 35, 25, 15, 8, 8, 8].filter((p) => p <= Math.max(stopPct, 8));
+    // Hard floor at 35%: one shrine per entry is the tour's job, and the
+    // 25/15/8 lines traded the party for distance it could not use. Traced:
+    // healthy entries (T573/600 ...) wiped on the road after pressing down
+    // through those lines; bailHome's home sail needs the party alive.
+    const AMBROSIA_FLOOR = 35;
+    const stopLines = [50, AMBROSIA_FLOOR, AMBROSIA_FLOOR, AMBROSIA_FLOOR].filter((p) => p <= Math.max(stopPct, AMBROSIA_FLOOR));
     for (let attempt = 0; attempt < stopLines.length; attempt++) {
       const attemptOpts: AutoplayOptions = { ...legOpts, stopWhenHurtBelow: stopLines[attempt] };
       // Top up whenever mana allows (casts pass no turns).
@@ -1977,7 +1982,12 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         // anyway on bound exhaustion, like the grind gates). Between raids
         // mend in the field (Sanctu) or re-prepare when below the line.
         const needed = ambrosiaStatGoldNeeded(world);
-        for (let trip = 0; needed > 0 && world.plannerGold() < needed && trip < 6; trip++) {
+        // Card phase first: the tour only visits stat shrines once every card
+        // shrine is held, so raiding for stat gold before that just wrecks the
+        // party before a one-way entry (measured seed 5: 95-100% -> 26-27% HP
+        // over six raids, every entry hurt out with cards 0/4).
+        const statPhase = cardsHeld(world) === 0x0f;
+        for (let trip = 0; statPhase && needed > 0 && world.plannerGold() < needed && trip < 6; trip++) {
           printGoal(`Gold farm: Snake level 1 raid ${trip + 1}`);
           const r = await raidSnakeLeg(world, io, hooks, travelOpts);
           if (r === 'stopped') return { goals, outcome: 'stopped' };

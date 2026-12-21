@@ -101,8 +101,26 @@ export interface AutoplayOptions extends JourneyOptions {
   exoticsRetryEscalation?: ExoticsRetryEscalation;
   /** Backoff arming source: hurt outcomes arm too ('deathOrHurt', default) or deaths only. */
   exoticsRetryArming?: 'deathOrHurt' | 'deathOnly';
+  /**
+   * Exotics grind gate: living average max HP to reach before the leg
+   * (default EXOTICS_AVG_MAX_HP). The old some-member > 150 gate let one
+   * standout end the grind and sent the rest of the party in soft.
+   */
+  exoticsAvgMaxHp?: number;
   /** Terminal dungeon give-up: hand off to manual play (default) or return promptly for batch runners. */
   dungeonHandOff?: boolean;
+  /**
+   * Retry the last milestone when the party is crippled: one survivor and
+   * dead members it cannot raise (no field caster, not enough gold). Batch
+   * runners set this; the browser keeps playing on.
+   */
+  retryWhenCrippled?: boolean;
+  /**
+   * Diagnostic: grant this much gold when the party is crippled and cannot
+   * raise its dead (bounded). Batch runners set it explicitly; a run using
+   * it is not a clean run.
+   */
+  resurrectGrantGold?: number;
   /** Called as each leg's goal is planned: incremental history that survives a thrown bound or crash. */
   onGoal?: (goal: AutoplayGoalId) => void;
 }
@@ -446,6 +464,82 @@ export function partyReady(world: World, wantMaxHp: number): boolean {
   return alive.length > 0 && alive.every((m) => world.member(m).maxHitPoints >= wantMaxHp);
 }
 
+/** Mean max hit points over the living party (0 with none). */
+export function partyAverageMaxHp(world: World): number {
+  const alive = aliveMembers(world);
+  return alive.length ? alive.reduce((s, m) => s + world.member(m).maxHitPoints, 0) / alive.length : 0;
+}
+
+/** The party as a whole is ready: the living average is at or past the threshold, not one standout. */
+export function partyAverageReady(world: World, wantMaxHp: number): boolean {
+  const alive = aliveMembers(world);
+  return alive.length > 0 && partyAverageMaxHp(world) >= wantMaxHp;
+}
+
+/**
+ * Monster types the hunt never deliberately chases at low level: the
+ * fireball shooters (Dragon, Pirate) plus the cohort's measured party killers
+ * (Wizard, Serpent, Balron, Daemon - seeds 2, 7 and 9 were wiped by the first
+ * two). Intercepts on the road still happen; this only stops the hunt from
+ * seeking them. A party past level 8 may chase anything.
+ */
+export function huntDangerous(type: number, lowLevel: boolean): boolean {
+  if (!lowLevel) return false;
+  return (
+    type === MapValue.Dragon ||
+    type === MapValue.Pirate ||
+    type === MapValue.Wizard ||
+    type === MapValue.Serpent ||
+    type === MapValue.Balron ||
+    type === MapValue.Daemon
+  );
+}
+
+/**
+ * Whether the hunt may seek rich prey: the whole living party at >=90% HP and
+ * the living average at the max-HP floor that means it can absorb a real
+ * fight. Cheap Orc-first hunting is the fallback while hurt or fragile (an Orc
+ * is 1 XP, a Thief 20, but a Thief pack cost a 100-HP party 41-72 HP).
+ */
+export function huntRichPreyAllowed(world: World, minAverageMaxHp = 200): boolean {
+  const alive = aliveMembers(world);
+  if (!alive.length) return false;
+  const healthy = alive.every((m) => world.member(m).hitPoints * 10 >= world.member(m).maxHitPoints * 9);
+  return healthy && partyAverageMaxHp(world) >= minAverageMaxHp;
+}
+
+/**
+ * Exotics entry: the living average at the max-HP gate AND every living member
+ * at the level-1 top-off line (>=90% HP). The max-HP gate is about levels; the
+ * leg is fought with current HP, and entering it hurt is the retry loop feeding
+ * the same pack table (traced: retries at minHP 36-50% after the top-off bounds
+ * out, each one a guaranteed hurt). Clean cohort seeds 1-10: deepest goal
+ * ambrosia 4 (was 3) at the same 15 deaths, no seed shallower.
+ */
+export function exoticsEntryReady(world: World, avgMaxHp = EXOTICS_AVG_MAX_HP): boolean {
+  if (world.cheats.noFight) return true;
+  return partyAverageReady(world, avgMaxHp) && retryBackoffReady(world, 1);
+}
+
+/**
+ * Default living-average max HP before the Exotics leg. A/B on the 5-cheat
+ * cohort (seeds 1-10): averages 150/175/200 won 0/10; 225 won 2/10 (and
+ * 0/10 on seeds 11-20), 250 won 2/10. The sample cannot separate 225 from
+ * 250; the old some-member > 150 gate let one standout end the grind.
+ */
+export const EXOTICS_AVG_MAX_HP = 225;
+
+/** Party has survivors, but dead members no field caster can raise and the purse cannot pay for. */
+function crippledWithoutRescue(world: World): { down: number; cost: number } | null {
+  const down = [0, 1, 2, 3].filter(
+    (m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A'),
+  ).length;
+  if (!down) return null;
+  const cost = resurrectionReserve(world, false, 'auto'); // 0 when a field caster can raise them
+  if (cost <= 0 || world.plannerGold() >= cost) return null;
+  return { down, cost };
+}
+
 /**
  * Level the party by hunting until `ready` (a per-leg goal predicate — see
  * the gate rationale in runAutoplay): prepare in town when hurt, short of
@@ -481,6 +575,10 @@ export async function grindUntilReady(
     if (ready(world)) return 'ok';
     if (isStopped(world, opts)) return 'stopped';
     if (aliveMembers(world).length === 0 || world.resurrecting) return 'dead';
+    // A survivor with unraisable dead members earns nothing: stop the round
+    // so the caller can retry its last milestone (batch) instead of grinding
+    // a lone member into the ground.
+    if (opts.retryWhenCrippled && crippledWithoutRescue(world)) return 'failed';
     // Town only when it buys something: hurt, hungry, a death to mend, or a
     // level-up due (prepareAtTown detours to Lord British for those). Healthy
     // rounds stay in the field — the trip in/out is pure overhead (and food).
@@ -533,7 +631,7 @@ export async function grindUntilReady(
     // #1 cohort killer) — type/level gate, grind-chase only (travel fights
     // still intercept en route). Not the inert HP-vs-XP selectivity knob.
     const lowLevelGrind = aliveMembers(world).some((m) => world.member(m).level < 8);
-    const grindDangerous = (t: number) => lowLevelGrind && (t === MapValue.Dragon || t === MapValue.Pirate);
+    const grindDangerous = (t: number) => huntDangerous(t, lowLevelGrind);
     const besideMonster = (x: number, y: number) => {
       if (!withinPatrol(x, y)) return false;
       const m = world.monsters;
@@ -613,7 +711,28 @@ export async function grindUntilReady(
         anyNear = true;
         if (t === MapValue.Orc) orcNear = true;
       }
-      const huntGoal = orcNear ? besideMonster : anyNear ? besideAnyMonster : null;
+      // XP-per-risk prey: while the whole party is healthy and strong enough
+      // to absorb a real fight, seek the richest safe monster in the patrol
+      // ground instead of the cheapest one (an Orc is 1 XP, a Thief 20).
+      // Hurt or fragile, fall back to the cheap-fight hunt that keeps the
+      // party alive.
+      let prey: { x: number; y: number; xp: number } | null = null;
+      if (huntRichPreyAllowed(world)) {
+        for (let i = 0; i < 32; i++) {
+          const t = world.monsters.type(i);
+          if (t === 0 || grindDangerous(t)) continue;
+          const mx = world.monsters.x(i);
+          const my = world.monsters.y(i);
+          if (!withinPatrol(mx, my)) continue;
+          const xp = world.resources.misc.experience[(t >> 1) & 0x0f];
+          if (!prey || xp > prey.xp) prey = { x: mx, y: my, xp };
+        }
+      }
+      const besidePrey = (x: number, y: number) => {
+        if (!prey || !withinPatrol(x, y)) return false;
+        return Math.abs(prey.x - x) + Math.abs(prey.y - y) <= 1;
+      };
+      const huntGoal = prey ? besidePrey : orcNear ? besideMonster : anyNear ? besideAnyMonster : null;
       let hunt = huntGoal
         ? await journeyToGoal(world, io, huntGoal, hooks, {
             ...opts,
@@ -627,7 +746,7 @@ export async function grindUntilReady(
       // distance can be unreachable on foot (water/terrain split, e.g. Fawn's
       // coastal peninsula). Fall back to any reachable monster instead of
       // asiding/idling forever.
-      if (hunt === 'unreachable' && orcNear && anyNear) {
+      if (hunt === 'unreachable' && (prey || (orcNear && anyNear))) {
         hunt = await journeyToGoal(world, io, besideAnyMonster, hooks, {
           ...opts,
           maxSteps: 60,
@@ -1608,6 +1727,8 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
   const printGoal = (line: string) => io.print(`\n${wrapWords(line, 16).join('\n')}\n`);
   let hurtStreak = 0;
   let diedThisRun = false;
+  let crippledRetries = 0;
+  let resurrectGrants = 0;
   // Exotics post-death retry backoff (session only): deaths/hurts accumulated
   // across Exotics attempts arm top-off (L1) then escalated grind (L2).
   const exoticsRetry = { deaths: 0, hurts: 0 };
@@ -1618,6 +1739,30 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       const r = resurrectionReserve(world, diedThisRun || world.diedThisRunEver, opts.resurrectionReserve);
       if (r > 0 && world.plannerGold() < r) world.reserveViolations++;
     }
+  };
+  /**
+   * A crippled party (survivors, dead members no caster or purse can raise):
+   * fund the healer (diagnostic) or retry the last milestone (batch),
+   * bounded. True when the caller should continue with the changed state.
+   */
+  const fundOrRetryCrippled = (): boolean => {
+    if (!opts.retryWhenCrippled && !opts.resurrectGrantGold) return false;
+    const crippled = crippledWithoutRescue(world);
+    if (!crippled) return false;
+    if (opts.resurrectGrantGold && resurrectGrants < 12) {
+      world.party.gold += opts.resurrectGrantGold;
+      resurrectGrants++;
+      opts.onProgress?.(`resurrection fund: +${opts.resurrectGrantGold}gp (${resurrectGrants}) [diagnostic]`);
+      return true;
+    }
+    if (opts.retryWhenCrippled && crippledRetries < 20 && world.loadLastSave?.()) {
+      crippledRetries++;
+      opts.onProgress?.(
+        `crippled party (${crippled.down} down, ${crippled.cost}gp needed): retried the last milestone (${crippledRetries})`,
+      );
+      return true;
+    }
+    return false;
   };
   for (let iter = 0; iter < 40; iter++) {
     if (world.party.exodusDestroyed) return { goals, outcome: 'won' };
@@ -1631,6 +1776,10 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     if (world.resurrecting || aliveMembers(world).length === 0) return { goals, outcome: 'dead' };
     if ([0, 1, 2, 3].some((m) => world.party.memberSlot(m) >= 0 && (world.member(m).status === 'D' || world.member(m).status === 'A')))
       diedThisRun = true;
+    // A party with survivors but dead members it cannot raise is effectively
+    // wiped: fund the raise (diagnostic) or retry the last milestone (batch),
+    // bounded.
+    if (fundOrRetryCrippled()) continue;
     const lastCardAtIterStart = world.lastCard;
     // Exodus entry-first: from the serpent pocket no town is reachable
     // (enclosed bay), but the castle door is next door — preparing first
@@ -1765,15 +1914,11 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
     //   a 200 gate made it worse (HP-100 hunts wipe more parties than the
     //   dungeon). Organic dungeon XP + the LB detour in prepareAtTown level
     //   the party between legs instead.
-    // - exotics: SOME member past 150 max HP. Ship help sends a pirate only
-    //   then (pirates.ts pirateDue: every maxHP<=150 blocks), and pirates
-    //   are the only frigate source (Sosaria starts with none; capture in
-    //   boardFrigate). One LB rise (100->200) anywhere satisfies it. An
-    //   all-300 gate was measured and reverted: it forces HP-100 hunts that
-    //   wipe parties before the dig (8/10 dead vs 1/10 at this gate); the
-    //   survival margin for dig travel comes from hurt-stop + town healing,
-    //   not from the level number. Py-exodus digs at ~500 HP after a long
-    //   castle-patrol grind our hunt economy cannot yet replicate safely.
+    // - exotics: the living AVERAGE past 225 max HP (A/B on seeds 1-10:
+    //   150/175/200 won 0/10, 225 and 250 won 2/10 each; 225 was 0/10 on
+    //   11-20). The old some-member > 150 gate let one standout end the
+    //   grind and sent the rest in soft. Ship help sends a pirate only when
+    //   someone is past 150 (pirates.ts), and the average clears that.
     //   noFight cheat: combat XP cannot be gained and pirateDue is relaxed
     //   for the same reason, so skip the futile XP gate.
     // - ambrosia: ALL at 400. Survival margin for the pirate-capture fight
@@ -1792,7 +1937,7 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         : goal === 'exotics'
           ? retryLevel >= 2 && escalation !== 'topoff100'
             ? (w) => retryBackoffReady(w, 2, escalation)
-            : (w) => w.cheats.noFight || aliveMembers(w).some((m) => w.member(m).maxHitPoints > 150)
+            : (w) => exoticsEntryReady(w, opts.exoticsAvgMaxHp ?? EXOTICS_AVG_MAX_HP)
           : goal === 'ambrosia'
             ? (w) => w.cheats.noFight || partyReady(w, 400)
             : (w) => partyReady(w, 600);
@@ -1800,6 +1945,10 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
       const ground = await grindUntilReady(world, io, hooks, opts, grindReady);
       if (ground === 'stopped') return { goals, outcome: 'stopped' };
       if (ground === 'dead') return { goals, outcome: 'dead' };
+      // The grind stopped because the party is crippled: fund the raise
+      // (diagnostic) or retry the last milestone rather than send the
+      // remains to the leg.
+      if (ground === 'failed' && fundOrRetryCrippled()) continue;
     }
     // Travel legs stop hurt (alive, resumable) instead of chaining fights at
     // <50% HP into a wipe; town prepares keep the default (off) so routines

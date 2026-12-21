@@ -77,7 +77,10 @@ describe('seeded lockdown: seed 7 clean run', () => {
     // Backoff traces when armed (death/hurt on an earlier attempt); with
     // pre-contact avoidance seed 7 may now avoid contact entirely — then
     // no arm is needed and the trace assertion is satisfied by zero deaths.
-    expect(outcome.trace.some((l) => l.includes('backoff')) || outcome.tombstones.length === 0).toBe(true);
+    // With the Exotics entry line the party recovers before re-entering, so
+    // a run that dies during that recovery grind never got a second attempt
+    // to arm: a single attempt has no retry to trace.
+    expect(outcome.trace.some((l) => l.includes('backoff')) || outcome.tombstones.length === 0 || attempts <= 1).toBe(true);
     expect(outcome.end).not.toBe('crash');
   }, 300000);
 });

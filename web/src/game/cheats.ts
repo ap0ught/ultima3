@@ -99,6 +99,15 @@ export const CHEATS: Cheat[] = [
     },
   },
   {
+    key: 'B',
+    label: 'Get 1000 gold',
+    available: () => true,
+    apply(world) {
+      world.party.gold += 1000;
+      return `Gold: ${world.party.gold}.`;
+    },
+  },
+  {
     key: 'F',
     label: 'Get 100 food',
     available: () => true,

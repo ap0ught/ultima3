@@ -130,6 +130,9 @@ if (EXOTICS_AVG_HP !== undefined && (!Number.isFinite(EXOTICS_AVG_HP) || EXOTICS
   process.exit(2);
 }
 if (EXOTICS_AVG_HP !== undefined) console.log(`exotics avg max hp gate: ${EXOTICS_AVG_HP}`);
+/** Experience bonus (--xp-bonus): dangerous places pay more, growing totals pay less. */
+const XP_BONUS = args.includes('--xp-bonus') || arg('xp-bonus') === 'true';
+if (XP_BONUS) console.log('xp bonus: on (New Exodus direction)');
 if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 
 /** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
@@ -256,6 +259,7 @@ for (let i = 0; i < SEEDS; i++) {
     retryEscalation: RETRY_ESCALATION_ARG,
     retryArming: RETRY_ARMING_ARG,
     exoticsAvgMaxHp: EXOTICS_AVG_HP,
+    xpBonus: XP_BONUS,
     milestoneDir: join(scriptDir, 'milestone-saves'),
   });
   outcomes.push(o);

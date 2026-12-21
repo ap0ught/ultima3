@@ -38,6 +38,8 @@ export interface SeedOptions {
   retryArming?: string;
   /** Exotics grind gate: living average max HP (autoplay's A/B knob). */
   exoticsAvgMaxHp?: number;
+  /** Experience bonus (dangerous places pay more, growing totals less): New Exodus direction. */
+  xpBonus?: boolean;
   /** Write captured milestone saves as export JSON fixtures here (batch default; tests omit). */
   milestoneDir?: string;
 }
@@ -343,6 +345,7 @@ export async function playSeed(seed: number, opts: SeedOptions): Promise<RunOutc
   const world = newWorld(seed);
   standardParty(world, opts.party);
   applyRules(world, opts.rules);
+  if (opts.xpBonus) world.xpBonus = true;
   world.resurrectionReserveMode = opts.reserve;
   // Batch "try again": reload the most recently captured milestone (real save/load
   // semantics, preserves gear/marks/progress) instead of Lord British's mercy, which

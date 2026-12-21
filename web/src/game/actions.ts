@@ -83,6 +83,12 @@ function notHere(io: GameIO): void {
 export function addExperience(world: World, io: GameIO, member: number, amount: number): void {
   const p = world.member(member);
   let exp = p.bytes[30] * 100 + p.bytes[31];
+  if (world.xpBonus) {
+    // Dangerous places pay more; a member's growing total pays less (so
+    // levelling is never a penalty). The penalty is subtracted, at least
+    // one point always getting through.
+    amount = Math.max(1, Math.round(amount * world.xpAreaBonus()) - World.xpPenalty(exp));
+  }
   const oldLevel = Math.floor(exp / 100);
   exp = Math.min(9899, exp + amount);
   if (Math.floor(exp / 100) > oldLevel) io.sound(Sound.ExpLevelUp);

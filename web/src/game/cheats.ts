@@ -298,6 +298,15 @@ export const CHEATS: Cheat[] = [
       return `Infinite gold ${world.cheats.infiniteGold ? 'on' : 'off'}.`;
     },
   },
+  {
+    key: 'B',
+    label: (world) => `XP bonus: ${world.xpBonus ? 'On' : 'Off'}`,
+    available: () => true,
+    apply(world) {
+      world.xpBonus = !world.xpBonus;
+      return `XP bonus ${world.xpBonus ? 'on' : 'off'}: dangerous places pay more, growing totals pay less.`;
+    },
+  },
 ];
 
 /** Labels of the session cheat toggles that are on, in menu order (read from the flags, not label text). */

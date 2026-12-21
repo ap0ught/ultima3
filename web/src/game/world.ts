@@ -1389,6 +1389,30 @@ export class World {
   }
 
   /**
+   * XP bonus by area (xpBonus): a dungeon pays by depth, Ambrosia and
+   * Exodus' castle pay double, elsewhere nothing. Reads currentAreaKey, so a
+   * fight in a dungeon still counts the dungeon level.
+   */
+  xpAreaBonus(): number {
+    const key = this.currentAreaKey();
+    if (key.startsWith('dungeon:')) {
+      const level = Number(key.slice(key.lastIndexOf(':L') + 2)) || 0;
+      return 1 + (level + 1) * 0.25; // L0 x1.25 ... L7 x3
+    }
+    if (key === 'map:421') return 2; // Ambrosia
+    if (key === 'map:401') return 2; // Exodus' castle
+    return 1;
+  }
+
+  /**
+   * XP penalty from a member's total experience (xpBonus, after New Exodus):
+   * none below 128, then 1 and one more per 256, so the total always pays less.
+   */
+  static xpPenalty(totalXp: number): number {
+    return totalXp < 128 ? 0 : 1 + Math.floor((totalXp - 128) / 256);
+  }
+
+  /**
    * Stable area key for exposure stats and tombstones: `map:<id>` on the
    * surface/towns/castles/Ambrosia (combat uses the pre-fight location's
    * map), `dungeon:<id>:L<level>` underground.
@@ -1508,6 +1532,13 @@ export class World {
    * the killer takes it all, as on the Apple II.
    */
   balancedXp = true;
+  /**
+   * Experience bonus (the New Exodus direction, session-only like the
+   * cheats): a kill in a dangerous place pays more (dungeon depth,
+   * Ambrosia, Exodus' castle) while each earner's growing total pays less,
+   * so levelling is never punished. Off by default.
+   */
+  xpBonus = false;
   /** Snap targets (Gameplay, snap.ts): the foe an attack would strike marked at a member's turn, struck with X or Enter. */
   snapTargets = true;
   /** The fights' tips given (snap.ts COMBAT_TIPS), each once. */

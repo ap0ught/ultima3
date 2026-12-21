@@ -1,0 +1,26 @@
+# Animation and towns: a new game's default party at Lord British's castle. Shots 1/12 s apart show the water
+# scrolling, flags flapping and figures stepping; inside, the party walks in a line.
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+shot a01
+wait 84
+shot a02
+wait 84
+shot a03
+wait 250
+shot a04
+press RIGHT 3
+press UP 2
+press A
+shot a05-menu
+press A
+expect Enter castle!
+wait 300
+shot a06-castle
+press UP 3
+shot a07-walk
+wait 84
+shot a08-walk

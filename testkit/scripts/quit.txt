@@ -1,0 +1,14 @@
+# Graceful exit, 1: MENU in the field opens the Pause menu on Quit and save; A saves and leaves (exit 0).
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+press RIGHT 2
+press DOWN
+shot q01
+press MENU
+expect Paused
+cursor Quit and save
+press A
+# the program has ended here; quitcheck.txt sees the save

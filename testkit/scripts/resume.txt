@@ -1,0 +1,15 @@
+# A saved game comes back (run after play.txt, which shot p07-pause just before Quit and save): Journey onward
+# puts the party where it was, with the same party panel (names, wounds, mana) and the same map round it.
+expect OPTIONS:
+press A
+expect CALM WINDS
+match p07-pause 24 0 40 13
+shot r01-resumed
+press START
+press UP 2
+cursor Quit and save
+press A
+until OPTIONS:
+press DOWN 3
+cursor Quit
+press A

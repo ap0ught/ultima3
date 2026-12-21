@@ -1,0 +1,40 @@
+# Phase 6: the Language setting and the Castilian screen, on a saved game (after play.txt). From the title's Settings
+# the language goes round to Castellano; the title, the field, the command menu, the Pause menu and Audio are shot in
+# it; walking prints its moves; MENU, then A, quits and saves (Salir y guardar).
+expect OPTIONS:
+press DOWN 2
+cursor Settings
+press A
+press DOWN 4
+cursor Language: English
+press A
+cursor Lengua: Castellano
+shot s01-settings
+press B
+cursor Proseguir partida
+shot s02-title
+press A
+expect O:
+shot s03-field
+press A
+expect Orden
+shot s04-command
+press B
+press START
+expect En pausa
+press DOWN 4
+cursor Sonido
+shot s05-pause
+press A
+cursor Efectos: Estándar
+shot s06-audio
+press B
+press B
+press RIGHT
+press DOWN
+press LEFT
+press UP
+shot s07-walk
+press MENU
+cursor Salir y guardar
+press A

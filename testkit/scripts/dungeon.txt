@@ -1,0 +1,35 @@
+# Phase 4, dungeons: run with --at place:doom --seed 2 (no wandering monsters on the way: an unseeded run meets a
+# fight about one time in three, and the L presses then go to it). --at is upstream's development start (the party at Dungeon Doom's square,
+# Enter played). Modern rules first; then the dark, a torch (Y, the dungeon's shortcut for Ignite), the first-person
+# view, walking and turning, and the auto-map modes (the L key, Change view: 1st person + map, Top down, back).
+expect Choose Thine Adventure!
+press A
+until HEAD
+shot d01-dark
+# the default party has no torches: upstream's cheat (Pause > Cheats > Get 5 torches), then light one
+press START
+press DOWN 8
+cursor Cheats
+press A
+expect Get 5 torches
+type T
+press B
+press Y
+wait 300
+shot d02-torch
+press UP
+shot d03-forward
+press LEFT
+shot d04-turned
+press RIGHT
+type L
+until 1st person + map
+shot d05-small
+type L
+until Top down
+shot d06-full
+type L
+until First person
+press MENU
+cursor Quit (no save)
+press B

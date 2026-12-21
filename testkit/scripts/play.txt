@@ -1,0 +1,102 @@
+# Phase 1 end-to-end: a new card (no save) through character creation, forming a party, the rules,
+# walking, a fight and Quit and save. Pad presses only, as a player makes them.
+mark start
+expect OPTIONS:
+press DOWN
+press A
+press A
+cursor 5. (empty)
+press A
+cursor Type a name
+press A
+cursor A
+press A
+press DOWN 3
+press RIGHT 8
+cursor v
+press A
+press UP
+press LEFT 8
+cursor a
+press A
+expect Ava
+press X
+shot p05-sex
+press DOWN
+cursor Female
+press A
+shot p06-race
+press DOWN
+press A
+shot p07-class
+press A
+shot p08-points
+press A 4
+shot p09-ok
+press A
+shot p10-created
+press A
+expect Character created.
+press A
+cursor Create a character
+press DOWN
+cursor Form the party
+press A
+shot p12-formed
+press A
+cursor 1. Tatiana
+press DOWN 4
+cursor 5. Ava
+press A
+expect Ava           Fighter     #1
+press UP 4
+press A
+press DOWN
+press A
+press DOWN
+press A
+expect Norric        Cleric      #4
+press DOWN 3
+cursor Done (4 chosen)
+press A
+shot p14-formed
+press A
+shot p15-rules
+cursor Modern (Recommended)
+press A
+shot p16-org
+press B
+shot p17-title
+press A
+expect CALM WINDS
+shot p18-game
+mark journey
+roam 600 WINDS
+expect CONFLICT
+mark combat
+shot p01
+press A
+shot p02-menu
+press A
+shot p03-dir
+press UP
+shot p04-after
+press START
+shot p05-pause
+cursor Resume
+press DOWN
+cursor Auto combat: Off
+press A
+cursor Auto combat: On
+press B
+until WINDS
+shot p06-won
+press START
+shot p07-pause
+press UP 2
+cursor Quit and save
+press A
+shot p08-saved
+until OPTIONS:
+shot p09-title
+mark saved

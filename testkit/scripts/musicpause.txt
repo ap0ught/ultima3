@@ -1,0 +1,13 @@
+# Phase 5: the Pause menu holds the music (upstream suspends the music's context) and leaving it lets the tune go on
+# from where it stopped. Run with --play on a saved game (after play.txt); the runner reads the sound written (--wav).
+expect WINDS
+mark music
+wait 3000
+press START
+expect Paused
+mark paused
+wait 3000
+press B
+mark resumed
+wait 3000
+quit

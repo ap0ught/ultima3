@@ -1,0 +1,107 @@
+# Phase 6: a tour of the screens in Castilian, on a new game (run with u3.language = es in the save directory, as
+# testkit/harvest.sh sets it, and --seed 2): Ztats, the journal with its cards and a hint, Tips, Help, Cheats,
+# Gameplay, Look, a caster's spells, Ready weapon's list with its cards, Other's words, the map page. Its checks are
+# English: script.ts reads them in Castilian too.
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+shot c01-field
+# Ztats (X), member 1, page by page
+press X
+press A
+shot c02-ztats
+press A 4
+shot c03-ztats
+press A 6
+shot c04-ztats
+press B
+# the journal (the command menu): its top, the main quest opened, a step's card, its hint
+press A
+press DOWN 9
+cursor Journal
+press A
+wait 300
+shot c05-journal
+press A
+press DOWN
+wait 300
+shot c06-quest-card
+press Y
+wait 300
+shot c07-hint
+press B
+press DOWN 5
+wait 300
+shot c08-equipment
+press B
+# Pause: Tips, Help, Cheats, Gameplay
+press START
+press DOWN 6
+cursor Tips
+press A
+shot c09-tips
+press A
+shot c10-tip
+press B
+press B
+press DOWN
+cursor Help
+press A
+shot c11-help
+press RIGHT
+shot c12-help
+press B
+press DOWN
+cursor Cheats
+press A
+shot c13-cheats
+press B
+press UP 5
+cursor Gameplay
+press A
+shot c14-gameplay
+press B
+press B
+# the command menu: Look; Cast spell by member 4; Ready weapon for member 1 (its cards); Other's words
+press A
+cursor Look
+press A
+press UP
+shot c15-look
+press A
+press DOWN
+cursor Cast spell
+press A
+press DOWN 3
+press A
+wait 300
+shot c16-spells
+press DOWN
+wait 300
+shot c17-spell-card
+press B
+press A
+press DOWN 3
+cursor Ready weapon
+press A
+press A
+wait 300
+shot c18-weapons
+press DOWN
+wait 300
+shot c19-weapon-card
+press B
+press A
+press DOWN 8
+cursor Other command
+press A
+press A
+wait 300
+shot c20-words
+press B
+type #
+wait 400
+shot c21-map
+press B

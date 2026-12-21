@@ -1,0 +1,25 @@
+# Phase 4, the map page: a new game's party walks a little, then View map (#): Sosaria's chart with what has been
+# seen, the party blinking, the marks and the cursor, the legend; the d-pad between marks, X to the next map, B closes.
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+press RIGHT 3
+press UP 2
+press A
+press A
+expect Enter castle!
+press DOWN 6
+shot m00-castle
+type #
+wait 400
+shot m01-castle-page
+press X
+wait 400
+shot m02-sosaria
+press RIGHT
+shot m03-mark
+press B
+expect North
+shot m04-closed

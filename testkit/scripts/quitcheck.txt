@@ -1,0 +1,19 @@
+# Graceful exit, 2 (after quit.txt or a SIGTERM): the game comes back where it was left.
+expect OPTIONS:
+press A
+expect CALM WINDS
+# the party panel and gold/food, and the map round the party (the castle and town placing it), the whirlpool
+# and the water it drifts on not compared: it moves on in real time and its place is not saved
+match q01 24 0 40 13
+match q01 0 0 8 1
+match q01 1 1 23 23 @~
+shot q02
+# one MENU: the Pause menu on Quit and save (a second MENU would take it); B backs out to the game
+press MENU
+cursor Quit and save
+press B
+expect CALM WINDS
+press START
+cursor Resume
+press B
+quit

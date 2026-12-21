@@ -1,0 +1,11 @@
+# Graceful exit, 5: walk, then wait at the field prompt for the SIGTERM the test sends (MinUI powering off).
+expect OPTIONS:
+press A
+cursor Modern (Recommended)
+press A
+expect CALM WINDS
+press RIGHT 2
+press DOWN
+shot q01
+mark ready
+wait 600000

@@ -1,0 +1,124 @@
+# Phase 6: the twelve tile sets in a dungeon (run with --at place:doom --seed 2): a cheat's torch lit, then each set in
+# turn from Pause > Visuals, a shot of its walls in each: u00 Standard to u11 Commodore 64, then Standard again (u12).
+expect Choose Thine Adventure!
+press A
+until HEAD
+press START
+press DOWN 8
+cursor Cheats
+press A
+expect Get 5 torches
+type T
+press B
+press Y
+wait 300
+shot u00
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u01
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u02
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u03
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u04
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u05
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u06
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u07
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u08
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u09
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u10
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u11
+press START
+press DOWN 2
+cursor Visuals
+press A
+press DOWN
+press A
+press B
+wait 400
+shot u12
+quit

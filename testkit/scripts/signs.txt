@@ -1,0 +1,26 @@
+# Phase 6: the towns' floor-tile signs (signs.ts), on upstream's start in Britain (run with --at place:lcb --seed 2
+# and u3.language = es, as testkit/harvest.sh sets it): from the west gate round the moat to the weapon shop, whose
+# sign reads ARMAS; Pause > Language to English (WEAPONS, rewritten in place) and back. The shots are for the eye:
+# the text dump has no tiles.
+expect Choose Thine Adventure!
+press A
+wait 1500
+press RIGHT 26
+press UP 4
+press RIGHT 7
+press UP 7
+press RIGHT 5
+wait 500
+shot g01-armas
+press START
+press DOWN 5
+cursor Lengua: Castellano
+press A
+cursor Language: English
+press B
+wait 300
+shot g02-weapons
+press START
+press DOWN 5
+cursor Language: English
+press A

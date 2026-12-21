@@ -496,10 +496,18 @@ export function huntDangerous(type: number, lowLevel: boolean): boolean {
 }
 
 /**
+ * XP worth of a monster type, indexed exactly as the combat award does
+ * (monsterShape = type >> 1, then >> 1 again): an Orc is 3, a Balron 20.
+ */
+export function monsterXpValue(world: World, type: number): number {
+  return world.resources.misc.experience[(type >> 2) & 0x0f] ?? 0;
+}
+
+/**
  * Whether the hunt may seek rich prey: the whole living party at >=90% HP and
  * the living average at the max-HP floor that means it can absorb a real
  * fight. Cheap Orc-first hunting is the fallback while hurt or fragile (an Orc
- * is 1 XP, a Thief 20, but a Thief pack cost a 100-HP party 41-72 HP).
+ * is 3 XP, a Balron 20, but a Balron pack would end a 100-HP party).
  */
 export function huntRichPreyAllowed(world: World, minAverageMaxHp = 200): boolean {
   const alive = aliveMembers(world);
@@ -713,7 +721,7 @@ export async function grindUntilReady(
       }
       // XP-per-risk prey: while the whole party is healthy and strong enough
       // to absorb a real fight, seek the richest safe monster in the patrol
-      // ground instead of the cheapest one (an Orc is 1 XP, a Thief 20).
+      // ground instead of the cheapest one (an Orc is 3 XP, a Balron 20).
       // Hurt or fragile, fall back to the cheap-fight hunt that keeps the
       // party alive.
       let prey: { x: number; y: number; xp: number } | null = null;
@@ -724,7 +732,7 @@ export async function grindUntilReady(
           const mx = world.monsters.x(i);
           const my = world.monsters.y(i);
           if (!withinPatrol(mx, my)) continue;
-          const xp = world.resources.misc.experience[(t >> 1) & 0x0f];
+          const xp = monsterXpValue(world, t);
           if (!prey || xp > prey.xp) prey = { x: mx, y: my, xp };
         }
       }

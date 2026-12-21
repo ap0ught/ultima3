@@ -18,6 +18,7 @@ import {
   exoticsEntryReady,
   huntDangerous,
   huntRichPreyAllowed,
+  monsterXpValue,
   ambrosiaProceedable,
   goalLine,
   prepareAtTown,
@@ -725,6 +726,15 @@ describe('hunt prey policy', () => {
     expect(huntRichPreyAllowed(world)).toBe(false);
     set([300, 300, 200, 200]);
     expect(huntRichPreyAllowed(world, 300)).toBe(false); // the stricter line measured in the A/B
+  });
+
+  it('values a monster with the XP table index combat uses', () => {
+    const world = newWorld(5);
+    // The shape index is type >> 2 (monsterShape = type >> 1, then >> 1).
+    expect(monsterXpValue(world, MapValue.Orc)).toBe(3);
+    expect(monsterXpValue(world, MapValue.Balron)).toBe(20);
+    // The off-by-one index read a Skeleton as 15 and a Dragon as 6.
+    expect(monsterXpValue(world, MapValue.Dragon)).toBeGreaterThan(monsterXpValue(world, MapValue.Skeleton));
   });
 });
 

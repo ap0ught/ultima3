@@ -12,3 +12,6 @@ tools/sim/tombstone-archive/.tombstones.json.tmp-*
 
 # Milestone checkpoint fixtures (regenerable per seed)
 tools/sim/milestone-saves/
+
+# Recorded run artifacts (regenerable: tools/sim/record-run.ts)
+tools/sim/recordings/

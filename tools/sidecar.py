@@ -203,6 +203,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <script>
 let lastThought = null, lastLoc = null, lastLogTime = 0;
 let lastDir = null, dirCount = 0, lastRowEl = null;
+let lastMoveDir = null, lastMoveRowEl = null;
 const logEl = document.getElementById('log');
 function row(t, m, cls) {
   const r = document.createElement('div');
@@ -303,26 +304,26 @@ async function poll() {
     if ((thoughtChanged || locChanged) && (now - lastLogTime > 1000)) {
       const t = new Date().toLocaleTimeString();
       let entry;
-      if (isMove && activity === lastDir) {
+      if (isMove && activity === lastMoveDir && lastMoveRowEl) {
+        if (dirCount < 1) dirCount = 1;
         dirCount++;
-        // update the last row in place instead of adding a new one
-        if (lastRowEl) {
-          const mEl = lastRowEl.querySelector('.m');
-          if (mEl) mEl.textContent = (s.thought || '—') + '  @' + loc + '  [' + activity + ' x' + dirCount + ']' + doingSuffix;
-        }
+        // update the last MOVE row in place instead of adding a new one
+        const mEl = lastMoveRowEl.querySelector('.m');
+        if (mEl) mEl.textContent = (s.thought || '—') + '  @' + loc + '  [' + activity + ' x' + dirCount + ']' + doingSuffix;
         lastThought = s.thought;
         lastLoc = loc;
         lastLogTime = now;
         return;
       }
-      // new direction or non-move: reset counter
-      if (isMove) { lastDir = activity; dirCount = 1; }
-      else { lastDir = null; dirCount = 0; }
+      // new direction or non-move
+      if (isMove) { lastMoveDir = activity; dirCount = 1; }
+      else { dirCount = 0; }
       entry = (s.thought || '—') + '  @' + loc + (activity ? '  [' + activity + (dirCount > 1 ? ' x' + dirCount : '') + ']' : '') + doingSuffix;
       const r = row(t, entry);
       r.classList.add('new');
       logEl.prepend(r);
       lastRowEl = r;
+      if (isMove) lastMoveRowEl = r;
       while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
       lastThought = s.thought;
       lastLoc = loc;

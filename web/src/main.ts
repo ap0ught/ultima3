@@ -524,10 +524,11 @@ async function start(): Promise<void> {
           const weapon = world.resources.strings.WeaponsArmour[world.member(i).bytes[48]] ?? '?';
           return `M${i + 1}:${cls}:${weapon}`;
         }).join(',') : null,
-        combatMonsters: world.combat ? world.combat.monsters.map((mon, i) => mon.hp > 0 ? `E${i}:${world.resources.strings.Tiles[mon.shape >> 1] ?? '?'}hp${mon.hp}` : null).filter(Boolean).join(',') : null,
+        combatMonsters: world.combat ? world.combat.monsters.map((mon, i) => mon.hp > 0 ? `E${i}:${world.resources.strings.Tiles[world.combat!.monsterShape >> 1] ?? '?'}hp${mon.hp}` : null).filter(Boolean).join(',') : null,
         combatMemberTargets: world.combat ? world.combatMemberTargets.map((t, i) => `M${i + 1}->E${t}`).join(',') : null,
         combatMonsterTargets: world.combat ? world.combatMonsterTargets.map((t, i) => `E${i}->M${t + 1}`).join(',') : null,
         lastCombatAction: world.lastCombatAction,
+        lastCombatActions: world.lastCombatActions,
         marks,
         activity,
         time: new Date().toISOString(),

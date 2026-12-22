@@ -359,6 +359,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   c.previousLocation = world.party.location;
   world.combat = c;
   world.lastCombatAction = null;
+  world.lastCombatActions = [];
   world.combatMemberTargets = new Array(c.members.length).fill(-1);
   world.combatMonsterTargets = new Array(c.monsters.length).fill(-1);
   world.party.location = Location.Combat;
@@ -489,6 +490,7 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
     if (world.combat === c) {
       world.combat = null;
       world.lastCombatAction = null;
+      world.lastCombatActions = [];
       c.markedMember = -1;
     }
   }
@@ -785,6 +787,7 @@ async function combatAttack(world: World, io: GameIO, member: number, preset?: {
   const classNames = world.resources.strings.Classes;
   const cls = classNames[careers.indexOf(p.classLetter)] ?? '?';
   world.lastCombatAction = `M${member + 1} (${cls}) attacks with ${weaponName}`;
+  world.lastCombatActions = [...world.lastCombatActions, world.lastCombatAction].slice(-5);
   io.print(world.resources.strings.WeaponsArmour[weapon]);
   io.printMessage(Msg.AttackDir);
   let dir: { dx: number; dy: number } | null;
@@ -996,6 +999,7 @@ async function monsterAttack(world: World, io: GameIO, i: number, target: number
   io.sound(Sound.Attack);
   const monsterName = world.resources.strings.Tiles[c.monsterShape >> 1] ?? 'monster';
   world.lastCombatAction = `${monsterName} attacks M${target + 1}`;
+  world.lastCombatActions = [...world.lastCombatActions, world.lastCombatAction].slice(-5);
 
   const p = world.member(target);
   const autoHit = world.inExodusCastle() && p.bytes[40] !== 7;

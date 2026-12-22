@@ -749,6 +749,8 @@ export class World {
   combatSummary: string | null = null;
   /** Last combat action (who attacked whom with what), for the debug dashboard. */
   lastCombatAction: string | null = null;
+  /** Last 5 combat actions, for the debug dashboard. */
+  lastCombatActions: string[] = [];
   /** Per-member target (monster index) in the current combat, for the debug dashboard. */
   combatMemberTargets: number[] = [];
   /** Per-monster target (member index) in the current combat, for the debug dashboard. */

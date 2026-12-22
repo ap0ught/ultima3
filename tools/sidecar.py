@@ -119,6 +119,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;white-space:pre-line;"></div>
       <div id="battleTargets" style="font-size:11px;margin-bottom:4px;color:#a5b4fc;white-space:pre-line;"></div>
       <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;white-space:pre-line;"></div>
+      <div id="battleHistory" style="font-size:10px;color:#a5b4fc;margin-top:8px;max-height:80px;overflow-y:auto;white-space:pre-line;"></div>
     </div>
   </div>
   <div>
@@ -243,6 +244,8 @@ async function poll() {
       document.getElementById('battleEnemies').innerHTML = eHtml.trim();
       document.getElementById('battleTargets').innerHTML = '';
       document.getElementById('battleLastAction').textContent = s.lastCombatAction || '—';
+      const hist = s.lastCombatActions ? s.lastCombatActions.slice().reverse().join('\\n') : '';
+      document.getElementById('battleHistory').textContent = hist;
     } else {
       document.getElementById('battleStatus').textContent = 'Not in combat';
       document.getElementById('battleMembers').textContent = '';

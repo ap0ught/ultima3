@@ -1422,10 +1422,10 @@ export class World {
     const key = this.currentAreaKey();
     if (key.startsWith('dungeon:')) {
       const level = Number(key.slice(key.lastIndexOf(':L') + 2)) || 0;
-      return 1 + (level + 1) * 0.25; // L0 x1.25 ... L7 x3
+      return 1 + (level + 1) * 0.125; // L0 x1.125 ... L7 x2 (gentler)
     }
-    if (key === 'map:421') return 2; // Ambrosia
-    if (key === 'map:401') return 2; // Exodus' castle
+    if (key === 'map:421') return 1.5; // Ambrosia
+    if (key === 'map:401') return 1.5; // Exodus' castle
     return 1;
   }
 

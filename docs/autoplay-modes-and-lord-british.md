@@ -132,9 +132,9 @@ dungeon level it started on:
 
 | Area | Multiplier |
 |---|---|
-| Dungeon level L | `1 + (L + 1) * 0.25` — L0 ×1.25 … L7 ×3 |
-| Ambrosia (`map:421`) | ×2 |
-| Exodus' castle (`map:401`) | ×2 |
+| Dungeon level L | `1 + (L + 1) * 0.125` — L0 ×1.125 … L7 ×2 |
+| Ambrosia (`map:421`) | ×1.5 |
+| Exodus' castle (`map:401`) | ×1.5 |
 | Everywhere else | ×1 |
 
 ### The diminishing penalty

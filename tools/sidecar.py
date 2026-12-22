@@ -20,7 +20,7 @@ STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "state.json")
 PORT = 8765
 HISTORY = deque(maxlen=40)
 LATEST = {"thought": "—", "goal": "—"}
-SEED_RUN = {"status": "idle", "output": "", "proc": None}
+SEED_RUN = {"status": "idle", "output": "", "proc": None, "params": {}}
 
 LAUNCHER_HTML = r"""<!DOCTYPE html>
 <html lang="en">
@@ -138,9 +138,18 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>🌱 Seed runs</h2>
-      <button onclick="runSeeds()" style="background:#7fb3ff;color:#0b0e14;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold;">Run 10 seeds (XP bonus)</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <label style="font-size:11px;color:#7fb3ff;">Seeds <input id="optSeeds" type="number" value="10" min="1" max="50" style="width:60px;background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;"></label>
+        <label style="font-size:11px;color:#7fb3ff;">Max ms <input id="optMaxMs" type="number" value="240000" style="width:80px;background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;"></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <label style="font-size:11px;color:#7fb3ff;">Max moves <input id="optMaxMoves" type="number" value="1000000" style="width:80px;background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;"></label>
+        <label style="font-size:11px;color:#7fb3ff;"><input id="optXpBonus" type="checkbox" checked> XP bonus</label>
+      </div>
+      <button onclick="runSeeds()" id="runBtn" style="background:#7fb3ff;color:#0b0e14;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold;">Run seeds</button>
       <div id="seedStatus" style="margin-top:8px;color:#a5b4fc;font-size:11px;">idle</div>
-      <pre id="seedResult" style="margin-top:8px;font-size:10px;color:#d7dde8;white-space:pre-wrap;max-height:200px;overflow-y:auto;"></pre>
+      <div id="seedSummary" style="margin-top:6px;font-size:11px;color:#fbbf24;"></div>
+      <pre id="seedResult" style="margin-top:8px;font-size:10px;color:#d7dde8;white-space:pre-wrap;max-height:240px;overflow-y:auto;"></pre>
     </div>
   </div>
 </div>
@@ -201,28 +210,37 @@ setInterval(poll, 250);
 poll();
 
 async function runSeeds() {
-  const btn = event.target;
+  const btn = document.getElementById('runBtn');
   btn.disabled = true;
   btn.textContent = 'Running...';
   document.getElementById('seedStatus').textContent = 'running...';
+  document.getElementById('seedSummary').textContent = '';
   document.getElementById('seedResult').textContent = '';
+  const params = {
+    seeds: parseInt(document.getElementById('optSeeds').value) || 10,
+    xp_bonus: document.getElementById('optXpBonus').checked,
+    max_ms: parseInt(document.getElementById('optMaxMs').value) || 240000,
+    max_moves: parseInt(document.getElementById('optMaxMoves').value) || 1000000,
+  };
   try {
-    await fetch('/run-seeds', { method: 'POST' });
+    await fetch('/run-seeds', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(params) });
     const interval = setInterval(async () => {
       const r = await fetch('/seed-status');
       const s = await r.json();
-      document.getElementById('seedStatus').textContent = s.status;
-      if (s.summary) document.getElementById('seedResult').textContent = s.summary;
+      document.getElementById('seedStatus').textContent = s.status + (s.params ? '  (seeds=' + s.params.seeds + ', xp=' + s.params.xp_bonus + ')' : '');
+      const summary = [s.dead !== undefined ? 'dead=' + s.dead : '', s.failed !== undefined ? 'failed=' + s.failed : '', s.wins !== undefined ? 'wins=' + s.wins : '', s.deepest, s.tombstones].filter(Boolean).join('  |  ');
+      document.getElementById('seedSummary').textContent = summary;
+      if (s.tail) document.getElementById('seedResult').textContent = s.tail;
       if (s.status !== 'running') {
         clearInterval(interval);
         btn.disabled = false;
-        btn.textContent = 'Run 10 seeds (XP bonus)';
+        btn.textContent = 'Run seeds';
       }
     }, 2000);
   } catch (e) {
     document.getElementById('seedStatus').textContent = 'error: ' + e;
     btn.disabled = false;
-    btn.textContent = 'Run 10 seeds (XP bonus)';
+    btn.textContent = 'Run seeds';
   }
 }
 </script>
@@ -231,16 +249,18 @@ async function runSeeds() {
 """
 
 
-def run_seeds(seeds=10, xp_bonus=True):
+def run_seeds(seeds=10, xp_bonus=True, max_ms=240000, max_moves=1000000):
     global SEED_RUN
     if SEED_RUN["status"] == "running":
         return
     SEED_RUN["status"] = "running"
     SEED_RUN["output"] = ""
+    SEED_RUN["params"] = {"seeds": seeds, "xp_bonus": xp_bonus,
+                          "max_ms": max_ms, "max_moves": max_moves}
     root = os.path.join(os.path.dirname(__file__), "..", "web")
     cmd = ["node", "--import", "./tools/node-ts.mjs", "tools/sim/autoplay-batch.ts",
-           f"seeds={seeds}", "seed=1", "--no-tombstones-file", "maxMs=240000",
-           "maxMoves=1000000"]
+           f"seeds={seeds}", "seed=1", "--no-tombstones-file",
+           f"maxMs={max_ms}", f"maxMoves={max_moves}"]
     if xp_bonus:
         cmd.append("--xp-bonus")
     try:
@@ -269,7 +289,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"status": "running"}).encode())
                 return
-            threading.Thread(target=run_seeds, daemon=True).start()
+            n = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(n) if n else b"{}"
+            try:
+                opts = json.loads(body)
+            except Exception:
+                opts = {}
+            seeds = int(opts.get("seeds", 10))
+            xp_bonus = bool(opts.get("xp_bonus", True))
+            max_ms = int(opts.get("max_ms", 240000))
+            max_moves = int(opts.get("max_moves", 1000000))
+            threading.Thread(target=run_seeds, args=(seeds, xp_bonus, max_ms, max_moves), daemon=True).start()
             self.send_response(202)
             self.send_header("Content-Type", "application/json")
             self.send_header("Access-Control-Allow-Origin", "*")
@@ -308,11 +338,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
-            summary = ""
-            for line in SEED_RUN["output"].splitlines():
-                if "deepest goal reached" in line or "tombstones:" in line:
-                    summary += line + "\\n"
-            self.wfile.write(json.dumps({"status": SEED_RUN["status"], "summary": summary}).encode())
+            out = SEED_RUN["output"]
+            dead = out.count(": dead ")
+            failed = out.count(": failed ")
+            wins = out.count(": win ")
+            deepest = ""
+            tombstones = ""
+            for line in out.splitlines():
+                if "deepest goal reached" in line:
+                    deepest = line.strip()
+                if "tombstones:" in line:
+                    tombstones = line.strip()
+            self.wfile.write(json.dumps({
+                "status": SEED_RUN["status"],
+                "params": SEED_RUN.get("params", {}),
+                "dead": dead, "failed": failed, "wins": wins,
+                "deepest": deepest, "tombstones": tombstones,
+                "tail": "\\n".join(out.splitlines()[-15:]),
+            }).encode())
         elif self.path == "/dashboard":
             self.send_response(200)
             self.send_header("Content-Type", "text/html")

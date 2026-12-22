@@ -112,6 +112,13 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <h2>📜 Telemetry (frame log)</h2>
       <div class="log" id="log"></div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h2>⚔️ Battle</h2>
+      <div id="battleStatus" style="color:#a5b4fc;font-size:11px;margin-bottom:6px;">—</div>
+      <div id="battleMembers" style="font-size:11px;margin-bottom:4px;"></div>
+      <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;"></div>
+      <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;"></div>
+    </div>
   </div>
   <div>
     <div class="card">
@@ -211,6 +218,18 @@ async function poll() {
     document.getElementById('combatMembers').textContent = s.combatMembers || '—';
     document.getElementById('combatMonsters').textContent = s.combatMonsters || '—';
     document.getElementById('lastAction').textContent = s.lastCombatAction || '—';
+    // Battle section under telemetry
+    if (s.combat) {
+      document.getElementById('battleStatus').textContent = s.combat;
+      document.getElementById('battleMembers').innerHTML = '<span style="color:#7fb3ff">Members:</span> ' + (s.combatMembers || '—');
+      document.getElementById('battleEnemies').innerHTML = '<span style="color:#f87171">Enemies:</span> ' + (s.combatMonsters || '—');
+      document.getElementById('battleLastAction').textContent = s.lastCombatAction || '—';
+    } else {
+      document.getElementById('battleStatus').textContent = 'Not in combat';
+      document.getElementById('battleMembers').textContent = '';
+      document.getElementById('battleEnemies').textContent = '';
+      document.getElementById('battleLastAction').textContent = '';
+    }
     const marks = s.marks || [];
     const marksEl = document.getElementById('marks');
     marksEl.innerHTML = marks.map((m,i) => `<span class="mark ${m?'on':''}">M${i+1}:${m}</span>`).join('');

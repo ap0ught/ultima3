@@ -11,6 +11,7 @@ Run alongside the game:
 import http.server
 import json
 import os
+import subprocess
 import threading
 import time
 from collections import deque
@@ -19,6 +20,7 @@ STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "state.json")
 PORT = 8765
 HISTORY = deque(maxlen=40)
 LATEST = {"thought": "—", "goal": "—"}
+SEED_RUN = {"status": "idle", "output": "", "proc": None}
 
 LAUNCHER_HTML = r"""<!DOCTYPE html>
 <html lang="en">
@@ -134,6 +136,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div class="btn" id="bE">E</div><div class="btn" id="bW">W</div>
       </div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h2>🌱 Seed runs</h2>
+      <button onclick="runSeeds()" style="background:#7fb3ff;color:#0b0e14;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold;">Run 10 seeds (XP bonus)</button>
+      <div id="seedStatus" style="margin-top:8px;color:#a5b4fc;font-size:11px;">idle</div>
+      <pre id="seedResult" style="margin-top:8px;font-size:10px;color:#d7dde8;white-space:pre-wrap;max-height:200px;overflow-y:auto;"></pre>
+    </div>
   </div>
 </div>
 <script>
@@ -191,14 +199,83 @@ async function poll() {
 }
 setInterval(poll, 250);
 poll();
+
+async function runSeeds() {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Running...';
+  document.getElementById('seedStatus').textContent = 'running...';
+  document.getElementById('seedResult').textContent = '';
+  try {
+    await fetch('/run-seeds', { method: 'POST' });
+    const interval = setInterval(async () => {
+      const r = await fetch('/seed-status');
+      const s = await r.json();
+      document.getElementById('seedStatus').textContent = s.status;
+      if (s.summary) document.getElementById('seedResult').textContent = s.summary;
+      if (s.status !== 'running') {
+        clearInterval(interval);
+        btn.disabled = false;
+        btn.textContent = 'Run 10 seeds (XP bonus)';
+      }
+    }, 2000);
+  } catch (e) {
+    document.getElementById('seedStatus').textContent = 'error: ' + e;
+    btn.disabled = false;
+    btn.textContent = 'Run 10 seeds (XP bonus)';
+  }
+}
 </script>
 </body>
 </html>
 """
 
 
+def run_seeds(seeds=10, xp_bonus=True):
+    global SEED_RUN
+    if SEED_RUN["status"] == "running":
+        return
+    SEED_RUN["status"] = "running"
+    SEED_RUN["output"] = ""
+    root = os.path.join(os.path.dirname(__file__), "..", "web")
+    cmd = ["node", "--import", "./tools/node-ts.mjs", "tools/sim/autoplay-batch.ts",
+           f"seeds={seeds}", "seed=1", "--no-tombstones-file", "maxMs=240000",
+           "maxMoves=1000000"]
+    if xp_bonus:
+        cmd.append("--xp-bonus")
+    try:
+        proc = subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        SEED_RUN["proc"] = proc
+        out, _ = proc.communicate(timeout=590)
+        SEED_RUN["output"] = out
+        SEED_RUN["status"] = "done"
+    except subprocess.TimeoutExpired:
+        if SEED_RUN["proc"]:
+            SEED_RUN["proc"].kill()
+        SEED_RUN["status"] = "timeout"
+    except Exception as e:
+        SEED_RUN["output"] = str(e)
+        SEED_RUN["status"] = "error"
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
+        if self.path == "/run-seeds":
+            if SEED_RUN["status"] == "running":
+                self.send_response(409)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "running"}).encode())
+                return
+            threading.Thread(target=run_seeds, daemon=True).start()
+            self.send_response(202)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": "started"}).encode())
+            return
         n = int(self.headers.get("Content-Length", 0))
         data = self.rfile.read(n)
         try:
@@ -226,6 +303,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(json.dumps(list(HISTORY)).encode())
+        elif self.path == "/seed-status":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            summary = ""
+            for line in SEED_RUN["output"].splitlines():
+                if "deepest goal reached" in line or "tombstones:" in line:
+                    summary += line + "\\n"
+            self.wfile.write(json.dumps({"status": SEED_RUN["status"], "summary": summary}).encode())
         elif self.path == "/dashboard":
             self.send_response(200)
             self.send_header("Content-Type", "text/html")

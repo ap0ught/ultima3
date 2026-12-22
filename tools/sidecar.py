@@ -20,7 +20,7 @@ STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "state.json")
 PORT = 8765
 HISTORY = deque(maxlen=40)
 THOUGHTS = deque(maxlen=5)
-LATEST = {"thought": "—", "goal": "—"}
+LATEST = {"thought": "—", "goal": "—", "battleDoing": None}
 SEED_RUN = {"status": "idle", "output": "", "proc": None, "params": {}}
 
 LAUNCHER_HTML = r"""<!DOCTYPE html>

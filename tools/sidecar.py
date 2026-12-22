@@ -117,6 +117,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div id="battleStatus" style="color:#a5b4fc;font-size:11px;margin-bottom:6px;">—</div>
       <div id="battleMembers" style="font-size:11px;margin-bottom:4px;"></div>
       <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;"></div>
+      <div id="battleTargets" style="font-size:11px;margin-bottom:4px;color:#a5b4fc;"></div>
       <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;"></div>
     </div>
   </div>
@@ -223,6 +224,12 @@ async function poll() {
       document.getElementById('battleStatus').textContent = s.combat;
       document.getElementById('battleMembers').innerHTML = '<span style="color:#7fb3ff">Members:</span> ' + (s.combatMembers || '—');
       document.getElementById('battleEnemies').innerHTML = '<span style="color:#f87171">Enemies:</span> ' + (s.combatMonsters || '—');
+      const mt = s.combatMemberTargets ? s.combatMemberTargets.split(',') : [];
+      const et = s.combatMonsterTargets ? s.combatMonsterTargets.split(',') : [];
+      let tgtHtml = '';
+      if (mt.length) tgtHtml += '<div style="color:#7fb3ff">M targets: ' + mt.join(', ') + '</div>';
+      if (et.length) tgtHtml += '<div style="color:#f87171">E targets: ' + et.join(', ') + '</div>';
+      document.getElementById('battleTargets').innerHTML = tgtHtml;
       document.getElementById('battleLastAction').textContent = s.lastCombatAction || '—';
     } else {
       document.getElementById('battleStatus').textContent = 'Not in combat';

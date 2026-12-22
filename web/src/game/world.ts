@@ -749,6 +749,10 @@ export class World {
   combatSummary: string | null = null;
   /** Last combat action (who attacked whom with what), for the debug dashboard. */
   lastCombatAction: string | null = null;
+  /** Per-member target (monster index) in the current combat, for the debug dashboard. */
+  combatMemberTargets: number[] = [];
+  /** Per-monster target (member index) in the current combat, for the debug dashboard. */
+  combatMonsterTargets: number[] = [];
   /** Total combat rounds fought (CombatState.round summed at combat end). */
   fightRoundsTotal = 0;
   /** Gold spends that took plannerGold below the resurrection reserve. */

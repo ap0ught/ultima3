@@ -520,6 +520,8 @@ async function start(): Promise<void> {
         combat: world.combat ? `round ${world.combat.round ?? 0}, marked ${world.combat.markedMember}, members ${world.combat.members?.length ?? 0}, enemies ${world.combat.monsters?.length ?? '?'}` : null,
         combatMembers: world.combat ? world.combat.members.map((m, i) => `M${i + 1}:${m.shape}`).join(',') : null,
         combatMonsters: world.combat ? world.combat.monsters.map((m, i) => `E${i}:${m.shape}hp${m.hp}`).join(',') : null,
+        combatMemberTargets: world.combat ? world.combatMemberTargets.map((t, i) => `M${i + 1}->E${t}`).join(',') : null,
+        combatMonsterTargets: world.combat ? world.combatMonsterTargets.map((t, i) => `E${i}->M${t + 1}`).join(',') : null,
         lastCombatAction: world.lastCombatAction,
         marks,
         activity,

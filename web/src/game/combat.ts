@@ -359,6 +359,8 @@ export async function combat(world: World, io: GameIO, monsterShape: number, var
   c.previousLocation = world.party.location;
   world.combat = c;
   world.lastCombatAction = null;
+  world.combatMemberTargets = new Array(c.members.length).fill(-1);
+  world.combatMonsterTargets = new Array(c.monsters.length).fill(-1);
   world.party.location = Location.Combat;
   world.noteAreaFight(); // exposure: one fight in the pre-fight area
   io.showWind();
@@ -824,6 +826,7 @@ async function combatAttack(world: World, io: GameIO, member: number, preset?: {
     }
   }
   noteSnapTarget(world, member, target); // the foe struck at stays the snap target while it can be struck
+  if (world.combatMemberTargets.length > member) world.combatMemberTargets[member] = target;
   // Only exotic weapons work in Exodus' castle.
   if (world.inExodusCastle() && weapon !== 15) return missed();
   if (world.rng.range(0, 255) < 128 && p.dexterity < world.rng.range(0, 99)) return missed();
@@ -981,7 +984,7 @@ async function monsterAttack(world: World, io: GameIO, i: number, target: number
   const c = world.combat!;
   const type = c.monsterShape;
   if (target < 0) return;
-  void i;
+  if (world.combatMonsterTargets.length > i) world.combatMonsterTargets[i] = target;
 
   if (type === 0x1c || type === 0x3c || type === 0x38) await poison(world, io, target);
   else if (type === 0x2e) pilfer(world, io, target);

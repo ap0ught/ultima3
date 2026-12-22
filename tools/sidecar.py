@@ -144,7 +144,31 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
         <label style="font-size:11px;color:#7fb3ff;">Max moves <input id="optMaxMoves" type="number" value="1000000" style="width:80px;background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;"></label>
+        <label style="font-size:11px;color:#7fb3ff;">Rules <select id="optRules" style="background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;">
+          <option value="modern">modern</option><option value="classic">classic</option><option value="story">story</option>
+        </select></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <label style="font-size:11px;color:#7fb3ff;">Party <select id="optParty" style="background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;">
+          <option value="standard">standard</option><option value="allhealer">allhealer</option>
+        </select></label>
+        <label style="font-size:11px;color:#7fb3ff;">Reserve <select id="optReserve" style="background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;">
+          <option value="off">off</option><option value="auto">auto</option>
+        </select></label>
+      </div>
+      <div style="margin-bottom:8px;">
         <label style="font-size:11px;color:#7fb3ff;"><input id="optXpBonus" type="checkbox" checked> XP bonus</label>
+        <label style="font-size:11px;color:#7fb3ff;margin-left:10px;"><input id="optFaithful" type="checkbox"> Faithful</label>
+        <label style="font-size:11px;color:#7fb3ff;margin-left:10px;"><input id="optHorses" type="checkbox"> Horses</label>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div style="font-size:11px;color:#7fb3ff;margin-bottom:4px;">Cheats:</div>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="oneHit"> oneHit</label>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="infiniteGold"> infiniteGold</label>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="noHurt"> noHurt</label>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="fullMp"> fullMp</label>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="supplies"> supplies</label>
+        <label style="font-size:10px;color:#d7dde8;margin-right:8px;"><input type="checkbox" class="cheatCb" value="noFight"> noFight</label>
       </div>
       <button onclick="runSeeds()" id="runBtn" style="background:#7fb3ff;color:#0b0e14;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-weight:bold;">Run seeds</button>
       <div id="seedStatus" style="margin-top:8px;color:#a5b4fc;font-size:11px;">idle</div>
@@ -216,11 +240,18 @@ async function runSeeds() {
   document.getElementById('seedStatus').textContent = 'running...';
   document.getElementById('seedSummary').textContent = '';
   document.getElementById('seedResult').textContent = '';
+  const cheats = Array.from(document.querySelectorAll('.cheatCb:checked')).map(c => c.value).join(',');
   const params = {
     seeds: parseInt(document.getElementById('optSeeds').value) || 10,
     xp_bonus: document.getElementById('optXpBonus').checked,
     max_ms: parseInt(document.getElementById('optMaxMs').value) || 240000,
     max_moves: parseInt(document.getElementById('optMaxMoves').value) || 1000000,
+    cheats: cheats,
+    rules: document.getElementById('optRules').value,
+    party: document.getElementById('optParty').value,
+    reserve: document.getElementById('optReserve').value,
+    faithful: document.getElementById('optFaithful').checked,
+    horses: document.getElementById('optHorses').checked,
   };
   try {
     await fetch('/run-seeds', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(params) });
@@ -249,20 +280,44 @@ async function runSeeds() {
 """
 
 
-def run_seeds(seeds=10, xp_bonus=True, max_ms=240000, max_moves=1000000):
+def run_seeds(seeds=10, xp_bonus=True, max_ms=240000, max_moves=1000000,
+              cheats="", rules="modern", party="standard", reserve="off",
+              faithful=False, horses=False, exotics_avg_hp=None,
+              retry_escalation=None, retry_arming=None):
     global SEED_RUN
     if SEED_RUN["status"] == "running":
         return
     SEED_RUN["status"] = "running"
     SEED_RUN["output"] = ""
     SEED_RUN["params"] = {"seeds": seeds, "xp_bonus": xp_bonus,
-                          "max_ms": max_ms, "max_moves": max_moves}
+                          "max_ms": max_ms, "max_moves": max_moves,
+                          "cheats": cheats, "rules": rules, "party": party,
+                          "reserve": reserve, "faithful": faithful,
+                          "horses": horses}
     root = os.path.join(os.path.dirname(__file__), "..", "web")
     cmd = ["node", "--import", "./tools/node-ts.mjs", "tools/sim/autoplay-batch.ts",
            f"seeds={seeds}", "seed=1", "--no-tombstones-file",
            f"maxMs={max_ms}", f"maxMoves={max_moves}"]
     if xp_bonus:
         cmd.append("--xp-bonus")
+    if cheats:
+        cmd += ["--cheats", cheats]
+    if rules and rules != "modern":
+        cmd += ["--rules", rules]
+    if party and party != "standard":
+        cmd += ["--party", party]
+    if reserve and reserve != "off":
+        cmd += ["--reserve", reserve]
+    if faithful:
+        cmd.append("--faithful")
+    if horses:
+        cmd.append("--horses")
+    if exotics_avg_hp is not None:
+        cmd += ["--exotics-avg-hp", str(exotics_avg_hp)]
+    if retry_escalation:
+        cmd += ["--retry-escalation", retry_escalation]
+    if retry_arming:
+        cmd += ["--retry-arming", retry_arming]
     try:
         proc = subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
@@ -299,7 +354,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             xp_bonus = bool(opts.get("xp_bonus", True))
             max_ms = int(opts.get("max_ms", 240000))
             max_moves = int(opts.get("max_moves", 1000000))
-            threading.Thread(target=run_seeds, args=(seeds, xp_bonus, max_ms, max_moves), daemon=True).start()
+            cheats = str(opts.get("cheats", "")).strip()
+            rules = str(opts.get("rules", "modern")).strip()
+            party = str(opts.get("party", "standard")).strip()
+            reserve = str(opts.get("reserve", "off")).strip()
+            faithful = bool(opts.get("faithful", False))
+            horses = bool(opts.get("horses", False))
+            exotics_avg_hp = opts.get("exotics_avg_hp", None)
+            retry_escalation = opts.get("retry_escalation", None)
+            retry_arming = opts.get("retry_arming", None)
+            threading.Thread(target=run_seeds, kwargs={
+                "seeds": seeds, "xp_bonus": xp_bonus, "max_ms": max_ms,
+                "max_moves": max_moves, "cheats": cheats, "rules": rules,
+                "party": party, "reserve": reserve, "faithful": faithful,
+                "horses": horses, "exotics_avg_hp": exotics_avg_hp,
+                "retry_escalation": retry_escalation, "retry_arming": retry_arming,
+            }, daemon=True).start()
             self.send_response(202)
             self.send_header("Content-Type", "application/json")
             self.send_header("Access-Control-Allow-Origin", "*")

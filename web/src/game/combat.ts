@@ -781,8 +781,10 @@ async function combatAttack(world: World, io: GameIO, member: number, preset?: {
   const me = c.members[member];
   const weapon = p.bytes[48];
   const weaponName = world.resources.strings.WeaponsArmour[weapon] ?? '?';
+  const careers = String.fromCharCode(...world.resources.misc.careerTable);
   const classNames = world.resources.strings.Classes;
-  world.lastCombatAction = `M${member + 1} (${classNames[p.bytes[23]] ?? '?'}) attacks with ${weaponName}`;
+  const cls = classNames[careers.indexOf(p.classLetter)] ?? '?';
+  world.lastCombatAction = `M${member + 1} (${cls}) attacks with ${weaponName}`;
   io.print(world.resources.strings.WeaponsArmour[weapon]);
   io.printMessage(Msg.AttackDir);
   let dir: { dx: number; dy: number } | null;
@@ -992,7 +994,7 @@ async function monsterAttack(world: World, io: GameIO, i: number, target: number
   io.printMessage(Msg.Plr);
   io.print(String(target + 1));
   io.sound(Sound.Attack);
-  const monsterName = world.resources.strings.Tiles[c.monsterShape * 2] ?? 'monster';
+  const monsterName = world.resources.strings.Tiles[c.monsterShape >> 1] ?? 'monster';
   world.lastCombatAction = `${monsterName} attacks M${target + 1}`;
 
   const p = world.member(target);

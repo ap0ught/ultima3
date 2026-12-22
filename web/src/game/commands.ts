@@ -252,7 +252,7 @@ export async function move(world: World, io: GameIO, name: MoveName): Promise<Bu
   if (spec.dx !== 0) world.horseFacingEast = spec.dx > 0;
   io.printMessage(spec.message);
   if (!spec.compass.every((c) => validTrans(world, c))) {
-    noGo(io);
+    if (!world.autoJourney) noGo(io);
     return null;
   }
   const xs = world.constrain(world.x + spec.dx);
@@ -268,7 +268,7 @@ export async function move(world: World, io: GameIO, name: MoveName): Promise<Bu
   // command requires.
   if (world.getXYVal(xs, ys) === MapValue.LetterI && spec.dx !== 0 && spec.dy === 0) return { kind: 'door', dx: spec.dx, dy: spec.dy };
   if (!(await validDir(world, io, world.getXYVal(world.x + spec.dx, world.y + spec.dy)))) {
-    noGo(io);
+    if (!world.autoJourney) noGo(io);
     return null;
   }
   // The squares the leader came through, for the follower line (towns, castles and the overworld alike).

@@ -2127,6 +2127,14 @@ export async function runAutoplay(world: World, io: GameIO, hooks: TurnHooks, op
         break;
       }
       case 'marks': {
+        // Queue the marks we still need before diving into any dungeon, so
+        // the plan is visible up front instead of emerging leg by leg.
+        const needed: string[] = [];
+        if (!everyAliveHas(world, MarkBit.Fire)) needed.push('Fire');
+        if (!everyAliveHas(world, MarkBit.Force)) needed.push('Force');
+        if (!everyAliveHas(world, MarkBit.Snake)) needed.push('Snake');
+        printGoal(`Marks: queued ${needed.join(', ')} (Fires of Hell, Snake)`);
+        if (opts.onProgress) opts.onProgress(`marks queue: ${needed.join(', ')}`);
         leg = 'ok';
         for (const [bit, place] of [
           [MarkBit.Fire, 'fires'],

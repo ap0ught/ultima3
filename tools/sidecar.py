@@ -190,6 +190,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 </div>
 <script>
 let lastThought = null, lastLoc = null, lastLogTime = 0;
+let lastDir = null, dirCount = 0, lastRowEl = null;
 const logEl = document.getElementById('log');
 function row(t, m, cls) {
   const r = document.createElement('div');
@@ -255,12 +256,31 @@ async function poll() {
     const now = Date.now();
     const locChanged = loc !== lastLoc;
     const thoughtChanged = s.thought && s.thought !== lastThought;
+    const activity = s.activity || '';
+    const isMove = /^(North|South|East|West)$/.test(activity);
     if ((thoughtChanged || locChanged) && (now - lastLogTime > 1000)) {
       const t = new Date().toLocaleTimeString();
-      const entry = (s.thought || '—') + '  @' + loc + (s.activity ? '  [' + s.activity + ']' : '');
+      let entry;
+      if (isMove && activity === lastDir) {
+        dirCount++;
+        // update the last row in place instead of adding a new one
+        if (lastRowEl) {
+          const mEl = lastRowEl.querySelector('.m');
+          if (mEl) mEl.textContent = (s.thought || '—') + '  @' + loc + '  [' + activity + ' x' + dirCount + ']';
+        }
+        lastThought = s.thought;
+        lastLoc = loc;
+        lastLogTime = now;
+        return;
+      }
+      // new direction or non-move: reset counter
+      if (isMove) { lastDir = activity; dirCount = 1; }
+      else { lastDir = null; dirCount = 0; }
+      entry = (s.thought || '—') + '  @' + loc + (activity ? '  [' + activity + (dirCount > 1 ? ' x' + dirCount : '') + ']' : '');
       const r = row(t, entry);
       r.classList.add('new');
       logEl.prepend(r);
+      lastRowEl = r;
       while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
       lastThought = s.thought;
       lastLoc = loc;

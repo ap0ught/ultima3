@@ -490,6 +490,7 @@ async function start(): Promise<void> {
       const goal = nextAutoplayGoal(world);
       const marks = [0, 1, 2, 3].map((m) => (world.party.memberSlot(m) >= 0 ? world.member(m).marks : 0));
       // Infer the last movement direction from the coordinate delta.
+      const doing = world.currentLegName ?? (world.combat ? 'combat' : world.party.location === 2 ? 'in town' : world.party.location === 3 ? 'in castle' : world.party.location === 1 ? 'in dungeon' : 'on surface');
       let activity = 'idle';
       if (world.x !== prevX || world.y !== prevY) {
         // constrain wraps; treat small deltas only
@@ -500,8 +501,10 @@ async function start(): Promise<void> {
         else if (ady > 0) activity = 'South';
         else if (ady < 0) activity = 'North';
         prevX = world.x; prevY = world.y;
-      } else if (world.party.location === 4) {
+      } else if (world.combat) {
         activity = 'combat';
+      } else {
+        activity = doing;
       }
       const body = JSON.stringify({
         thought: world.autoplayThought ?? (world.currentLegName ? world.currentLegName : goalLine(goal)),
@@ -529,8 +532,10 @@ async function start(): Promise<void> {
         combatMonsterTargets: world.combat ? world.combatMonsterTargets.map((t, i) => `E${i}->M${t + 1}`).join(',') : null,
         lastCombatAction: world.lastCombatAction,
         lastCombatActions: world.lastCombatActions,
+        battleDoing: world.combat ? (world.combat.markedMember >= 0 ? `M${world.combat.markedMember+1}'s turn` : 'round ' + (world.combat.round ?? 0)) : null,
         marks,
         activity,
+        doing,
         time: new Date().toISOString(),
       });
       void fetch('http://127.0.0.1:8765/state', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }).catch(() => {});

@@ -19,6 +19,7 @@ from collections import deque
 STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "state.json")
 PORT = 8765
 HISTORY = deque(maxlen=40)
+THOUGHTS = deque(maxlen=5)
 LATEST = {"thought": "—", "goal": "—"}
 SEED_RUN = {"status": "idle", "output": "", "proc": None, "params": {}}
 
@@ -107,6 +108,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <h2>🧠 Current thought</h2>
       <div class="thought" id="thought">—</div>
       <div class="goal" id="goal">—</div>
+      <div class="doing" id="doing" style="font-size:12px;color:#a5b4fc;margin-top:6px;">—</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>💭 Recent thoughts</h2>
+      <div id="recentThoughts" style="font-size:12px;line-height:1.5;color:#d7dde8;">—</div>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>📜 Telemetry (frame log)</h2>
@@ -115,11 +121,13 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <div class="card" style="margin-top:12px">
       <h2>⚔️ Battle</h2>
       <div id="battleStatus" style="color:#a5b4fc;font-size:11px;margin-bottom:6px;">—</div>
+      <div id="battleDoing" style="font-size:12px;color:#fbbf24;margin-bottom:6px;min-height:16px;">—</div>
       <div id="battleMembers" style="font-size:11px;margin-bottom:4px;white-space:pre-line;"></div>
       <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;white-space:pre-line;"></div>
       <div id="battleTargets" style="font-size:11px;margin-bottom:4px;color:#a5b4fc;white-space:pre-line;"></div>
       <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;white-space:pre-line;"></div>
-      <div id="battleHistory" style="font-size:10px;color:#a5b4fc;margin-top:8px;max-height:80px;overflow-y:auto;white-space:pre-line;"></div>
+      <div style="font-size:11px;color:#7fb3ff;margin-top:8px;margin-bottom:4px;">Recent actions</div>
+      <div id="battleRecentActions" style="font-size:11px;color:#d7dde8;margin-top:4px;max-height:120px;overflow-y:auto;white-space:pre-line;"></div>
     </div>
   </div>
   <div>
@@ -138,6 +146,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="stat"><span class="k">Members</span><span class="v" id="combatMembers">—</span></div>
       <div class="stat"><span class="k">Enemies</span><span class="v" id="combatMonsters">—</span></div>
       <div class="stat"><span class="k">Last action</span><span class="v" id="lastAction">—</span></div>
+      <div class="stat"><span class="k">Doing</span><span class="v" id="doingState">—</span></div>
       <div class="marks" id="marks"></div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -203,6 +212,8 @@ async function poll() {
   try {
     const r = await fetch('/state');
     const s = await r.json();
+    const tr = await fetch('/thoughts');
+    const thoughts = await tr.json();
     document.getElementById('dot').classList.add('live');
     document.getElementById('status').textContent = 'live';
     const loc = (s.x ?? '?') + ',' + (s.y ?? '?');
@@ -221,6 +232,9 @@ async function poll() {
     document.getElementById('combatMembers').textContent = s.combatMembers || '—';
     document.getElementById('combatMonsters').textContent = s.combatMonsters || '—';
     document.getElementById('lastAction').textContent = s.lastCombatAction || '—';
+    document.getElementById('battleDoing').textContent = s.battleDoing || '—';
+    document.getElementById('doing').textContent = s.doing || '—';
+    document.getElementById('doingState').textContent = s.doing || '—';
     // Battle section under telemetry
     if (s.combat) {
       document.getElementById('battleStatus').textContent = s.combat;
@@ -244,22 +258,45 @@ async function poll() {
       document.getElementById('battleEnemies').innerHTML = eHtml.trim();
       document.getElementById('battleTargets').innerHTML = '';
       document.getElementById('battleLastAction').textContent = s.lastCombatAction || '—';
-      const hist = s.lastCombatActions ? s.lastCombatActions.slice().reverse().join('\\n') : '';
-      document.getElementById('battleHistory').textContent = hist;
+      document.getElementById('battleDoing').textContent = s.battleDoing || '—';
+      const recent = s.lastCombatActions ? s.lastCombatActions.slice().reverse() : [];
+      const raEl = document.getElementById('battleRecentActions');
+      raEl.innerHTML = '';
+      recent.forEach((a, i) => {
+        const d = document.createElement('div');
+        d.style.color = i === 0 ? '#fbbf24' : '#d7dde8';
+        d.textContent = (i + 1) + '. ' + a;
+        raEl.appendChild(d);
+      });
+      if (!recent.length) raEl.textContent = '—';
     } else {
       document.getElementById('battleStatus').textContent = 'Not in combat';
+      document.getElementById('battleDoing').textContent = '—';
       document.getElementById('battleMembers').textContent = '';
       document.getElementById('battleEnemies').textContent = '';
       document.getElementById('battleLastAction').textContent = '';
+      document.getElementById('battleRecentActions').textContent = '';
     }
     const marks = s.marks || [];
     const marksEl = document.getElementById('marks');
     marksEl.innerHTML = marks.map((m,i) => `<span class="mark ${m?'on':''}">M${i+1}:${m}</span>`).join('');
+    const rtEl = document.getElementById('recentThoughts');
+    rtEl.innerHTML = '';
+    (thoughts || []).forEach((t, i) => {
+      const d = document.createElement('div');
+      d.style.color = i === 0 ? '#fbbf24' : '#d7dde8';
+      d.textContent = (i + 1) + '. ' + t;
+      rtEl.appendChild(d);
+    });
+    if (!thoughts || !thoughts.length) rtEl.textContent = '—';
+
     // telemetry: log on thought change OR location change, throttled ~1s
     const now = Date.now();
     const locChanged = loc !== lastLoc;
     const thoughtChanged = s.thought && s.thought !== lastThought;
     const activity = s.activity || '';
+    const doing = s.doing || '';
+    const doingSuffix = (doing && doing !== activity) ? '  doing:' + doing : '';
     const isMove = /^(North|South|East|West)$/.test(activity);
     if ((thoughtChanged || locChanged) && (now - lastLogTime > 1000)) {
       const t = new Date().toLocaleTimeString();
@@ -269,7 +306,7 @@ async function poll() {
         // update the last row in place instead of adding a new one
         if (lastRowEl) {
           const mEl = lastRowEl.querySelector('.m');
-          if (mEl) mEl.textContent = (s.thought || '—') + '  @' + loc + '  [' + activity + ' x' + dirCount + ']';
+          if (mEl) mEl.textContent = (s.thought || '—') + '  @' + loc + '  [' + activity + ' x' + dirCount + ']' + doingSuffix;
         }
         lastThought = s.thought;
         lastLoc = loc;
@@ -279,7 +316,7 @@ async function poll() {
       // new direction or non-move: reset counter
       if (isMove) { lastDir = activity; dirCount = 1; }
       else { lastDir = null; dirCount = 0; }
-      entry = (s.thought || '—') + '  @' + loc + (activity ? '  [' + activity + (dirCount > 1 ? ' x' + dirCount : '') + ']' : '');
+      entry = (s.thought || '—') + '  @' + loc + (activity ? '  [' + activity + (dirCount > 1 ? ' x' + dirCount : '') + ']' : '') + doingSuffix;
       const r = row(t, entry);
       r.classList.add('new');
       logEl.prepend(r);
@@ -290,7 +327,7 @@ async function poll() {
       lastLogTime = now;
     }
     // activity: movement direction / combat / idle
-    document.getElementById('activity').textContent = s.activity || (s.location === 3 ? 'Dungeon' : (s.location === 4 ? 'Combat' : 'Surface'));
+    document.getElementById('activity').textContent = (s.activity || (s.location === 3 ? 'Dungeon' : (s.location === 4 ? 'Combat' : 'Surface'))) + (s.doing && s.doing !== s.activity ? '  —  ' + s.doing : '');
   } catch (e) {
     document.getElementById('dot').classList.remove('live');
     document.getElementById('status').textContent = 'no data';
@@ -450,6 +487,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 json.dump(obj, f)
             HISTORY.appendleft({"t": time.time(), **obj})
             LATEST.update(obj)
+            th = obj.get("thought")
+            if th and (not THOUGHTS or THOUGHTS[0] != th):
+                THOUGHTS.appendleft(th)
         except Exception:
             pass
         self.send_response(204)
@@ -463,6 +503,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(json.dumps(LATEST).encode())
+        elif self.path == "/thoughts":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(json.dumps(list(THOUGHTS)).encode())
         elif self.path == "/history":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

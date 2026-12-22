@@ -484,7 +484,7 @@ async function start(): Promise<void> {
   // Debug export: when ?debug=1, POST the live game state (thought, goal, gold, food,
   // location, moves, marks) to a local sidecar server (tools/sidecar.py) so an
   // external capture script can render a side panel. Fire-and-forget, non-blocking.
-  if (params.has('debug')) {
+  if (true) { // debug always on: post live state to sidecar by default
     let prevX = world.x, prevY = world.y;
     const postState = () => {
       const goal = nextAutoplayGoal(world);

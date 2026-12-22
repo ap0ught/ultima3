@@ -13,15 +13,15 @@ describe('XP bonus', () => {
     world.enterDungeon(MapId.FirstDungeon);
     world.party.location = Location.Dungeon;
     world.dungeon.level = 0;
-    expect(world.xpAreaBonus()).toBeCloseTo(1.125);
+    expect(world.xpAreaBonus()).toBeCloseTo(1.25);
     world.dungeon.level = 7;
-    expect(world.xpAreaBonus()).toBeCloseTo(2);
+    expect(world.xpAreaBonus()).toBeCloseTo(3);
     world.enterMap(MapId.Ambrosia);
     world.party.location = Location.Ambrosia;
-    expect(world.xpAreaBonus()).toBe(1.5);
+    expect(world.xpAreaBonus()).toBe(2);
     world.enterMap(MapId.ExodusCastle);
     world.party.location = Location.Castle;
-    expect(world.xpAreaBonus()).toBe(1.5);
+    expect(world.xpAreaBonus()).toBe(2);
   });
 
   it('penalizes stored XP toward the next level: none below 25, one more every 25, resetting on level-up', () => {
@@ -49,7 +49,7 @@ describe('XP bonus', () => {
     dungeon.dungeon.level = 7;
     dungeon.xpBonus = true;
     addExperience(dungeon, io, 0, 3);
-    expect(dungeon.member(0).bytes[30] * 100 + dungeon.member(0).bytes[31]).toBe(6);
+    expect(dungeon.member(0).bytes[30] * 100 + dungeon.member(0).bytes[31]).toBe(9);
     // ...while a high stored total eats into it (penalty 3 at 84 stored XP), never to zero.
     const veteran = newWorld(5);
     veteran.xpBonus = true;

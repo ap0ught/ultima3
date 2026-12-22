@@ -126,6 +126,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div class="stat"><span class="k">Auto</span><span class="v" id="auto">—</span></div>
       <div class="stat"><span class="k">Last shop</span><span class="v" id="shop">—</span></div>
       <div class="stat"><span class="k">Combat</span><span class="v" id="combat">—</span></div>
+      <div class="stat"><span class="k">Members</span><span class="v" id="combatMembers">—</span></div>
+      <div class="stat"><span class="k">Enemies</span><span class="v" id="combatMonsters">—</span></div>
+      <div class="stat"><span class="k">Last action</span><span class="v" id="lastAction">—</span></div>
       <div class="marks" id="marks"></div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -205,6 +208,9 @@ async function poll() {
     document.getElementById('auto').textContent = s.autoJourney ? 'ON' : 'off';
     document.getElementById('shop').textContent = s.lastShop || '—';
     document.getElementById('combat').textContent = s.combat || '—';
+    document.getElementById('combatMembers').textContent = s.combatMembers || '—';
+    document.getElementById('combatMonsters').textContent = s.combatMonsters || '—';
+    document.getElementById('lastAction').textContent = s.lastCombatAction || '—';
     const marks = s.marks || [];
     const marksEl = document.getElementById('marks');
     marksEl.innerHTML = marks.map((m,i) => `<span class="mark ${m?'on':''}">M${i+1}:${m}</span>`).join('');

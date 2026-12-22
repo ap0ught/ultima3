@@ -747,6 +747,8 @@ export class World {
   lastShopEvent: string | null = null;
   /** Current combat summary (null when not in combat), for the debug dashboard. */
   combatSummary: string | null = null;
+  /** Last combat action (who attacked whom with what), for the debug dashboard. */
+  lastCombatAction: string | null = null;
   /** Total combat rounds fought (CombatState.round summed at combat end). */
   fightRoundsTotal = 0;
   /** Gold spends that took plannerGold below the resurrection reserve. */

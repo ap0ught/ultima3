@@ -521,11 +521,14 @@ async function start(): Promise<void> {
         autoJourney: world.autoJourney,
         lastShop: world.lastShopEvent,
         combat: world.combat ? `round ${world.combat.round ?? 0}, marked ${world.combat.markedMember}, members ${world.combat.members?.length ?? 0}, enemies ${world.combat.monsters?.length ?? '?'}` : null,
-        combatMembers: world.combat ? world.combat.members.map((_, i) => {
+        combatMembers: world.combat ? world.combat.members.map((m, i) => {
+          const p = world.member(i);
+          const name = p.name || `M${i + 1}`;
           const careers = String.fromCharCode(...world.resources.misc.careerTable);
-          const cls = world.resources.strings.Classes[careers.indexOf(world.member(i).classLetter)] ?? '?';
-          const weapon = world.resources.strings.WeaponsArmour[world.member(i).bytes[48]] ?? '?';
-          return `M${i + 1}:${cls}:${weapon}`;
+          const cls = world.resources.strings.Classes[careers.indexOf(p.classLetter)] ?? '?';
+          const weapon = world.resources.strings.WeaponsArmour[p.bytes[48]] ?? '?';
+          const dead = (m.diedAt !== undefined) ? ' (dead)' : '';
+          return `${name}:${cls}:${weapon}${dead}`;
         }).join(',') : null,
         combatMonsters: world.combat ? world.combat.monsters.map((mon, i) => mon.hp > 0 ? `E${i}:${world.resources.strings.Tiles[world.combat!.monsterShape >> 1] ?? '?'}hp${mon.hp}` : null).filter(Boolean).join(',') : null,
         combatMemberTargets: world.combat ? world.combatMemberTargets.map((t, i) => `M${i + 1}->E${t}`).join(',') : null,

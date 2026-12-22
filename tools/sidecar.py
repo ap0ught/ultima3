@@ -247,14 +247,14 @@ async function poll() {
       // Members: one per line, "M1:Class:Weapon  -> E#"
       let mHtml = '<span style="color:#7fb3ff">Members:</span>\\n';
       members.forEach((m, i) => {
-        const t = mt[i] || '';
+        const t = (mt[i] && !mt[i].includes('E-1')) ? mt[i] : '';
         mHtml += m + (t ? '  -> ' + t : '') + '\\n';
       });
       document.getElementById('battleMembers').innerHTML = mHtml.trim();
       // Enemies: one per line, "E0:Name hpN  -> M#"
       let eHtml = '<span style="color:#f87171">Enemies:</span>\\n';
       enemies.forEach((e, i) => {
-        const t = et[i] || '';
+        const t = (et[i] && !et[i].includes('M-1')) ? et[i] : '';
         eHtml += e + (t ? '  -> ' + t : '') + '\\n';
       });
       document.getElementById('battleEnemies').innerHTML = eHtml.trim();

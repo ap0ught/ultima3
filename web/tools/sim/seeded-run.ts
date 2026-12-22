@@ -198,20 +198,45 @@ function applyRules(world: World, rules: string): void {
  * WIS 20 so every member can cast Sanctu (cost 10) from the start under this
  * port's mana caps (C 20, I 10, P 10, R 10 with INT 20). Diagnostic only. */
 function standardParty(world: World, party: string): void {
-  const specs =
-    party === 'allhealer'
-      ? [
-          { cls: 'C', stats: [10, 10, 5, 20], weapon: 2, armour: 2 },
-          { cls: 'I', stats: [5, 25, 10, 20], weapon: 1, armour: 1 },
-          { cls: 'P', stats: [25, 10, 5, 20], weapon: 6, armour: 3 },
-          { cls: 'R', stats: [10, 20, 20, 20], weapon: 5, armour: 2 },
-        ]
-      : [
-          { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
-          { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
-          { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
-          { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
-        ];
+  const parties: Record<string, { cls: string; stats: number[]; weapon: number; armour: number }[]> = {
+    standard: [
+      { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
+      { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+      { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
+      { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
+    ],
+    allhealer: [
+      { cls: 'C', stats: [10, 10, 5, 20], weapon: 2, armour: 2 },
+      { cls: 'I', stats: [5, 25, 10, 20], weapon: 1, armour: 1 },
+      { cls: 'P', stats: [25, 10, 5, 20], weapon: 6, armour: 3 },
+      { cls: 'R', stats: [10, 20, 20, 20], weapon: 5, armour: 2 },
+    ],
+    melee: [
+      { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+      { cls: 'B', stats: [30, 10, 5, 5], weapon: 6, armour: 3 },
+      { cls: 'P', stats: [25, 10, 5, 20], weapon: 6, armour: 3 },
+      { cls: 'R', stats: [10, 20, 20, 20], weapon: 5, armour: 2 },
+    ],
+    caster: [
+      { cls: 'W', stats: [10, 10, 25, 5], weapon: 1, armour: 1 },
+      { cls: 'I', stats: [5, 25, 10, 20], weapon: 1, armour: 1 },
+      { cls: 'L', stats: [15, 10, 20, 15], weapon: 1, armour: 2 },
+      { cls: 'A', stats: [10, 20, 20, 15], weapon: 1, armour: 2 },
+    ],
+    mixed: [
+      { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+      { cls: 'C', stats: [10, 10, 5, 25], weapon: 2, armour: 2 },
+      { cls: 'T', stats: [15, 25, 5, 5], weapon: 1, armour: 2 },
+      { cls: 'R', stats: [10, 20, 20, 20], weapon: 5, armour: 2 },
+    ],
+    tank: [
+      { cls: 'B', stats: [30, 10, 5, 5], weapon: 6, armour: 3 },
+      { cls: 'P', stats: [25, 10, 5, 20], weapon: 6, armour: 3 },
+      { cls: 'F', stats: [25, 10, 5, 10], weapon: 6, armour: 3 },
+      { cls: 'D', stats: [10, 10, 20, 20], weapon: 1, armour: 2 },
+    ],
+  };
+  const specs = parties[party] ?? parties.standard;
   for (let m = 0; m < 4; m++) {
     const p = world.member(m);
     const s = specs[m];

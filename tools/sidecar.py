@@ -172,6 +172,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
         <label style="font-size:11px;color:#7fb3ff;">Party <select id="optParty" style="background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;">
           <option value="standard">standard</option><option value="allhealer">allhealer</option>
+          <option value="melee">melee</option><option value="caster">caster</option>
+          <option value="mixed">mixed</option><option value="tank">tank</option>
         </select></label>
         <label style="font-size:11px;color:#7fb3ff;">Reserve <select id="optReserve" style="background:#1d2330;color:#d7dde8;border:1px solid #232a3a;border-radius:4px;padding:2px;">
           <option value="off">off</option><option value="auto">auto</option>

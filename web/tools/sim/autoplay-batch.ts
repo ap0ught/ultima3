@@ -137,8 +137,9 @@ if (RESERVE !== 'off') console.log(`reserve: ${RESERVE}`);
 
 /** Party variant: standard T/F/C/W (headline) or the Codex all-healer diagnostic. */
 const PARTY = arg('party') ?? (args.includes('--party') ? args[args.indexOf('--party') + 1] : undefined) ?? 'standard';
-if (PARTY !== 'standard' && PARTY !== 'allhealer') {
-  console.log(`error: unknown --party '${PARTY}' (known: standard, allhealer)`);
+const KNOWN_PARTIES = ['standard', 'allhealer', 'melee', 'caster', 'mixed', 'tank'];
+if (!KNOWN_PARTIES.includes(PARTY)) {
+  console.log(`error: unknown --party '${PARTY}' (known: ${KNOWN_PARTIES.join(', ')})`);
   process.exit(2);
 }
 console.log(`party: ${PARTY}${PARTY === 'allhealer' ? ' [DIAGNOSTIC variant — standard party remains the headline metric]' : ''}`);

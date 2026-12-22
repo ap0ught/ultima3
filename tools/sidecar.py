@@ -115,10 +115,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     <div class="card" style="margin-top:12px">
       <h2>⚔️ Battle</h2>
       <div id="battleStatus" style="color:#a5b4fc;font-size:11px;margin-bottom:6px;">—</div>
-      <div id="battleMembers" style="font-size:11px;margin-bottom:4px;"></div>
-      <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;"></div>
-      <div id="battleTargets" style="font-size:11px;margin-bottom:4px;color:#a5b4fc;"></div>
-      <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;"></div>
+      <div id="battleMembers" style="font-size:11px;margin-bottom:4px;white-space:pre-line;"></div>
+      <div id="battleEnemies" style="font-size:11px;margin-bottom:4px;white-space:pre-line;"></div>
+      <div id="battleTargets" style="font-size:11px;margin-bottom:4px;color:#a5b4fc;white-space:pre-line;"></div>
+      <div id="battleLastAction" style="font-size:12px;color:#fbbf24;margin-top:6px;min-height:16px;white-space:pre-line;"></div>
     </div>
   </div>
   <div>
@@ -222,14 +222,25 @@ async function poll() {
     // Battle section under telemetry
     if (s.combat) {
       document.getElementById('battleStatus').textContent = s.combat;
-      document.getElementById('battleMembers').innerHTML = '<span style="color:#7fb3ff">Members:</span> ' + (s.combatMembers || '—');
-      document.getElementById('battleEnemies').innerHTML = '<span style="color:#f87171">Enemies:</span> ' + (s.combatMonsters || '—');
+      const members = s.combatMembers ? s.combatMembers.split(',') : [];
+      const enemies = s.combatMonsters ? s.combatMonsters.split(',') : [];
       const mt = s.combatMemberTargets ? s.combatMemberTargets.split(',') : [];
       const et = s.combatMonsterTargets ? s.combatMonsterTargets.split(',') : [];
-      let tgtHtml = '';
-      if (mt.length) tgtHtml += '<div style="color:#7fb3ff">M targets: ' + mt.join(', ') + '</div>';
-      if (et.length) tgtHtml += '<div style="color:#f87171">E targets: ' + et.join(', ') + '</div>';
-      document.getElementById('battleTargets').innerHTML = tgtHtml;
+      // Members: one per line, "M1:Class:Weapon  -> E#"
+      let mHtml = '<span style="color:#7fb3ff">Members:</span>\\n';
+      members.forEach((m, i) => {
+        const t = mt[i] || '';
+        mHtml += m + (t ? '  -> ' + t : '') + '\\n';
+      });
+      document.getElementById('battleMembers').innerHTML = mHtml.trim();
+      // Enemies: one per line, "E0:Name hpN  -> M#"
+      let eHtml = '<span style="color:#f87171">Enemies:</span>\\n';
+      enemies.forEach((e, i) => {
+        const t = et[i] || '';
+        eHtml += e + (t ? '  -> ' + t : '') + '\\n';
+      });
+      document.getElementById('battleEnemies').innerHTML = eHtml.trim();
+      document.getElementById('battleTargets').innerHTML = '';
       document.getElementById('battleLastAction').textContent = s.lastCombatAction || '—';
     } else {
       document.getElementById('battleStatus').textContent = 'Not in combat';
